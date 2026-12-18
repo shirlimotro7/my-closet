@@ -50,7 +50,7 @@ const ddel=(s,k)=>tx(s,'readwrite',o=>o.delete(k));
 const dall=s=>tx(s,'readonly',o=>o.getAll());
 const dkeys=s=>tx(s,'readonly',o=>o.getAllKeys());
 const urls=new Map();
-async function putBlob(b){const id=newId();await dput('blobs',id,b);return id}
+async function putBlob(b){const id=newId();const plain=b instanceof File?new Blob([await b.arrayBuffer()],{type:b.type||'image/jpeg'}):b;await dput('blobs',id,plain);return id}
 async function blobUrl(id){if(!id)return'';if(urls.has(id))return urls.get(id);const b=await dget('blobs',id);if(!b)return'';const u=URL.createObjectURL(b);urls.set(id,u);return u}
 async function hydrate(root=document){for(const im of root.querySelectorAll('img[data-blob]')){const id=im.dataset.blob;im.removeAttribute('data-blob');im.src=await blobUrl(id)}}
 
@@ -264,16 +264,15 @@ function addJob(){
 }
 async function processFile(file,asIs=false,want=''){
   const job=addJob();want=str(want.trim(),200);
+  let step='קריאת התמונה';
   try{
     const src=await forApi(file,1536);job.thumb(src.canvas);
+    if(asIs)return await saveAsIs(file,src,job);
+    step='זיהוי הבגדים';
     job.status(want?`Gemini מחפש בתמונה: ${want}…`:'Gemini מזהה את הבגדים…');
     const res=await askJSON(detectPrompt(want),[src]);
     let list=arr(res?.items);
-    if(asIs||res?.productPhoto===true){
-      const it={...normalize(list[0]||{}),id:newId(),created:Date.now(),asIs:true};
-      const keep=/^image\/(jpeg|png|webp|gif)$/.test(file.type)&&file.size<15e6?file:await toBlob(src.canvas,'image/jpeg',.95);
-      it.img=await putBlob(keep);it.cut=await putBlob(await cutWhite(keep));
-      await saveItem(it);job.add(it);job.status('נשמרה כמו שהיא, עם תגיות.','ok');return}
+    if(res?.productPhoto===true)return await saveAsIs(file,src,job,list[0]);
     if(!list.length){job.status(want?`לא מצאתי בתמונה: ${want}`:'לא זוהו בגדים בתמונה.','err');return}
     const srcId=await putBlob(await toBlob(src.canvas,'image/jpeg',.85));
     let done=0,fail=null;
@@ -285,7 +284,23 @@ async function processFile(file,asIs=false,want=''){
       catch(e){fail=e;if(e instanceof ApiErr&&/NO_KEY|key|quota|429|billing/i.test(e.message))break}
     }
     job.status(fail?`נוצרו ${done} מתוך ${list.length}. ${friendly(fail)}`:`הושלם: ${done} פריטים נוספו לארון.`,fail?'err':'ok');
-  }catch(e){job.status(friendly(e),'err')}
+  }catch(e){job.status(`שלב "${step}" נכשל. ${friendly(e)}`,'err')}
+}
+// keep the photo exactly as it is: save first, add tags after
+async function saveAsIs(file,src,job,tags=null){
+  job.status('שומרת את התמונה כמו שהיא…');
+  const plain=/^image\/(jpeg|png|webp|gif)$/.test(file.type)&&file.size<15e6;
+  const keep=plain?new Blob([await file.arrayBuffer()],{type:file.type}):await toBlob(src.canvas,'image/jpeg',.95);
+  let it={...normalize(tags||{name:'פריט חדש'}),id:newId(),created:Date.now(),asIs:true};
+  it.img=await putBlob(keep);
+  it.cut=await cutWhite(keep).then(putBlob).catch(()=>it.img);
+  await saveItem(it);job.add(it);
+  if(tags){job.status('נשמרה כמו שהיא, עם תגיות.','ok');return}
+  job.status('התמונה נשמרה. Gemini מוסיף תגיות…');
+  try{const r=await askJSON(detectPrompt(''),[src]);const t=arr(r?.items)[0]||r;
+    it={...it,...normalize(t),id:it.id,created:it.created,asIs:true,img:it.img,cut:it.cut};await saveItem(it);
+    job.status('נשמרה כמו שהיא, עם תגיות.','ok')}
+  catch(e){job.status('התמונה נשמרה בארון, אבל התגיות לא נוספו: '+friendly(e)+' אפשר להוסיף אותן ידנית בלחיצה על הפריט.','err')}
 }
 
 /* ======================= item sheet ======================= */
