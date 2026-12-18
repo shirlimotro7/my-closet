@@ -15,8 +15,9 @@ const DEFAULT_RULES=`1. לוק שלם הוא שמלה או אוברול, או ח
 7. שלוש הצעות שונות: אחת בטוחה, אחת מעניינת ואחת נועזת.
 8. ממליצים לקנות פריט רק כשהוא באמת משלים או משדרג את הלוק.`;
 const PROFILE0={style:'',stores:'זארה, פול אנד בר, טרמינל איקס',budget:'',rules:DEFAULT_RULES,city:''};
-const IMG_PREF=[/gemini-2\.5-flash-image(?!-preview)/,/gemini-[\d.]+-flash-image/,/flash-image/,/image/];
-const TXT_PREF=[/^gemini-2\.5-flash$/,/^gemini-[\d.]+-flash$/,/^gemini-flash-latest$/,/flash/,/pro/];
+// newest version first; "preview" builds only when nothing stable exists
+const IMG_PREF=[/^gemini-([\d.]+)-flash-image$/,/^gemini-([\d.]+)-flash-image/,/^gemini-([\d.]+)-.*image/];
+const TXT_PREF=[/^gemini-([\d.]+)-flash$/,/^gemini-([\d.]+)-flash-lite$/,/^gemini-([\d.]+)-flash/,/^gemini-flash-latest$/,/^gemini-([\d.]+)/];
 const API='https://generativelanguage.googleapis.com/v1beta';
 
 /* ======================= helpers ======================= */
@@ -71,8 +72,21 @@ function friendly(e){const m=String(e?.message||e);
   if(/Failed to fetch|NetworkError/i.test(m))return'אין חיבור לאינטרנט, או ש-Google לא זמין כרגע.';
   if(/NO_KEY/.test(m))return'צריך להכניס מפתח API בהגדרות.';
   return'משהו השתבש: '+m.slice(0,140)}
-async function gem(model,body){
+async function gem(model,body,kind='text',tries=0){
   if(!S.settings.key)throw new ApiErr('NO_KEY');
+  try{return await gemOnce(model,body)}catch(e){
+    if(tries>2||!/no longer available|not found|not supported|deprecated|retired/i.test(e.message))throw e;
+    retired.add(model);
+    const sug=e.message.match(/models\/([\w.-]+)/g)?.map(x=>x.slice(7)).find(x=>x!==model&&!retired.has(x));
+    if(!modelList.length)modelList=await listModels().catch(()=>[]);
+    const next=sug||(kind==='image'?pickModel(modelList,IMG_PREF,m=>/image/i.test(m.id)&&!/imagen|veo/i.test(m.id),retired):pickModel(modelList,TXT_PREF,m=>/^gemini/.test(m.id)&&!/image|tts|audio|live|embedding|veo|imagen/i.test(m.id),retired));
+    if(!next)throw e;
+    if(kind==='image')S.settings.mImage=next;else S.settings.mText=next;
+    saveSettings();refreshModelSelects();
+    return gem(next,body,kind,tries+1);
+  }
+}
+async function gemOnce(model,body){
   const r=await fetch(`${API}/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.settings.key},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new ApiErr(j.error?.message||('HTTP '+r.status));
@@ -86,7 +100,7 @@ const imgPart=(b64,mime='image/jpeg')=>({inline_data:{mime_type:mime,data:b64}})
 async function askJSON(prompt,images=[],opt={}){
   const body={contents:[{role:'user',parts:[...images.map(i=>imgPart(i.b64,i.mime)),{text:prompt}]}],generationConfig:{temperature:opt.temperature??0.4}};
   if(opt.search)body.tools=[{google_search:{}}];else body.generationConfig.responseMimeType='application/json';
-  const c=await gem(S.settings.mText||'gemini-2.5-flash',body);
+  const c=await gem(S.settings.mText||'gemini-flash-latest',body,'text');
   S.settings.textCalls++;saveSettings();
   const out=parseJSON(textOf(c));
   if(opt.search)out.__sources=arr(c.groundingMetadata?.groundingChunks).map(g=>g.web).filter(w=>w?.uri).map(w=>({url:w.uri,title:w.title||w.uri}));
@@ -94,8 +108,8 @@ async function askJSON(prompt,images=[],opt={}){
 }
 async function genImage(prompt,images){
   const body={contents:[{role:'user',parts:[...images.map(i=>imgPart(i.b64,i.mime)),{text:prompt}]}],generationConfig:{responseModalities:['IMAGE','TEXT'],imageConfig:{aspectRatio:'3:4'}}};
-  let c;try{c=await gem(S.settings.mImage||'gemini-2.5-flash-image',body)}
-  catch(e){if(/imageConfig|aspect/i.test(e.message)){delete body.generationConfig.imageConfig;c=await gem(S.settings.mImage||'gemini-2.5-flash-image',body)}else throw e}
+  let c;try{c=await gem(S.settings.mImage||'gemini-2.5-flash-image',body,'image')}
+  catch(e){if(/imageConfig|aspect/i.test(e.message)){delete body.generationConfig.imageConfig;c=await gem(S.settings.mImage||'gemini-2.5-flash-image',body,'image')}else throw e}
   const p=arr(c.content?.parts).find(x=>x.inlineData||x.inline_data);
   if(!p)throw new ApiErr(textOf(c)?('Gemini לא יצר תמונה: '+textOf(c).slice(0,120)):'Gemini לא יצר תמונה.');
   const d=p.inlineData||p.inline_data;
@@ -107,7 +121,10 @@ async function listModels(){
   const j=await r.json().catch(()=>({}));if(!r.ok)throw new ApiErr(j.error?.message||('HTTP '+r.status));
   return arr(j.models).filter(m=>arr(m.supportedGenerationMethods).includes('generateContent')).map(m=>({id:String(m.name).replace(/^models\//,''),label:m.displayName||m.name}));
 }
-const pickModel=(list,prefs,filter)=>{const c=list.filter(filter);for(const p of prefs){const m=c.find(x=>p.test(x.id));if(m)return m.id}return c[0]?.id||''};
+const ver=(id,re)=>{const m=id.match(re);return m&&m[1]?m[1].split('.').map(Number):[0]};
+const cmpVer=(a,b)=>{for(let i=0;i<Math.max(a.length,b.length);i++){const d=(b[i]||0)-(a[i]||0);if(d)return d}return 0};
+const pickModel=(list,prefs,filter=()=>true,skip=new Set())=>{const c=list.filter(x=>filter(x)&&!skip.has(x.id));for(const p of prefs){const ms=c.filter(x=>p.test(x.id)).sort((a,b)=>cmpVer(ver(a.id,p),ver(b.id,p))||(/preview|exp/.test(a.id)?1:0)-(/preview|exp/.test(b.id)?1:0));if(ms.length)return ms[0].id}return c[0]?.id||''};
+const retired=new Set();let modelList=[];
 
 /* ======================= images ======================= */
 const loadImg=src=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(new Error('img'));i.src=src});
@@ -551,13 +568,17 @@ $('#share').onclick=async e=>{
 /* ======================= settings ======================= */
 $('#keyShow').onclick=()=>{const k=$('#key');k.type=k.type==='password'?'text':'password'};
 async function loadModels(){
-  const list=await listModels();
+  const list=await listModels();modelList=list;
   const img=list.filter(m=>/image/i.test(m.id)&&!/imagen|veo/i.test(m.id)),txt=list.filter(m=>/^gemini/.test(m.id)&&!/image|tts|audio|live|embedding|veo|imagen/i.test(m.id));
-  if(!S.settings.mImage||!img.some(m=>m.id===S.settings.mImage))S.settings.mImage=pickModel(img,IMG_PREF,()=>true)||'gemini-2.5-flash-image';
-  if(!S.settings.mText||!txt.some(m=>m.id===S.settings.mText))S.settings.mText=pickModel(txt,TXT_PREF,()=>true)||'gemini-2.5-flash';
+  if(S.settings.modelsV!==2){S.settings.mImage='';S.settings.mText='';S.settings.modelsV=2}
+  if(!S.settings.mImage||!img.some(m=>m.id===S.settings.mImage))S.settings.mImage=pickModel(img,IMG_PREF)||'gemini-2.5-flash-image';
+  if(!S.settings.mText||!txt.some(m=>m.id===S.settings.mText))S.settings.mText=pickModel(txt,TXT_PREF)||'gemini-flash-latest';
+  refreshModelSelects(img,txt);
+  await saveSettings();
+}
+function refreshModelSelects(img=modelList.filter(m=>/image/i.test(m.id)&&!/imagen|veo/i.test(m.id)),txt=modelList.filter(m=>/^gemini/.test(m.id)&&!/image|tts|audio|live|embedding|veo|imagen/i.test(m.id))){
   $('#mImage').innerHTML=img.map(m=>`<option value="${esc(m.id)}"${m.id===S.settings.mImage?' selected':''}>${esc(m.label)} (${esc(m.id)})</option>`).join('')||`<option>${esc(S.settings.mImage)}</option>`;
   $('#mText').innerHTML=txt.map(m=>`<option value="${esc(m.id)}"${m.id===S.settings.mText?' selected':''}>${esc(m.label)} (${esc(m.id)})</option>`).join('')||`<option>${esc(S.settings.mText)}</option>`;
-  await saveSettings();
 }
 $('#keySave').onclick=async e=>{
   const k=$('#key').value.trim(),b=e.currentTarget;
