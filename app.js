@@ -250,6 +250,7 @@ function takeFiles(files){
 }
 $('#runAll').onclick=()=>[...$('#pending').children].forEach(c=>c.run(false));
 $('#files').addEventListener('change',e=>{takeFiles(e.target.files);e.target.value=''});
+$('#filesReady').addEventListener('change',e=>{const fs=[...e.target.files].filter(f=>/^image\//.test(f.type)||/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));e.target.value='';fs.forEach(f=>processFile(f,true,''));if(fs.length)toast(fs.length===1?'מוסיפה לארון…':`מוסיפה ${fs.length} תמונות לארון…`)});
 const drop=$('#drop');
 drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
 drop.addEventListener('dragleave',()=>drop.classList.remove('over'));

@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header class="top">
@@ -59,12 +59,20 @@
 <!-- ===== add ===== -->
 <section id="v-add" hidden>
   <div class="head"><div><h2>הוספת בגדים</h2><p class="muted">מעלים תמונה, כותבים מה לחלץ ממנה, ו-Gemini יוצר צילום קטלוג של הבגד.</p></div></div>
-  <label class="drop" id="drop">
-    <strong>בחרי תמונות או גררי לכאן</strong>
-    <span class="muted">תמונות שלך לבושה, או תמונות מוצר מוכנות</span>
-    <span class="btn primary">בחירת תמונות</span>
-    <input id="files" type="file" accept="image/*" multiple>
-  </label>
+  <div class="addtwo">
+    <label class="drop" id="drop">
+      <strong>תמונה שלי לבושה</strong>
+      <span class="muted">Gemini יוצר צילום קטלוג של הבגד</span>
+      <span class="btn primary">בחירת תמונות</span>
+      <input id="files" type="file" accept="image/*" multiple>
+    </label>
+    <label class="drop ready">
+      <strong>תמונת מוצר מוכנה</strong>
+      <span class="muted">נכנסת לארון מיד, בדיוק כמו שהיא</span>
+      <span class="btn primary">הוספה לארון</span>
+      <input id="filesReady" type="file" accept="image/*" multiple>
+    </label>
+  </div>
   <div class="tips">
     <div>כותבים ליד כל תמונה מה לחלץ, למשל "המעיל האפור". ריק = כל הבגדים.</div>
     <div>תמונה שכבר בפורמט קטלוג? לוחצים "הוספה כמו שהיא", והיא נשמרת בלי שום עיבוד.</div>
@@ -197,7 +205,7 @@
       <p id="keyMsg" class="small"></p>
       <label>מודל ליצירת צילומי קטלוג<select id="mImage"></select></label>
       <label>מודל לתגיות ולסטייליסטית<select id="mText"></select></label>
-      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 5</p>
+      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 6</p>
     </div>
     <div class="box">
       <h2>שימוש</h2>
@@ -216,6 +224,6 @@
 
 <div class="overlay" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <div class="toast"><span id="toast"></span></div>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
