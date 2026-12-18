@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header class="top">
@@ -67,7 +67,7 @@
   </label>
   <div class="tips">
     <div>כותבים ליד כל תמונה מה לחלץ, למשל "המעיל האפור". ריק = כל הבגדים.</div>
-    <div>תמונה שכבר בפורמט קטלוג? מסמנים "להעלות כמו שהיא" והיא נשמרת בלי שינוי.</div>
+    <div>תמונה שכבר בפורמט קטלוג? לוחצים "הוספה כמו שהיא", והיא נשמרת בלי שום עיבוד.</div>
     <div>כל צילום קטלוג שנוצר עולה בערך 4 סנט ב-Gemini. הספירה מופיעה בהגדרות.</div>
   </div>
   <div class="row" id="allBar" hidden><button class="primary" id="runAll">עיבוד כל התמונות</button></div>
@@ -197,7 +197,7 @@
       <p id="keyMsg" class="small"></p>
       <label>מודל ליצירת צילומי קטלוג<select id="mImage"></select></label>
       <label>מודל לתגיות ולסטייליסטית<select id="mText"></select></label>
-      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 4</p>
+      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 5</p>
     </div>
     <div class="box">
       <h2>שימוש</h2>
@@ -216,6 +216,6 @@
 
 <div class="overlay" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <div class="toast"><span id="toast"></span></div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

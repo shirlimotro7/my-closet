@@ -66,7 +66,8 @@ async function saveWear(w){await dput('wear',w.id,w);const i=S.wear.findIndex(x=
 class ApiErr extends Error{}
 function friendly(e){const m=String(e?.message||e);
   if(/API key not valid|API_KEY_INVALID/i.test(m))return'המפתח לא תקין. בדקי אותו בהגדרות.';
-  if(/quota|RESOURCE_EXHAUSTED|429/i.test(m))return'הגעת למגבלת השימוש של Gemini, או שצריך להפעיל חיוב ב-Google AI Studio כדי ליצור תמונות.';
+  if(/limit: ?0\b/i.test(m))return'המודל הזה לא כלול במסלול החינמי של החשבון שלך. צריך להפעיל חיוב (Set up billing) ב-Google AI Studio. ('+m.slice(0,90)+')';
+  if(/quota|RESOURCE_EXHAUSTED|429/i.test(m))return'Google חסמה זמנית: הגעת למגבלת הבקשות של המסלול החינמי, או שצריך להפעיל חיוב ב-Google AI Studio. נסי שוב בעוד דקה. ('+m.slice(0,90)+')';
   if(/billing/i.test(m))return'כדי ליצור תמונות צריך להפעיל חיוב (Billing) בחשבון Google AI Studio.';
   if(/SAFETY|blocked/i.test(m))return'Gemini חסם את הבקשה הזו. נסי תמונה אחרת.';
   if(/Failed to fetch|NetworkError/i.test(m))return'אין חיבור לאינטרנט, או ש-Google לא זמין כרגע.';
@@ -75,7 +76,7 @@ function friendly(e){const m=String(e?.message||e);
 async function gem(model,body,kind='text',tries=0){
   if(!S.settings.key)throw new ApiErr('NO_KEY');
   try{return await gemOnce(model,body)}catch(e){
-    if(tries>2||!/no longer available|not found|not supported|deprecated|retired/i.test(e.message))throw e;
+    if(tries>3||!(/no longer available|not found|not supported|deprecated|retired/i.test(e.message)||(kind==='text'&&/limit: ?0\b/i.test(e.message))))throw e;
     retired.add(model);
     const sug=e.message.match(/models\/([\w.-]+)/g)?.map(x=>x.slice(7)).find(x=>x!==model&&!retired.has(x));
     if(!modelList.length)modelList=await listModels().catch(()=>[]);
@@ -233,22 +234,21 @@ function renderCloset(){
 function takeFiles(files){
   const list=[...files].filter(f=>/^image\//.test(f.type)||/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
   if(!list.length)return;
-  if(!S.settings.key){toast('קודם מכניסים מפתח API בהגדרות.');location.hash='settings';return}
   for(const f of list){
     const c=document.createElement('div');c.className='pcard';const u=URL.createObjectURL(f);
-    c.innerHTML=`<img alt=""><div class="f"><label>מה לחלץ מהתמונה?<input class="want" placeholder="למשל: המעיל האפור. ריק = כל הבגדים"></label>
-      <label class="chip" style="white-space:normal;padding-block:6px;justify-self:start"><input type="checkbox" class="asis"><span>תמונת מוצר מוכנה: להעלות כמו שהיא</span></label>
-      <div class="row"><button class="primary go1">עיבוד</button><button class="rm">הסרה</button></div></div>`;
+    c.innerHTML=`<img alt=""><div class="f"><label>מה לחלץ, או שם הבגד<input class="want" placeholder="למשל: המעיל האפור"></label>
+      <div class="row"><button class="primary go1">יצירת צילום קטלוג</button><button class="go2">הוספה כמו שהיא</button></div>
+      <p class="note">"הוספה כמו שהיא" שומרת את התמונה בדיוק כמו שהיא, בלי עיבוד. <button class="rm small" style="min-height:32px;padding:0 10px">הסרה</button></p></div>`;
     c.querySelector('img').src=u;
     const done=()=>{URL.revokeObjectURL(u);c.remove();$('#allBar').hidden=$('#pending').children.length<2};
-    c.run=()=>{const w=c.querySelector('.want').value,a=c.querySelector('.asis').checked;done();processFile(f,a,w)};
-    c.querySelector('.go1').onclick=c.run;c.querySelector('.rm').onclick=done;
+    c.run=(a=false)=>{if(!a&&!S.settings.key){toast('ליצירת צילום קטלוג צריך מפתח API בהגדרות.');return}const w=c.querySelector('.want').value;done();processFile(f,a,w)};
+    c.querySelector('.go1').onclick=()=>c.run(false);c.querySelector('.go2').onclick=()=>c.run(true);c.querySelector('.rm').onclick=done;
     c.querySelector('.want').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();c.run()}});
     $('#pending').append(c);
   }
   $('#allBar').hidden=$('#pending').children.length<2;
 }
-$('#runAll').onclick=()=>[...$('#pending').children].forEach(c=>c.run());
+$('#runAll').onclick=()=>[...$('#pending').children].forEach(c=>c.run(false));
 $('#files').addEventListener('change',e=>{takeFiles(e.target.files);e.target.value=''});
 const drop=$('#drop');
 drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
@@ -267,7 +267,7 @@ async function processFile(file,asIs=false,want=''){
   let step='קריאת התמונה';
   try{
     const src=await forApi(file,1536);job.thumb(src.canvas);
-    if(asIs)return await saveAsIs(file,src,job);
+    if(asIs)return await saveAsIs(file,src,job,null,want);
     step='זיהוי הבגדים';
     job.status(want?`Gemini מחפש בתמונה: ${want}…`:'Gemini מזהה את הבגדים…');
     const res=await askJSON(detectPrompt(want),[src]);
@@ -287,20 +287,26 @@ async function processFile(file,asIs=false,want=''){
   }catch(e){job.status(`שלב "${step}" נכשל. ${friendly(e)}`,'err')}
 }
 // keep the photo exactly as it is: save first, add tags after
-async function saveAsIs(file,src,job,tags=null){
+async function saveAsIs(file,src,job,tags=null,name=''){
   job.status('שומרת את התמונה כמו שהיא…');
   const plain=/^image\/(jpeg|png|webp|gif)$/.test(file.type)&&file.size<15e6;
   const keep=plain?new Blob([await file.arrayBuffer()],{type:file.type}):await toBlob(src.canvas,'image/jpeg',.95);
-  let it={...normalize(tags||{name:'פריט חדש'}),id:newId(),created:Date.now(),asIs:true};
+  let it={...normalize(tags||{name:name||'פריט חדש'}),id:newId(),created:Date.now(),asIs:true,untagged:!tags};
   it.img=await putBlob(keep);
   it.cut=await cutWhite(keep).then(putBlob).catch(()=>it.img);
   await saveItem(it);job.add(it);
   if(tags){job.status('נשמרה כמו שהיא, עם תגיות.','ok');return}
-  job.status('התמונה נשמרה. Gemini מוסיף תגיות…');
-  try{const r=await askJSON(detectPrompt(''),[src]);const t=arr(r?.items)[0]||r;
-    it={...it,...normalize(t),id:it.id,created:it.created,asIs:true,img:it.img,cut:it.cut};await saveItem(it);
-    job.status('נשמרה כמו שהיא, עם תגיות.','ok')}
-  catch(e){job.status('התמונה נשמרה בארון, אבל התגיות לא נוספו: '+friendly(e)+' אפשר להוסיף אותן ידנית בלחיצה על הפריט.','err')}
+  if(!S.settings.key){job.status('נשמרה בארון כמו שהיא.','ok');return}
+  job.status('נשמרה בארון. Gemini מוסיף תגיות…');
+  try{it=await autoTag(it,src,name);job.status('נשמרה בארון כמו שהיא, עם תגיות.','ok')}
+  catch(e){job.status('נשמרה בארון כמו שהיא. התגיות לא נוספו כרגע, ואפשר להוסיף אותן אחר כך בלחיצה על הפריט.','ok')}
+}
+async function autoTag(it,src,name=''){
+  if(!src)src=await forApi(await dget('blobs',it.img),1280);
+  const r=await askJSON(detectPrompt(''),[src]);const t=arr(r?.items)[0]||r;
+  const n={...it,...normalize(t),id:it.id,created:it.created,asIs:it.asIs,img:it.img,cut:it.cut,src:it.src,notes:it.notes,untagged:false};
+  if(name)n.name=str(name,80);
+  await saveItem(n);return n;
 }
 
 /* ======================= item sheet ======================= */
@@ -324,7 +330,7 @@ function openItem(id){
     <p class="meta"><span class="dots" style="display:inline-flex;vertical-align:middle">${arr(it.colors).map(c=>`<i style="background:${hex(c.hex)}"></i>`).join('')}</span> ${esc(arr(it.colors).map(c=>c.name).join(', '))}${it.pattern?' · '+esc(it.pattern):''}${it.material?' · '+esc(it.material):''}</p>
     ${it.description?`<p>${esc(it.description)}</p>`:''}
     <label>הערות שלי<textarea id="eNotes" placeholder="מידה, איפה קניתי…">${esc(it.notes)}</textarea></label>
-    <div class="row"><button class="primary" id="eSave">שמירה</button><button id="eWore">לבשתי היום</button><button id="eStyle">לוקים עם הפריט</button></div>
+    <div class="row"><button class="primary" id="eSave">שמירה</button><button id="eWore">לבשתי היום</button><button id="eStyle">לוקים עם הפריט</button><button id="eTag">${it.untagged?'הוספת תגיות אוטומטית':'תיוג מחדש'}</button></div>
     ${it.src?`<label>תיקון לצילום (לא חובה)<input id="eFix" placeholder="למשל: השרוולים ארוכים יותר, 6 כפתורים"></label>
     <div class="row"><button id="eRegen">יצירה מחדש</button></div>`:''}
     <div class="row"><button class="danger" id="eDel">מחיקה</button></div>
@@ -332,6 +338,8 @@ function openItem(id){
   </div></div>`);
   const vals=n=>$$(`input[name=${n}]:checked`).map(x=>x.value);
   $('#eSave').onclick=async()=>{await saveItem({...it,name:str($('#eName').value.trim()||it.name),category:$('#eCat').value,seasons:vals('es'),occasions:vals('eo'),style:vals('ey'),notes:str($('#eNotes').value,500)});toast('נשמר');closeSheet()};
+  $('#eTag').onclick=async e=>{if(!S.settings.key){$('#eNote').textContent='צריך מפתח API בהגדרות.';return}const b=e.currentTarget;b.disabled=true;$('#eNote').textContent='Gemini מוסיף תגיות…';
+    try{const n=await autoTag(it,null,it.untagged?'':it.name);toast('התגיות נוספו');closeSheet();openItem(n.id)}catch(err){$('#eNote').textContent=friendly(err);b.disabled=false}};
   $('#eWore').onclick=async()=>{await logWear([it.id],it.name);toast('נרשם ביומן של היום');closeSheet()};
   $('#eStyle').onclick=()=>{S.anchor=it.id;closeSheet();location.hash='stylist';renderAnchor()};
   if($('#eRegen'))$('#eRegen').onclick=async e=>{const b=e.currentTarget;b.disabled=true;$('#eNote').textContent='Gemini יוצר את הצילום מחדש… (בערך חצי דקה)';
