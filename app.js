@@ -1,0 +1,613 @@
+'use strict';
+{
+/* ======================= constants ======================= */
+const CATS=['חולצה','טופ','סוודר','ז׳קט','מעיל','שמלה','חצאית','מכנסיים','ג׳ינס','אוברול','נעליים','תיק','כובע','צעיף','חגורה','תכשיט','משקפיים','בגד ים','אחר'];
+const SEASONS=['אביב','קיץ','סתיו','חורף'];
+const OCC=['יומיומי','עבודה','ערב','אירוע חגיגי','דייט','ספורט','חופשה וחוף','בית'];
+const STYLES=['קלאסי','מינימליסטי','קז׳ואל','רומנטי','בוהו','ספורטיבי','אדג׳י','אלגנטי','וינטג׳','טרנדי','סטריט'];
+const STORES={'זארה':'zara.com/il','פול אנד בר':'pullandbear.com/il','טרמינל איקס':'terminalx.com','ברשקה':'bershka.com/il','מנגו':'mango.com/il','H&M':'hm.com/il','קסטרו':'castro.com','פוקס':'fox.co.il','ASOS':'asos.com'};
+const DEFAULT_RULES=`1. לוק שלם הוא שמלה או אוברול, או חלק עליון וחלק תחתון. מוסיפים נעליים אם יש בארון, ושכבה עליונה כשקריר.
+2. פלטה: עד שלושה צבעים עיקריים, בסיס ניטרלי אחד, ולכל היותר צבע מודגש אחד. חזרה על צבע (למשל בתיק ובנעליים) מחברת את הלוק.
+3. פרופורציות: פריט רחב לצד פריט צמוד. מכנסיים או חצאית בגזרה גבוהה הולכים עם חלק עליון קצר או מוכנס.
+4. רמת הלבוש מתאימה לאירוע, והבדים מתאימים לעונה ולמזג האוויר.
+5. שילוב של טקסטורה מחוספסת ועדינה מוסיף עניין.
+6. אקססוריז: אחד או שניים בכל לוק, לא יותר.
+7. שלוש הצעות שונות: אחת בטוחה, אחת מעניינת ואחת נועזת.
+8. ממליצים לקנות פריט רק כשהוא באמת משלים או משדרג את הלוק.`;
+const PROFILE0={style:'',stores:'זארה, פול אנד בר, טרמינל איקס',budget:'',rules:DEFAULT_RULES,city:''};
+const IMG_PREF=[/gemini-2\.5-flash-image(?!-preview)/,/gemini-[\d.]+-flash-image/,/flash-image/,/image/];
+const TXT_PREF=[/^gemini-2\.5-flash$/,/^gemini-[\d.]+-flash$/,/^gemini-flash-latest$/,/flash/,/pro/];
+const API='https://generativelanguage.googleapis.com/v1beta';
+
+/* ======================= helpers ======================= */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const num=v=>Number.isFinite(+v)?+v:0;
+const hex=h=>/^#[0-9a-f]{6}$/i.test(h||'')?h:'#999999';
+const str=(v,n=80)=>String(v??'').slice(0,n);
+const arr=v=>Array.isArray(v)?v:[];
+const pad=n=>String(n).padStart(2,'0');
+const today=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const heDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'})};
+const daysSince=s=>{if(!s)return Infinity;const[y,m,d]=s.split('-').map(Number);return Math.floor((Date.now()-new Date(y,m-1,d))/864e5)};
+const httpsOnly=u=>/^https:\/\//i.test(u||'')?u:'';
+let tt;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);if(m)tt=setTimeout(()=>t.textContent='',3500)}
+function banner(html){$('#banner').innerHTML=html;$('#bannerWrap').hidden=!html}
+function confirmBtn(btn,fn){if(btn.dataset.sure){delete btn.dataset.sure;fn();return}const o=btn.textContent;btn.dataset.sure=1;btn.textContent='בטוחה? לחצי שוב';setTimeout(()=>{if(btn.dataset.sure){delete btn.dataset.sure;btn.textContent=o}},3500)}
+const opts=(list,first)=>(first?`<option value="">${esc(first)}</option>`:'')+list.map(x=>`<option>${esc(x)}</option>`).join('');
+const busy=m=>`<div class="box"><p class="st">${esc(m)}</p><div class="bar"><i></i></div></div>`;
+
+/* ======================= storage (IndexedDB) ======================= */
+const STORES_DB=['items','boards','wear','blobs','kv'];
+let dbp=null;
+function idb(){return dbp||=new Promise((res,rej)=>{const r=indexedDB.open('my-closet',1);r.onupgradeneeded=()=>{for(const s of STORES_DB)if(!r.result.objectStoreNames.contains(s))r.result.createObjectStore(s)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function tx(store,mode,fn){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));t.oncomplete=()=>res(q&&'result' in q?q.result:undefined);t.onerror=t.onabort=()=>rej(t.error)})}
+const dget=(s,k)=>tx(s,'readonly',o=>o.get(k));
+const dput=(s,k,v)=>tx(s,'readwrite',o=>o.put(v,k));
+const ddel=(s,k)=>tx(s,'readwrite',o=>o.delete(k));
+const dall=s=>tx(s,'readonly',o=>o.getAll());
+const dkeys=s=>tx(s,'readonly',o=>o.getAllKeys());
+const urls=new Map();
+async function putBlob(b){const id=newId();await dput('blobs',id,b);return id}
+async function blobUrl(id){if(!id)return'';if(urls.has(id))return urls.get(id);const b=await dget('blobs',id);if(!b)return'';const u=URL.createObjectURL(b);urls.set(id,u);return u}
+async function hydrate(root=document){for(const im of root.querySelectorAll('img[data-blob]')){const id=im.dataset.blob;im.removeAttribute('data-blob');im.src=await blobUrl(id)}}
+
+/* ======================= state ======================= */
+const S={items:[],boards:[],wear:[],profile:{...PROFILE0},settings:{key:'',mImage:'',mText:'',images:0,textCalls:0},f:{cat:'',q:'',season:'',occ:'',sort:'new'},anchor:null};
+const saveSettings=()=>dput('kv','settings',S.settings);
+async function saveItem(it){await dput('items',it.id,it);const i=S.items.findIndex(x=>x.id===it.id);i<0?S.items.unshift(it):S.items[i]=it;renderCloset();renderToday()}
+async function removeItem(it){await ddel('items',it.id);for(const b of[it.img,it.cut,it.src])if(b)ddel('blobs',b).catch(()=>{});S.items=S.items.filter(x=>x.id!==it.id);renderCloset();renderToday()}
+async function saveBoard(b){await dput('boards',b.id,b);const i=S.boards.findIndex(x=>x.id===b.id);i<0?S.boards.unshift(b):S.boards[i]=b}
+async function saveWear(w){await dput('wear',w.id,w);const i=S.wear.findIndex(x=>x.id===w.id);i<0?S.wear.push(w):S.wear[i]=w;renderToday();renderCloset()}
+
+/* ======================= Gemini ======================= */
+class ApiErr extends Error{}
+function friendly(e){const m=String(e?.message||e);
+  if(/API key not valid|API_KEY_INVALID/i.test(m))return'המפתח לא תקין. בדקי אותו בהגדרות.';
+  if(/quota|RESOURCE_EXHAUSTED|429/i.test(m))return'הגעת למגבלת השימוש של Gemini, או שצריך להפעיל חיוב ב-Google AI Studio כדי ליצור תמונות.';
+  if(/billing/i.test(m))return'כדי ליצור תמונות צריך להפעיל חיוב (Billing) בחשבון Google AI Studio.';
+  if(/SAFETY|blocked/i.test(m))return'Gemini חסם את הבקשה הזו. נסי תמונה אחרת.';
+  if(/Failed to fetch|NetworkError/i.test(m))return'אין חיבור לאינטרנט, או ש-Google לא זמין כרגע.';
+  if(/NO_KEY/.test(m))return'צריך להכניס מפתח API בהגדרות.';
+  return'משהו השתבש: '+m.slice(0,140)}
+async function gem(model,body){
+  if(!S.settings.key)throw new ApiErr('NO_KEY');
+  const r=await fetch(`${API}/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.settings.key},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new ApiErr(j.error?.message||('HTTP '+r.status));
+  const c=j.candidates?.[0];
+  if(!c){throw new ApiErr(j.promptFeedback?.blockReason?'blocked '+j.promptFeedback.blockReason:'empty')}
+  return c;
+}
+const textOf=c=>arr(c?.content?.parts).map(p=>p.text||'').join('');
+function parseJSON(t){t=String(t||'').trim();const f=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(f)t=f[1];try{return JSON.parse(t)}catch{}const a=t.search(/[\[{]/),b=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'));if(a>=0&&b>a)try{return JSON.parse(t.slice(a,b+1))}catch{}throw new ApiErr('התשובה לא הגיעה בפורמט הנכון. נסי שוב.')}
+const imgPart=(b64,mime='image/jpeg')=>({inline_data:{mime_type:mime,data:b64}});
+async function askJSON(prompt,images=[],opt={}){
+  const body={contents:[{role:'user',parts:[...images.map(i=>imgPart(i.b64,i.mime)),{text:prompt}]}],generationConfig:{temperature:opt.temperature??0.4}};
+  if(opt.search)body.tools=[{google_search:{}}];else body.generationConfig.responseMimeType='application/json';
+  const c=await gem(S.settings.mText||'gemini-2.5-flash',body);
+  S.settings.textCalls++;saveSettings();
+  const out=parseJSON(textOf(c));
+  if(opt.search)out.__sources=arr(c.groundingMetadata?.groundingChunks).map(g=>g.web).filter(w=>w?.uri).map(w=>({url:w.uri,title:w.title||w.uri}));
+  return out;
+}
+async function genImage(prompt,images){
+  const body={contents:[{role:'user',parts:[...images.map(i=>imgPart(i.b64,i.mime)),{text:prompt}]}],generationConfig:{responseModalities:['IMAGE','TEXT'],imageConfig:{aspectRatio:'3:4'}}};
+  let c;try{c=await gem(S.settings.mImage||'gemini-2.5-flash-image',body)}
+  catch(e){if(/imageConfig|aspect/i.test(e.message)){delete body.generationConfig.imageConfig;c=await gem(S.settings.mImage||'gemini-2.5-flash-image',body)}else throw e}
+  const p=arr(c.content?.parts).find(x=>x.inlineData||x.inline_data);
+  if(!p)throw new ApiErr(textOf(c)?('Gemini לא יצר תמונה: '+textOf(c).slice(0,120)):'Gemini לא יצר תמונה.');
+  const d=p.inlineData||p.inline_data;
+  S.settings.images++;saveSettings();renderUsage();
+  return b64Blob(d.data,d.mimeType||d.mime_type||'image/png');
+}
+async function listModels(){
+  const r=await fetch(`${API}/models?pageSize=200`,{headers:{'x-goog-api-key':S.settings.key}});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new ApiErr(j.error?.message||('HTTP '+r.status));
+  return arr(j.models).filter(m=>arr(m.supportedGenerationMethods).includes('generateContent')).map(m=>({id:String(m.name).replace(/^models\//,''),label:m.displayName||m.name}));
+}
+const pickModel=(list,prefs,filter)=>{const c=list.filter(filter);for(const p of prefs){const m=c.find(x=>p.test(x.id));if(m)return m.id}return c[0]?.id||''};
+
+/* ======================= images ======================= */
+const loadImg=src=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(new Error('img'));i.src=src});
+const toBlob=(c,t='image/jpeg',q=.9)=>new Promise(r=>c.toBlob(r,t,q));
+const canvasOf=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+async function blobCanvas(blob,max=1600){const u=URL.createObjectURL(blob);try{const im=await loadImg(u);const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=canvasOf(im.naturalWidth*k,im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}finally{URL.revokeObjectURL(u)}}
+const b64Of=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)});
+function b64Blob(b64,mime){const s=atob(b64),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new Blob([a],{type:mime})}
+async function forApi(blob,max=1536){const c=await blobCanvas(blob,max);const b=await toBlob(c,'image/jpeg',.9);return{b64:await b64Of(b),mime:'image/jpeg',canvas:c}}
+// white background -> transparent, by flood fill from the edges (for boards)
+async function cutWhite(blob){
+  const c=await blobCanvas(blob,1200),x=c.getContext('2d'),W=c.width,H=c.height,im=x.getImageData(0,0,W,H),d=im.data;
+  const white=i=>d[i]>232&&d[i+1]>232&&d[i+2]>232;
+  const seen=new Uint8Array(W*H),st=[];
+  for(let i=0;i<W;i++){st.push(i,(H-1)*W+i)}for(let j=0;j<H;j++){st.push(j*W,j*W+W-1)}
+  while(st.length){const p=st.pop();if(seen[p])continue;const i=p*4;if(!white(i))continue;seen[p]=1;d[i+3]=0;const px=p%W,py=(p/W)|0;
+    if(px>0)st.push(p-1);if(px<W-1)st.push(p+1);if(py>0)st.push(p-W);if(py<H-1)st.push(p+W)}
+  for(let p=0;p<W*H;p++){if(seen[p])continue;const px=p%W,py=(p/W)|0;const nb=(px>0&&seen[p-1])||(px<W-1&&seen[p+1])||(py>0&&seen[p-W])||(py<H-1&&seen[p+W]);if(nb){const i=p*4;const br=(d[i]+d[i+1]+d[i+2])/3;if(br>200)d[i+3]=Math.round(255*(255-br)/55)}}
+  x.putImageData(im,0,0);
+  let x0=W,y0=H,x1=0,y1=0;for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++)if(d[(y*W+xx)*4+3]>16){if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(x1<=x0||y1<=y0)return toBlob(c,'image/png');
+  const o=canvasOf(x1-x0+1,y1-y0+1);o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);return toBlob(o,'image/png');
+}
+
+/* ======================= prompts ======================= */
+const TAGS_SPEC=`- name: short descriptive Hebrew product title (e.g. "מעיל צמר אפור כפול רכיסה")
+- category: exactly one of: ${CATS.join(', ')}
+- colors: up to 3 objects {"name": Hebrew color name, "hex": "#rrggbb"}, main color first
+- pattern: Hebrew (e.g. חלק, פסים, פרחוני, משבצות)
+- material: Hebrew best guess
+- style: 1-3 of: ${STYLES.join(', ')}
+- seasons: the suitable ones of: ${SEASONS.join(', ')}
+- occasions: 1-4 of: ${OCC.join(', ')}
+- description: one Hebrew sentence describing cut and details, as in a product catalog
+- visual: one detailed ENGLISH sentence describing the item exactly as it looks (garment type, cut, length, fit, collar, closures and button count, pockets, hems, fabric texture, exact colors) for an image generator`;
+const detectPrompt=want=>`You are a fashion cataloguer. The photo shows a person wearing clothes, or a product photo.
+"productPhoto": true if the image is already a clean product or catalog photo (an item on its own on a plain background, no person wearing it).
+${want?`The client asked to extract ONLY this: "${want}" (may be Hebrew). Return only the matching items, in the order asked. If nothing matches, return an empty list.`:'List every distinct clothing item and accessory that is clearly visible (skip tiny or mostly hidden items, skip the phone).'}
+For each item give:
+${TAGS_SPEC}
+Reply with only JSON: {"productPhoto":false,"items":[{"name":"","category":"","colors":[{"name":"","hex":"#000000"}],"pattern":"","material":"","style":[],"seasons":[],"occasions":[],"description":"","visual":""}]}`;
+const catalogPrompt=(it,extra='')=>`Create a professional e-commerce product photo of ONLY this item from the photo: ${it.visual||it.description||it.name}.
+Requirements:
+- The item alone, front view, laid out symmetrically and neatly as in an online fashion store (ghost-mannequin / flat product style), fully visible from top to bottom and centered with even margins.
+- Reconstruct every part hidden by arms, hands, a phone, a bag, hair, other clothes or the image edge, so the item is complete.
+- Keep it IDENTICAL to the original: exact color and shade, fabric texture, length, cut, collar, number and color of buttons, pockets, seams, hems and any print or logo.
+- Pure white background (#FFFFFF), soft even studio lighting, very subtle natural shadow.
+- No person, no body parts, no hanger, no mannequin, no props, no text, no watermark.${extra?`\nAlso: ${extra}`:''}`;
+function normalize(r){const pick=(a,L)=>[...new Set(arr(a).map(String).filter(x=>L.includes(x)))];
+  return{name:str(r?.name||'פריט',80),category:CATS.includes(r?.category)?r.category:'אחר',colors:arr(r?.colors).slice(0,3).map(c=>({name:str(c?.name,20),hex:hex(c?.hex)})),pattern:str(r?.pattern,30),material:str(r?.material,30),style:pick(r?.style,STYLES),seasons:pick(r?.seasons,SEASONS),occasions:pick(r?.occasions,OCC),description:str(r?.description,240),visual:str(r?.visual,600),notes:''}}
+const P=()=>S.profile;
+const wardrobeText=()=>S.items.slice(0,300).map(i=>[i.id,i.name,i.category,arr(i.colors).map(c=>c.name).join('/'),arr(i.style).join('/'),arr(i.seasons).join('/'),arr(i.occasions).join('/')].join(' | ')).join('\n');
+const skill=()=>`STYLIST SKILL (follow these rules):\n${P().rules||DEFAULT_RULES}\n\nCLIENT STYLE PROFILE: ${P().style||'(not given)'}`;
+function looksPrompt({occ,season,notes,weather,anchor}){
+  const a=S.items.find(x=>x.id===anchor);
+  return`You are a personal stylist who works only with the client's own wardrobe.
+${skill()}
+REQUEST: occasion: ${occ||'any'}; season: ${season||'any'}; ${weather?`today's weather: ${weather}; `:''}notes: ${notes||'none'}
+${a?`Every outfit MUST include item ${a.id} (${a.name}).`:''}
+WARDROBE (id | name | category | colors | style | seasons | occasions):
+${wardrobeText()}
+
+Create 3 distinct outfits using ONLY ids from the wardrobe list. If the wardrobe cannot make a complete outfit, use what exists and describe the most important missing piece in "missing".
+"missing" is one purchasable piece that would clearly complete or elevate that outfit, or null.
+Write all text in Hebrew, warm and concise. why: 1-2 sentences. tip: one concrete styling tip.
+Reply with only JSON: {"looks":[{"title":"","itemIds":[""],"why":"","tip":"","missing":{"name":"","description":"","category":""}}]}`}
+const storeList=()=>String(P().stores||'').split(/[,،\n]/).map(s=>s.trim()).filter(Boolean);
+
+/* ======================= tiles ======================= */
+const tile=(it,extra='')=>`<span class="tile">${extra}<img data-blob="${esc(it.img)}" alt="${esc(it.name)}"></span>`;
+function wearStats(){const m={};for(const w of S.wear)for(const e of arr(w.entries))for(const id of arr(e.itemIds)){const o=m[id]||={n:0,last:''};o.n++;if(w.id>o.last)o.last=w.id}return m}
+
+/* ======================= routing ======================= */
+const VIEWS=['closet','add','today','stylist','boards','settings'];
+function route(){const h=location.hash.slice(1);let v=VIEWS.includes(h)?h:'closet';
+  VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);
+  $$('#tabs a,.gear').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));
+  if(v==='boards'&&!cur)renderBoards();
+  scrollTo(0,0)}
+addEventListener('hashchange',route);
+
+/* ======================= closet ======================= */
+$('#fSeason').innerHTML=opts(SEASONS,'כל העונות');$('#fOcc').innerHTML=opts(OCC,'כל האירועים');
+$('#sOcc').innerHTML=opts(OCC,'כל אירוע');$('#sSeason').innerHTML=opts(SEASONS,'כל עונה');$('#dOcc').innerHTML=opts(OCC);
+$('#q').addEventListener('input',e=>{S.f.q=e.target.value.trim();renderCloset()});
+$('#fSeason').addEventListener('change',e=>{S.f.season=e.target.value;renderCloset()});
+$('#fOcc').addEventListener('change',e=>{S.f.occ=e.target.value;renderCloset()});
+$('#fSort').addEventListener('change',e=>{S.f.sort=e.target.value;renderCloset()});
+$('#cats').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(b){S.f.cat=b.dataset.cat;renderCloset()}});
+document.addEventListener('click',e=>{const c=e.target.closest('[data-item]');if(c&&!c.closest('.pick'))openItem(c.dataset.item)});
+function renderCloset(){
+  const all=S.items,f=S.f,ws=wearStats();
+  const present=CATS.filter(c=>all.some(i=>i.category===c));
+  $('#cats').innerHTML=[['','הכול'],...present.map(c=>[c,c])].map(([v,l])=>`<button class="chip" data-cat="${esc(v)}" aria-pressed="${f.cat===v}">${esc(l)}</button>`).join('');
+  const q=f.q.toLowerCase();
+  let list=all.filter(i=>(!f.cat||i.category===f.cat)&&(!f.season||arr(i.seasons).includes(f.season))&&(!f.occ||arr(i.occasions).includes(f.occ))&&(!q||[i.name,i.category,i.pattern,i.material,i.description,i.notes,...arr(i.style),...arr(i.colors).map(c=>c.name)].join(' ').toLowerCase().includes(q)));
+  const n=i=>ws[i.id]?.n||0;
+  list=[...list].sort(f.sort==='least'?(a,b)=>n(a)-n(b)||num(a.created)-num(b.created):f.sort==='most'?(a,b)=>n(b)-n(a):(a,b)=>num(b.created)-num(a.created));
+  $('#count').textContent=all.length?`${all.length} פריטים`+(list.length!==all.length?` · מוצגים ${list.length}`:''):'';
+  if(!all.length){$('#grid').innerHTML=`<div class="empty" style="grid-column:1/-1"><h3>הארון עוד ריק</h3><p class="muted">מעלים תמונה שלך לבושה, כותבים מה לחלץ, ומקבלים צילום קטלוג.</p><a class="btn primary" href="#add">הוספת בגד ראשון</a></div>`;return}
+  $('#grid').innerHTML=list.length?list.map(i=>`<button class="card" data-item="${esc(i.id)}">${tile(i)}<b>${esc(i.name)}</b><small>${esc(i.category)}${n(i)?` · נלבש ${n(i)} פעמים`:''}</small><span class="dots">${arr(i.colors).map(c=>`<i style="background:${hex(c.hex)}"></i>`).join('')}</span></button>`).join(''):'<p class="muted">אין פריטים שמתאימים לסינון.</p>';
+  hydrate($('#grid'));
+}
+
+/* ======================= add & process ======================= */
+function takeFiles(files){
+  const list=[...files].filter(f=>/^image\//.test(f.type)||/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
+  if(!list.length)return;
+  if(!S.settings.key){toast('קודם מכניסים מפתח API בהגדרות.');location.hash='settings';return}
+  for(const f of list){
+    const c=document.createElement('div');c.className='pcard';const u=URL.createObjectURL(f);
+    c.innerHTML=`<img alt=""><div class="f"><label>מה לחלץ מהתמונה?<input class="want" placeholder="למשל: המעיל האפור. ריק = כל הבגדים"></label>
+      <label class="chip" style="white-space:normal;padding-block:6px;justify-self:start"><input type="checkbox" class="asis"><span>תמונת מוצר מוכנה: להעלות כמו שהיא</span></label>
+      <div class="row"><button class="primary go1">עיבוד</button><button class="rm">הסרה</button></div></div>`;
+    c.querySelector('img').src=u;
+    const done=()=>{URL.revokeObjectURL(u);c.remove();$('#allBar').hidden=$('#pending').children.length<2};
+    c.run=()=>{const w=c.querySelector('.want').value,a=c.querySelector('.asis').checked;done();processFile(f,a,w)};
+    c.querySelector('.go1').onclick=c.run;c.querySelector('.rm').onclick=done;
+    c.querySelector('.want').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();c.run()}});
+    $('#pending').append(c);
+  }
+  $('#allBar').hidden=$('#pending').children.length<2;
+}
+$('#runAll').onclick=()=>[...$('#pending').children].forEach(c=>c.run());
+$('#files').addEventListener('change',e=>{takeFiles(e.target.files);e.target.value=''});
+const drop=$('#drop');
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');takeFiles(e.dataTransfer.files)});
+function addJob(){
+  const el=document.createElement('div');el.className='job';
+  el.innerHTML=`<img alt=""><div><p class="st">מכינה את התמונה…</p><div class="bar"><i></i></div><div class="found"></div></div>`;
+  $('#jobs').prepend(el);
+  return{thumb:c=>{el.querySelector('img').src=c.toDataURL('image/jpeg',.6)},
+    status:(m,cls='')=>{const s=el.querySelector('.st');s.textContent=m;s.className='st '+cls;if(cls)el.querySelector('.bar')?.remove()},
+    add:it=>{const w=document.createElement('div');w.innerHTML=tile(it);const t=w.firstChild;t.dataset.item=it.id;t.style.cursor='pointer';el.querySelector('.found').append(t);hydrate(t)}}
+}
+async function processFile(file,asIs=false,want=''){
+  const job=addJob();want=str(want.trim(),200);
+  try{
+    const src=await forApi(file,1536);job.thumb(src.canvas);
+    job.status(want?`Gemini מחפש בתמונה: ${want}…`:'Gemini מזהה את הבגדים…');
+    const res=await askJSON(detectPrompt(want),[src]);
+    let list=arr(res?.items);
+    if(asIs||res?.productPhoto===true){
+      const it={...normalize(list[0]||{}),id:newId(),created:Date.now(),asIs:true};
+      const keep=/^image\/(jpeg|png|webp|gif)$/.test(file.type)&&file.size<15e6?file:await toBlob(src.canvas,'image/jpeg',.95);
+      it.img=await putBlob(keep);it.cut=await putBlob(await cutWhite(keep));
+      await saveItem(it);job.add(it);job.status('נשמרה כמו שהיא, עם תגיות.','ok');return}
+    if(!list.length){job.status(want?`לא מצאתי בתמונה: ${want}`:'לא זוהו בגדים בתמונה.','err');return}
+    const srcId=await putBlob(await toBlob(src.canvas,'image/jpeg',.85));
+    let done=0,fail=null;
+    job.status(`יוצרת ${list.length===1?'צילום קטלוג':list.length+' צילומי קטלוג'}… (בערך חצי דקה לפריט)`);
+    for(const raw of list){
+      const it={...normalize(raw),id:newId(),created:Date.now(),src:srcId};
+      try{const b=await genImage(catalogPrompt(it),[src]);it.img=await putBlob(b);it.cut=await putBlob(await cutWhite(b));await saveItem(it);job.add(it);done++;
+        job.status(`נוצרו ${done} מתוך ${list.length}…`)}
+      catch(e){fail=e;if(e instanceof ApiErr&&/NO_KEY|key|quota|429|billing/i.test(e.message))break}
+    }
+    job.status(fail?`נוצרו ${done} מתוך ${list.length}. ${friendly(fail)}`:`הושלם: ${done} פריטים נוספו לארון.`,fail?'err':'ok');
+  }catch(e){job.status(friendly(e),'err')}
+}
+
+/* ======================= item sheet ======================= */
+const sheet=$('#sheet'),panel=$('#panel');let lastFocus=null;
+function openSheet(html){lastFocus=document.activeElement;panel.innerHTML=html;sheet.hidden=false;hydrate(panel);panel.querySelector('button,input')?.focus()}
+function closeSheet(){sheet.hidden=true;panel.innerHTML='';lastFocus?.focus?.()}
+sheet.addEventListener('click',e=>{if(e.target===sheet||e.target.closest('[data-close]'))closeSheet()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeSheet()});
+const chipSet=(name,list,sel)=>`<div class="wrapchips">${list.map(x=>`<label class="chip"><input type="checkbox" name="${name}" value="${esc(x)}"${arr(sel).includes(x)?' checked':''}><span>${esc(x)}</span></label>`).join('')}</div>`;
+function openItem(id){
+  const it=S.items.find(x=>x.id===id);if(!it)return;const w=wearStats()[id];
+  openSheet(`<div class="sheethead"><h2>${esc(it.name)}</h2><button data-close>סגירה</button></div>
+  <div class="detail">${tile(it)}
+  <div class="form">
+    <p class="meta">${w?`נלבש ${w.n} פעמים · לאחרונה ${esc(heDate(w.last))}`:'עוד לא נלבש לפי היומן'}</p>
+    <label>שם<input id="eName" value="${esc(it.name)}"></label>
+    <label>קטגוריה<select id="eCat">${CATS.map(c=>`<option${c===it.category?' selected':''}>${esc(c)}</option>`).join('')}</select></label>
+    <fieldset><legend>עונות</legend>${chipSet('es',SEASONS,it.seasons)}</fieldset>
+    <fieldset><legend>אירועים</legend>${chipSet('eo',OCC,it.occasions)}</fieldset>
+    <fieldset><legend>סגנון</legend>${chipSet('ey',STYLES,it.style)}</fieldset>
+    <p class="meta"><span class="dots" style="display:inline-flex;vertical-align:middle">${arr(it.colors).map(c=>`<i style="background:${hex(c.hex)}"></i>`).join('')}</span> ${esc(arr(it.colors).map(c=>c.name).join(', '))}${it.pattern?' · '+esc(it.pattern):''}${it.material?' · '+esc(it.material):''}</p>
+    ${it.description?`<p>${esc(it.description)}</p>`:''}
+    <label>הערות שלי<textarea id="eNotes" placeholder="מידה, איפה קניתי…">${esc(it.notes)}</textarea></label>
+    <div class="row"><button class="primary" id="eSave">שמירה</button><button id="eWore">לבשתי היום</button><button id="eStyle">לוקים עם הפריט</button></div>
+    ${it.src?`<label>תיקון לצילום (לא חובה)<input id="eFix" placeholder="למשל: השרוולים ארוכים יותר, 6 כפתורים"></label>
+    <div class="row"><button id="eRegen">יצירה מחדש</button></div>`:''}
+    <div class="row"><button class="danger" id="eDel">מחיקה</button></div>
+    <p class="note" id="eNote"></p>
+  </div></div>`);
+  const vals=n=>$$(`input[name=${n}]:checked`).map(x=>x.value);
+  $('#eSave').onclick=async()=>{await saveItem({...it,name:str($('#eName').value.trim()||it.name),category:$('#eCat').value,seasons:vals('es'),occasions:vals('eo'),style:vals('ey'),notes:str($('#eNotes').value,500)});toast('נשמר');closeSheet()};
+  $('#eWore').onclick=async()=>{await logWear([it.id],it.name);toast('נרשם ביומן של היום');closeSheet()};
+  $('#eStyle').onclick=()=>{S.anchor=it.id;closeSheet();location.hash='stylist';renderAnchor()};
+  if($('#eRegen'))$('#eRegen').onclick=async e=>{const b=e.currentTarget;b.disabled=true;$('#eNote').textContent='Gemini יוצר את הצילום מחדש… (בערך חצי דקה)';
+    try{const sb=await dget('blobs',it.src);const src=await forApi(sb,1536);const nb=await genImage(catalogPrompt(it,str($('#eFix').value,300)),[src]);
+      const old=[it.img,it.cut];const n={...it,img:await putBlob(nb),cut:await putBlob(await cutWhite(nb))};await saveItem(n);old.forEach(o=>o&&ddel('blobs',o).catch(()=>{}));toast('הצילום עודכן');closeSheet();openItem(n.id)}
+    catch(err){$('#eNote').textContent=friendly(err);b.disabled=false}};
+  $('#eDel').onclick=e=>confirmBtn(e.currentTarget,async()=>{await removeItem(it);closeSheet();toast('הפריט נמחק')});
+}
+
+/* ======================= wear log ======================= */
+async function logWear(itemIds,title=''){
+  const d=today(),w=S.wear.find(x=>x.id===d)||{id:d,date:d,entries:[]};
+  await saveWear({...w,entries:[...arr(w.entries),{itemIds:[...new Set(itemIds)],title:str(title,80),at:Date.now()}]});
+}
+$('#logToday').onclick=()=>{
+  if(!S.items.length){toast('הארון ריק. קודם מוסיפים בגדים.');return}
+  openSheet(`<div class="sheethead"><h2>מה לבשתי היום?</h2><button data-close>סגירה</button></div>
+  <div class="pick">${S.items.map(i=>`<label class="card">${tile(i)}<input type="checkbox" value="${esc(i.id)}"><small>${esc(i.name)}</small></label>`).join('')}</div>
+  <div class="row" style="margin-top:14px"><button class="primary" id="logSave">שמירה ביומן</button></div>`);
+  $('#logSave').onclick=async()=>{const ids=$$('.pick input:checked').map(x=>x.value);if(!ids.length){toast('בחרי לפחות פריט אחד');return}await logWear(ids);closeSheet();toast('נשמר ביומן')};
+};
+function renderToday(){
+  const ws=wearStats(),month=today().slice(0,7);
+  const daysMonth=S.wear.filter(w=>w.id.startsWith(month)&&arr(w.entries).length).length;
+  const never=S.items.filter(i=>!ws[i.id]).length;
+  $('#stats').innerHTML=`<div><b>${S.items.length}</b><span>פריטים בארון</span></div><div><b>${daysMonth}</b><span>ימים מתועדים החודש</span></div><div><b>${never}</b><span>עוד לא נלבשו</span></div>`;
+  const top=S.items.filter(i=>ws[i.id]).sort((a,b)=>ws[b.id].n-ws[a.id].n).slice(0,8);
+  $('#topWorn').innerHTML=top.length?top.map(i=>`<button class="card" data-item="${esc(i.id)}">${tile(i,`<span class="badge">${ws[i.id].n}</span>`)}<small>${esc(i.name)}</small></button>`).join(''):'<p class="note">כשתתעדי מה לבשת, יופיע כאן מה הכי אהוב.</p>';
+  const idle=S.items.filter(i=>daysSince(ws[i.id]?.last)>=30&&Date.now()-num(i.created)>3*864e5).sort((a,b)=>(ws[a.id]?.n||0)-(ws[b.id]?.n||0)).slice(0,12);
+  $('#idle').innerHTML=idle.length?idle.map(i=>`<button class="card" data-anchor="${esc(i.id)}">${tile(i)}<small>${esc(i.name)}</small></button>`).join(''):'<p class="note">אין כרגע פריטים שמחכים. כל הכבוד!</p>';
+  const days=[...S.wear].filter(w=>arr(w.entries).length).sort((a,b)=>b.id.localeCompare(a.id)).slice(0,60);
+  $('#log').innerHTML=days.length?days.map(w=>`<div class="day"><b>${esc(heDate(w.id))}</b>${arr(w.entries).map((e,k)=>`<div class="entry"><div class="thumbs">${arr(e.itemIds).map(id=>S.items.find(i=>i.id===id)).filter(Boolean).map(i=>`<button class="card" data-item="${esc(i.id)}" style="width:58px">${tile(i)}</button>`).join('')}</div><button class="small" data-unlog="${esc(w.id)}" data-k="${k}">הסרה</button></div>`).join('')}</div>`).join(''):'<p class="note">היומן ריק. לוחצים "מה לבשתי היום?" או "לבשתי היום" על לוק.</p>';
+  hydrate($('#v-today'));
+}
+$('#idle').addEventListener('click',e=>{const c=e.target.closest('[data-anchor]');if(!c)return;S.anchor=c.dataset.anchor;location.hash='stylist';renderAnchor()});
+$('#log').addEventListener('click',async e=>{const b=e.target.closest('[data-unlog]');if(!b)return;const w=S.wear.find(x=>x.id===b.dataset.unlog);if(!w)return;const entries=arr(w.entries).filter((_,k)=>k!==+b.dataset.k);await saveWear({...w,entries})});
+
+/* ======================= looks rendering ======================= */
+const looksStore={};
+function cleanLooks(r){return arr(r?.looks).map(L=>({title:str(L?.title,80),why:str(L?.why,400),tip:str(L?.tip,300),items:arr(L?.itemIds).map(id=>S.items.find(i=>i.id===String(id))).filter(Boolean),missing:L?.missing&&L.missing.name?{name:str(L.missing.name),description:str(L.missing.description,300),category:str(L.missing.category,30)}:null})).filter(L=>L.items.length)}
+function looksHTML(key,looks){
+  looksStore[key]=looks;
+  if(!looks.length)return'<div class="box"><p>לא הצלחתי להרכיב לוקים מהארון. נסי לשנות את הבקשה, או להוסיף עוד בגדים.</p></div>';
+  return looks.map((L,k)=>`<article class="look"><div class="collage">${L.extra?`<span class="tile"><img src="${esc(L.extra)}" alt=""></span>`:''}${L.items.map(i=>tile(i)).join('')}</div>
+  <div class="lookbody"><h3>${esc(L.title)}</h3><p>${esc(L.why)}</p>${L.tip?`<p class="tip">${esc(L.tip)}</p>`:''}
+  <p class="small muted">${esc(L.items.map(i=>i.name).join(' · '))}</p>
+  ${L.missing?`<div class="missing"><b>כדי להשלים: ${esc(L.missing.name)}</b><p class="small">${esc(L.missing.description)}</p><div class="row"><button data-shop="${key}:${k}">חיפוש לקנייה</button></div><div class="prods"></div></div>`:''}
+  <div class="row"><button class="primary" data-savelook="${key}:${k}">שמירה בלוקים</button><button data-worelook="${key}:${k}">לבשתי היום</button></div></div></article>`).join('');
+}
+document.addEventListener('click',async e=>{
+  const s=e.target.closest('[data-shop]'),v=e.target.closest('[data-savelook]'),w=e.target.closest('[data-worelook]');
+  const get=el=>{const[k,i]=el.split(':');return looksStore[k]?.[+i]};
+  if(s){const L=get(s.dataset.shop);s.disabled=true;await shop(s.closest('.missing').querySelector('.prods'),L.missing);s.disabled=false}
+  if(v){const L=get(v.dataset.savelook);v.disabled=true;try{await saveBoard(await lookToBoard(L));v.textContent='נשמר בלוקים';toast('הלוק נשמר בלשונית "לוקים"')}catch(err){toast(friendly(err));v.disabled=false}}
+  if(w){const L=get(w.dataset.worelook);await logWear(L.items.map(i=>i.id),L.title);w.textContent='נרשם ביומן';w.disabled=true}
+});
+
+/* ======================= shopping ======================= */
+async function shop(target,q){
+  const stores=storeList();
+  const links=`<div class="links">${stores.map(s=>`<a href="${esc('https://www.google.com/search?q='+encodeURIComponent(q.name+(STORES[s]?` site:${STORES[s]}`:` ${s}`)))}" target="_blank" rel="noopener noreferrer">חיפוש ב${esc(s)}</a>`).join('')}<a href="${esc('https://www.google.com/search?tbm=shop&q='+encodeURIComponent(q.name))}" target="_blank" rel="noopener noreferrer">גוגל שופינג</a></div>`;
+  target.innerHTML='<p class="small">מחפשת בחנויות…</p><div class="bar"><i></i></div>';
+  try{
+    const r=await askJSON(`Use Google Search to find 3 to 5 real clothing products currently sold online that match:
+"${q.name}" - ${q.description||''} (category: ${q.category||''}).
+Search these stores first, on their Israeli websites: ${stores.map(s=>STORES[s]?`${s} (${STORES[s]})`:s).join(', ')}. If they have nothing suitable, other stores that ship to Israel are fine.${P().budget?` Budget per item: ${P().budget}.`:''}
+Only include products you actually found in the search results. Never invent a URL or a price; if unsure of the price use "".
+Write "why" in Hebrew: one short sentence on why it fits.
+Reply with only JSON: {"products":[{"title":"","store":"","price":"","url":"","why":""}]}`,[],{search:true});
+    const ps=arr(r?.products).filter(p=>httpsOnly(p?.url));
+    const src=arr(r.__sources).slice(0,6);
+    target.innerHTML=(ps.length?ps.map(p=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer"><b>${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${esc(str(p.why,200))}</small></a>`).join(''):'<p class="small">לא נמצאו מוצרים מתאימים.</p>')
+      +(src.length?`<p class="note">מקורות: ${src.map(x=>`<a href="${esc(httpsOnly(x.url))}" target="_blank" rel="noopener noreferrer">${esc(str(x.title,40))}</a>`).join(' · ')}</p>`:'')+links;
+  }catch(err){target.innerHTML=`<p class="small">${esc(friendly(err))}</p>`+links}
+}
+
+/* ======================= stylist ======================= */
+function renderAnchor(){
+  const it=S.items.find(x=>x.id===S.anchor);
+  $('#anchorBox').innerHTML=it?`<div class="anchor">${tile(it)}<div style="flex:1"><small class="muted">כל לוק יכלול את:</small><br><b>${esc(it.name)}</b></div><button id="clearAnchor">ביטול</button></div>`:'';
+  if(it){$('#clearAnchor').onclick=()=>{S.anchor=null;renderAnchor()};hydrate($('#anchorBox'))}
+}
+const needItems=()=>{if(!S.items.length){toast('קודם צריך להוסיף בגדים לארון.');return false}if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return false}return true};
+async function showOut(btn,msg,fn){if(!needItems())return;btn.disabled=true;$('#out').innerHTML=busy(msg);$('#out').scrollIntoView({behavior:'smooth',block:'start'});
+  try{$('#out').innerHTML=await fn();hydrate($('#out'))}catch(err){$('#out').innerHTML=`<div class="box"><p>${esc(friendly(err))}</p></div>`}btn.disabled=false}
+$('#go').onclick=e=>showOut(e.currentTarget,'הסטייליסטית בוחרת בגדים מהארון…',async()=>looksHTML('ev',cleanLooks(await askJSON(looksPrompt({occ:$('#sOcc').value,season:$('#sSeason').value,notes:$('#sNotes').value.trim(),anchor:S.anchor}),[],{temperature:.8}))));
+let gaps=[];
+$('#gapBtn').onclick=e=>showOut(e.currentTarget,'Gemini מנתח את הארון…',async()=>{
+  const r=await askJSON(`You are a personal stylist. Analyse this wardrobe and find the 3-5 purchases that would unlock the most new outfits for this client.
+${skill()}
+WARDROBE (id | name | category | colors | style | seasons | occasions):
+${wardrobeText()}
+Write in Hebrew. summary: 2-3 sentences on the wardrobe's character and what it lacks. For each gap: name (a specific item), description (cut, color, material), category, why (which existing items it pairs with).
+Reply with only JSON: {"summary":"","gaps":[{"name":"","description":"","category":"","why":""}]}`);
+  gaps=arr(r?.gaps).filter(g=>g?.name).map(g=>({name:str(g.name),description:str(g.description,300),category:str(g.category,30),why:str(g.why,300)}));
+  return`<div class="box"><h2>ניתוח הארון</h2><p>${esc(str(r?.summary,800))}</p>${gaps.map((g,k)=>`<div class="missing"><b>${esc(g.name)}</b><p class="small">${esc(g.description)}</p><p class="small muted">${esc(g.why)}</p><div class="row"><button data-gshop="${k}">חיפוש לקנייה</button></div><div class="prods"></div></div>`).join('')}</div>`});
+$('#out').addEventListener('click',async e=>{const s=e.target.closest('[data-gshop]');if(!s)return;s.disabled=true;await shop(s.closest('.missing').querySelector('.prods'),gaps[+s.dataset.gshop]);s.disabled=false});
+// before buying
+let buyBlob=null,buyUrl='';
+$('#buyFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;buyBlob=f;if(buyUrl)URL.revokeObjectURL(buyUrl);buyUrl=URL.createObjectURL(f);$('#buyPrev').innerHTML=`<span class="tile" style="max-width:160px"><img src="${esc(buyUrl)}" alt=""></span>`;$('#buyGo').disabled=false});
+$('#buyGo').onclick=e=>showOut(e.currentTarget,'בודקת את הבגד מול הארון שלך…',async()=>{
+  const img=await forApi(buyBlob,1280);
+  const r=await askJSON(`The image shows a clothing item the client is considering buying (a product photo or a store screenshot). Extra info from the client: ${$('#buyNote').value.trim()||'none'}.
+${skill()}
+WARDROBE (id | name | category | colors | style | seasons | occasions):
+${wardrobeText()}
+Identify the item, then judge it against the wardrobe: does it fill a gap, how many owned items it pairs with, and whether the client already owns something nearly identical.
+verdict: "buy", "maybe" or "skip". Write all text in Hebrew.
+Reply with only JSON: {"product":{"name":"","category":""},"verdict":"buy","reason":"","pairsWith":0,"similarIds":[],"outfits":[{"title":"","itemIds":[],"why":"","tip":""}]}`,[img],{temperature:.5});
+  const V={buy:['v-buy','שווה לקנות'],maybe:['v-maybe','אולי'],skip:['v-skip','מיותר']}[r?.verdict]||['v-maybe','אולי'];
+  const sim=arr(r?.similarIds).map(id=>S.items.find(i=>i.id===String(id))).filter(Boolean);
+  const name=str(r?.product?.name||'הבגד החדש');
+  const looks=arr(r?.outfits).map(L=>({title:str(L?.title,80),why:str(L?.why,400),tip:str(L?.tip,300),items:arr(L?.itemIds).map(id=>S.items.find(i=>i.id===String(id))).filter(Boolean),extra:buyUrl,extraBlob:buyBlob})).filter(L=>L.items.length);
+  return`<div class="box"><div class="row"><span class="tile" style="width:110px"><img src="${esc(buyUrl)}" alt=""></span><div style="flex:1;display:grid;gap:6px"><h2>${esc(name)}</h2><span><span class="verdict ${V[0]}">${V[1]}</span></span><p class="small muted">מתאים לבערך ${num(r?.pairsWith)} פריטים בארון</p></div></div>
+  <p>${esc(str(r?.reason,600))}</p>
+  ${sim.length?`<div><b>דומה למה שכבר יש לך:</b><div class="strip" style="margin-top:8px">${sim.map(i=>`<button class="card" data-item="${esc(i.id)}">${tile(i)}<small>${esc(i.name)}</small></button>`).join('')}</div></div>`:''}</div>
+  ${looks.length?`<h2>לוקים עם הבגד החדש</h2>`+looksHTML('buy',looks):''}`});
+// profile
+function fillProfile(){$('#pStyle').value=P().style||'';$('#pStores').value=P().stores||'';$('#pBudget').value=P().budget||'';$('#pRules').value=P().rules||DEFAULT_RULES;$('#dCity').value=P().city||''}
+$('#pSave').onclick=async()=>{S.profile={...S.profile,style:str($('#pStyle').value,1500),stores:str($('#pStores').value,300),budget:str($('#pBudget').value,60),rules:str($('#pRules').value,4000)||DEFAULT_RULES};await dput('kv','profile',S.profile);toast('נשמר')};
+$('#pReset').onclick=()=>{$('#pRules').value=DEFAULT_RULES};
+
+/* ======================= today: weather + daily look ======================= */
+const WMO={0:'שמיים בהירים',1:'בהיר ברובו',2:'מעונן חלקית',3:'מעונן',45:'ערפל',48:'ערפל',51:'טפטוף',53:'טפטוף',55:'טפטוף',61:'גשם קל',63:'גשם',65:'גשם חזק',71:'שלג',73:'שלג',75:'שלג',80:'ממטרים',81:'ממטרים',82:'ממטרים חזקים',95:'סופות רעמים',96:'סופות רעמים',99:'סופות רעמים'};
+async function weather(city){
+  const g=await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=he&name=${encodeURIComponent(city)}`).then(r=>r.json());
+  const p=g?.results?.[0];if(!p)throw new ApiErr('לא מצאתי את העיר הזו.');
+  const f=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,wind_speed_10m_max&timezone=auto&forecast_days=1`).then(r=>r.json());
+  const d=f?.daily;if(!d)throw new ApiErr('מזג האוויר לא זמין כרגע.');
+  return{place:p.name,hi:Math.round(d.temperature_2m_max[0]),lo:Math.round(d.temperature_2m_min[0]),rain:d.precipitation_probability_max?.[0]??0,code:d.weather_code?.[0],wind:Math.round(d.wind_speed_10m_max?.[0]??0)};
+}
+$('#daily').onclick=async e=>{
+  const b=e.currentTarget,city=$('#dCity').value.trim();
+  if(!city){toast('כתבי עיר');$('#dCity').focus();return}
+  if(!needItems())return;
+  if(city!==P().city){S.profile.city=city;dput('kv','profile',S.profile)}
+  b.disabled=true;$('#dailyLooks').innerHTML=busy('בודקת את מזג האוויר…');
+  try{
+    const w=await weather(city);const desc=WMO[w.code]||'';
+    $('#weather').innerHTML=`<b>${w.hi}°</b><div><strong>${esc(w.place)}</strong><br><span class="small muted">${esc(desc)} · בין ${w.lo}° ל-${w.hi}° · סיכוי לגשם ${num(w.rain)}%</span></div>`;
+    $('#dailyLooks').innerHTML=busy('הסטייליסטית בוחרת לוק להיום…');
+    const ws=wearStats();
+    const r=await askJSON(looksPrompt({occ:$('#dOcc').value,weather:`${desc}, low ${w.lo}°C, high ${w.hi}°C, ${w.rain}% chance of rain, wind ${w.wind} km/h`,notes:`today is ${today()}. Prefer items not worn in the last few days; recently worn: ${S.items.filter(i=>daysSince(ws[i.id]?.last)<=3).map(i=>i.id).join(', ')||'none'}.`}),[],{temperature:.8});
+    $('#dailyLooks').innerHTML=looksHTML('day',cleanLooks(r));hydrate($('#dailyLooks'));
+  }catch(err){$('#dailyLooks').innerHTML=`<div class="box"><p>${esc(err instanceof ApiErr&&!/NO_KEY/.test(err.message)&&/[א-ת]/.test(err.message)?err.message:friendly(err))}</p></div>`}
+  b.disabled=false;
+};
+
+/* ======================= boards ======================= */
+const RANK=['מעיל','ז׳קט','חולצה','טופ','סוודר','שמלה','אוברול','בגד ים','חצאית','מכנסיים','ג׳ינס','נעליים','תיק','כובע','צעיף','חגורה','תכשיט','משקפיים','אחר'];
+const SLOTS=[[6,4,44],[52,5,42],[8,44,40],[54,40,38],[12,70,28],[58,70,26],[36,28,26],[70,30,22]];
+async function lookToBoard(L){
+  const its=[...L.items].sort((a,b)=>RANK.indexOf(a.category)-RANK.indexOf(b.category));
+  const els=[];
+  if(L.extraBlob){els.push({id:newId(),kind:'image',ref:await putBlob(await cutWhite(L.extraBlob))})}
+  for(const it of its)els.push({id:newId(),kind:'item',ref:it.id});
+  els.splice(SLOTS.length);
+  els.forEach((e,i)=>Object.assign(e,{x:SLOTS[i][0],y:SLOTS[i][1],w:SLOTS[i][2],z:i+1,rot:0}));
+  els.push({id:newId(),kind:'text',text:L.title,x:5,y:89,w:90,z:30,rot:0,size:6});
+  return{id:newId(),title:L.title,bg:'#f4efe9',elements:els,created:Date.now(),updated:Date.now()};
+}
+const elBlob=e=>e.kind==='item'?S.items.find(i=>i.id===e.ref)?.cut||S.items.find(i=>i.id===e.ref)?.img:e.kind==='image'?e.ref:'';
+function elHTML(e,sel){
+  const st=`left:${num(e.x)}%;top:${num(e.y)}%;width:${num(e.w)}%;z-index:${num(e.z)|0};transform:rotate(${num(e.rot)}deg)`;
+  const cls='el'+(sel===e.id?' sel':'');
+  if(e.kind==='text')return`<div class="${cls} txt" data-el="${esc(e.id)}" style="${st};font-size:${num(e.size)||6}cqw">${esc(e.text)}</div>`;
+  const b=elBlob(e);return b?`<div class="${cls}" data-el="${esc(e.id)}" style="${st}"><img data-blob="${esc(b)}" alt="" draggable="false"></div>`:'';
+}
+const stageHTML=(b,sel)=>arr(b.elements).map(e=>elHTML(e,sel)).join('');
+function renderBoards(){
+  const list=[...S.boards].sort((a,b)=>num(b.updated)-num(a.updated));
+  $('#boards').innerHTML=list.length?list.map(b=>`<button class="bcard" data-b="${esc(b.id)}"><div class="stage mini" style="background:${hex(b.bg)}">${stageHTML(b)}</div>${esc(b.title||'לוק')}<small>${arr(b.elements).length} פריטים</small></button>`).join('')
+   :`<div class="empty" style="grid-column:1/-1"><h3>עוד אין לוקים</h3><p class="muted">פותחים לוח חדש, או שומרים לוק שהסטייליסטית הציעה.</p></div>`;
+  hydrate($('#boards'));
+}
+$('#boards').addEventListener('click',e=>{const c=e.target.closest('[data-b]');if(!c)return;const b=S.boards.find(x=>x.id===c.dataset.b);if(b)openBoard(structuredClone(b))});
+$('#newBoard').onclick=()=>{const b={id:newId(),title:'לוק חדש',bg:'#f4efe9',elements:[],created:Date.now(),updated:Date.now()};openBoard(b);saveSoon(0)};
+let cur=null,sel=null,dragging=false;
+function openBoard(b){cur=b;sel=null;$('#boardList').hidden=true;$('#editor').hidden=false;$('#bTitle').value=b.title||'';$('#bBg').value=hex(b.bg);drawStage();scrollTo(0,0)}
+$('#back').onclick=()=>{flushSave();cur=null;$('#editor').hidden=true;$('#boardList').hidden=false;renderBoards()};
+$('#delBoard').onclick=e=>confirmBtn(e.currentTarget,async()=>{const b=cur;clearTimeout(saveT);cur=null;await ddel('boards',b.id);S.boards=S.boards.filter(x=>x.id!==b.id);$('#editor').hidden=true;$('#boardList').hidden=false;renderBoards()});
+const stage=$('#stage');
+function drawStage(){stage.style.background=hex(cur.bg);stage.innerHTML=stageHTML(cur,sel);hydrate(stage);showSel()}
+function showSel(){const e=cur?.elements.find(x=>x.id===sel);$('#selbar').hidden=!e;const t=$('#selText');t.hidden=!(e&&e.kind==='text');if(e&&e.kind==='text'&&document.activeElement!==t)t.value=e.text;$$('#stage .el').forEach(x=>x.classList.toggle('sel',x.dataset.el===sel))}
+let saveT,chain=Promise.resolve();
+function saveSoon(ms=500){clearTimeout(saveT);saveT=setTimeout(flushSave,ms)}
+function flushSave(){clearTimeout(saveT);if(!cur)return;cur.updated=Date.now();const b=structuredClone(cur);chain=chain.then(()=>saveBoard(b)).catch(e=>toast('השמירה נכשלה'))}
+stage.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.el');if(!el){sel=null;showSel();return}
+  const it=cur.elements.find(x=>x.id===el.dataset.el);if(!it)return;
+  sel=it.id;showSel();e.preventDefault();
+  const r=stage.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,ox=num(it.x),oy=num(it.y);let moved=false;
+  el.setPointerCapture?.(e.pointerId);dragging=true;
+  const mv=ev=>{moved=true;it.x=Math.round((ox+(ev.clientX-sx)/r.width*100)*10)/10;it.y=Math.round((oy+(ev.clientY-sy)/r.height*100)*10)/10;el.style.left=it.x+'%';el.style.top=it.y+'%'};
+  const up=()=>{dragging=false;el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);if(moved)saveSoon()};
+  el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+});
+$('#selbar').addEventListener('click',e=>{
+  const a=e.target.closest('[data-act]')?.dataset.act;const it=cur?.elements.find(x=>x.id===sel);if(!a||!it)return;
+  const zs=cur.elements.map(x=>num(x.z));
+  if(a==='bigger'){it.w=Math.min(100,num(it.w)*1.15);if(it.kind==='text')it.size=num(it.size||6)*1.15}
+  if(a==='smaller'){it.w=Math.max(6,num(it.w)/1.15);if(it.kind==='text')it.size=Math.max(2,num(it.size||6)/1.15)}
+  if(a==='rotL')it.rot=num(it.rot)-8;
+  if(a==='rotR')it.rot=num(it.rot)+8;
+  if(a==='front')it.z=Math.max(...zs)+1;
+  if(a==='back')it.z=Math.min(...zs)-1;
+  if(a==='del'){cur.elements=cur.elements.filter(x=>x!==it);sel=null}
+  drawStage();saveSoon();
+});
+$('#selText').addEventListener('input',e=>{const it=cur?.elements.find(x=>x.id===sel);if(!it)return;it.text=str(e.target.value,200);const d=stage.querySelector(`[data-el="${CSS.escape(it.id)}"]`);if(d)d.textContent=it.text;saveSoon(800)});
+$('#bTitle').addEventListener('input',e=>{if(!cur)return;cur.title=str(e.target.value,80);saveSoon(800)});
+$('#bBg').addEventListener('input',e=>{if(!cur)return;cur.bg=hex(e.target.value);stage.style.background=cur.bg;saveSoon(800)});
+const topZ=()=>Math.max(0,...cur.elements.map(x=>num(x.z)))+1;
+$('#addText').onclick=()=>{const t={id:newId(),kind:'text',text:'הלוק שלי',x:10,y:40,w:80,z:topZ(),rot:0,size:7};cur.elements.push(t);sel=t.id;drawStage();saveSoon();$('#selText').focus()};
+$('#addItem').onclick=()=>{
+  if(!S.items.length){toast('הארון ריק. קודם מוסיפים בגדים.');return}
+  openSheet(`<div class="sheethead"><h2>בחירת בגד</h2><button data-close>סגירה</button></div><div class="pick">${S.items.map(i=>`<button class="card" data-pick="${esc(i.id)}">${tile(i)}<small>${esc(i.name)}</small></button>`).join('')}</div>`);
+  panel.querySelector('.pick').addEventListener('click',e=>{const p=e.target.closest('[data-pick]');if(!p)return;const n={id:newId(),kind:'item',ref:p.dataset.pick,x:30,y:25,w:40,z:topZ(),rot:0};cur.elements.push(n);sel=n.id;closeSheet();drawStage();saveSoon()});
+};
+$('#addImg').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||!cur)return;
+  const c=await blobCanvas(f,1200);const id=await putBlob(await toBlob(c,'image/jpeg',.88));const n={id:newId(),kind:'image',ref:id,x:20,y:20,w:50,z:topZ(),rot:0};cur.elements.push(n);sel=n.id;drawStage();saveSoon();
+});
+$('#woreBoard').onclick=async()=>{const ids=cur.elements.filter(e=>e.kind==='item').map(e=>e.ref);if(!ids.length){toast('אין בגדים מהארון בלוק הזה');return}await logWear(ids,cur.title);toast('נרשם ביומן של היום')};
+// share: render the board to an image
+async function boardImage(b){
+  const W=1080,H=1350,c=canvasOf(W,H),x=c.getContext('2d');
+  x.fillStyle=hex(b.bg);x.fillRect(0,0,W,H);
+  await document.fonts?.load?.('700 40px "Frank Ruhl Libre"').catch(()=>{});
+  for(const e of[...arr(b.elements)].sort((p,q)=>num(p.z)-num(q.z))){
+    const L=num(e.x)/100*W,T=num(e.y)/100*H,w=num(e.w)/100*W;
+    x.save();
+    if(e.kind==='text'){const fs=(num(e.size)||6)/100*W;x.font=`700 ${fs}px "Frank Ruhl Libre",Georgia,serif`;x.fillStyle='#171416';x.textAlign='center';x.direction='rtl';x.textBaseline='top';
+      x.translate(L+w/2,T+fs*.6);x.rotate(num(e.rot)*Math.PI/180);String(e.text).split('\n').forEach((ln,i)=>x.fillText(ln,0,-fs*.6+i*fs*1.1,w))}
+    else{const id=elBlob(e);if(id){const im=await loadImg(await blobUrl(id));const h=w*im.naturalHeight/im.naturalWidth;x.translate(L+w/2,T+h/2);x.rotate(num(e.rot)*Math.PI/180);x.drawImage(im,-w/2,-h/2,w,h)}}
+    x.restore();
+  }
+  return toBlob(c,'image/jpeg',.92);
+}
+$('#share').onclick=async e=>{
+  const b=e.currentTarget;b.disabled=true;flushSave();
+  try{const blob=await boardImage(cur);const file=new File([blob],(cur.title||'look').replace(/[\\/:*?"<>|]/g,'')+'.jpg',{type:'image/jpeg'});
+    if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:cur.title,text:cur.title}).catch(()=>{})}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('התמונה ירדה למכשיר. אפשר לשלוח אותה לחברות.')}}
+  catch(err){toast('לא הצלחתי ליצור את התמונה')}
+  b.disabled=false;
+};
+
+/* ======================= settings ======================= */
+$('#keyShow').onclick=()=>{const k=$('#key');k.type=k.type==='password'?'text':'password'};
+async function loadModels(){
+  const list=await listModels();
+  const img=list.filter(m=>/image/i.test(m.id)&&!/imagen|veo/i.test(m.id)),txt=list.filter(m=>/^gemini/.test(m.id)&&!/image|tts|audio|live|embedding|veo|imagen/i.test(m.id));
+  if(!S.settings.mImage||!img.some(m=>m.id===S.settings.mImage))S.settings.mImage=pickModel(img,IMG_PREF,()=>true)||'gemini-2.5-flash-image';
+  if(!S.settings.mText||!txt.some(m=>m.id===S.settings.mText))S.settings.mText=pickModel(txt,TXT_PREF,()=>true)||'gemini-2.5-flash';
+  $('#mImage').innerHTML=img.map(m=>`<option value="${esc(m.id)}"${m.id===S.settings.mImage?' selected':''}>${esc(m.label)} (${esc(m.id)})</option>`).join('')||`<option>${esc(S.settings.mImage)}</option>`;
+  $('#mText').innerHTML=txt.map(m=>`<option value="${esc(m.id)}"${m.id===S.settings.mText?' selected':''}>${esc(m.label)} (${esc(m.id)})</option>`).join('')||`<option>${esc(S.settings.mText)}</option>`;
+  await saveSettings();
+}
+$('#keySave').onclick=async e=>{
+  const k=$('#key').value.trim(),b=e.currentTarget;
+  if(!k){$('#keyMsg').textContent='הדביקי את המפתח.';return}
+  b.disabled=true;$('#keyMsg').textContent='בודקת את המפתח…';
+  S.settings.key=k;
+  try{await loadModels();$('#keyMsg').textContent='המפתח עובד. אפשר להתחיל!';$('#keyMsg').className='small st ok';banner('')}
+  catch(err){$('#keyMsg').textContent=friendly(err);$('#keyMsg').className='small st err'}
+  await saveSettings();b.disabled=false;
+};
+$('#mImage').addEventListener('change',e=>{S.settings.mImage=e.target.value;saveSettings()});
+$('#mText').addEventListener('change',e=>{S.settings.mText=e.target.value;saveSettings()});
+function renderUsage(){const n=S.settings.images|0;$('#usage').innerHTML=`<div><b>${n}</b><span>צילומי קטלוג שנוצרו</span></div><div><b>$${(n*.04).toFixed(2)}</b><span>עלות משוערת</span></div><div><b>${S.settings.textCalls|0}</b><span>בקשות טקסט</span></div>`}
+// backup
+$('#backup').onclick=async()=>{
+  $('#bkMsg').textContent='מכינה גיבוי…';
+  const blobs={};for(const k of await dkeys('blobs')){const b=await dget('blobs',k);blobs[k]={type:b.type,data:await b64Of(b)}}
+  const data={app:'my-closet',v:1,at:new Date().toISOString(),items:S.items,boards:S.boards,wear:S.wear,profile:S.profile,blobs};
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const name=`closet-backup-${today()}.json`,file=new File([blob],name,{type:'application/json'});
+  if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]}).catch(()=>{});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove()}
+  $('#bkMsg').textContent=`הגיבוי מוכן (${(blob.size/1e6).toFixed(1)}MB).`;
+};
+$('#restore').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const d=JSON.parse(await f.text());if(d.app!=='my-closet')throw 0;
+    for(const[k,v]of Object.entries(d.blobs||{}))await dput('blobs',k,b64Blob(v.data,v.type));
+    for(const i of arr(d.items))await dput('items',i.id,i);
+    for(const b of arr(d.boards))await dput('boards',b.id,b);
+    for(const w of arr(d.wear))await dput('wear',w.id,w);
+    if(d.profile)await dput('kv','profile',d.profile);
+    await load();$('#bkMsg').textContent='השחזור הושלם.';}
+  catch{$('#bkMsg').textContent='הקובץ הזה לא גיבוי של הארון.'}
+});
+
+/* ======================= start ======================= */
+async function load(){
+  [S.items,S.boards,S.wear]=await Promise.all([dall('items'),dall('boards'),dall('wear')]);
+  S.items.sort((a,b)=>num(b.created)-num(a.created));
+  S.profile={...PROFILE0,...(await dget('kv','profile')||{})};
+  S.settings={...S.settings,...(await dget('kv','settings')||{})};
+  $('#key').value=S.settings.key||'';
+  if(S.settings.mImage)$('#mImage').innerHTML=`<option>${esc(S.settings.mImage)}</option>`;
+  if(S.settings.mText)$('#mText').innerHTML=`<option>${esc(S.settings.mText)}</option>`;
+  fillProfile();renderCloset();renderToday();renderBoards();renderUsage();
+  if(!S.settings.key){banner('ברוכה הבאה! כדי להתחיל, <a href="#settings">מדביקים את מפתח ה-API של Gemini בהגדרות</a>.');if(!location.hash)location.hash='settings'}
+  else loadModels().catch(()=>{});
+}
+route();
+load().catch(err=>banner('לא הצלחתי לפתוח את האחסון בדפדפן: '+esc(err?.message||err)));
+navigator.storage?.persist?.().catch(()=>{});
+}

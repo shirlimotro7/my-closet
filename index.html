@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#8c1d40">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="הארון שלי">
+<title>הארון שלי</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap brand">
+    <div>
+      <h1>הארון שלי</h1>
+      <p>מעלים תמונה שלך לבושה, וכל בגד הופך לצילום קטלוג על רקע לבן.</p>
+    </div>
+    <a class="gear" href="#settings" aria-label="הגדרות">הגדרות</a>
+  </div>
+  <nav class="wrap" id="tabs" aria-label="ניווט">
+    <a href="#closet">הארון</a>
+    <a href="#add">הוספה</a>
+    <a href="#today">היום</a>
+    <a href="#stylist">סטייליסטית</a>
+    <a href="#boards">לוקים</a>
+  </nav>
+</header>
+<div class="banner" id="bannerWrap" hidden><div class="wrap" id="banner"></div></div>
+
+<main class="wrap">
+
+<!-- ===== closet ===== -->
+<section id="v-closet">
+  <div class="head">
+    <div><h2>הארון</h2><p class="muted" id="count"></p></div>
+    <a class="btn primary" href="#add">הוספת בגדים</a>
+  </div>
+  <div class="filters">
+    <input id="q" type="search" placeholder="חיפוש: שחור, פשתן, ערב…" aria-label="חיפוש">
+    <select id="fSeason" aria-label="עונה"></select>
+    <select id="fOcc" aria-label="אירוע"></select>
+    <select id="fSort" aria-label="מיון">
+      <option value="new">החדשים קודם</option>
+      <option value="least">הכי פחות נלבשים</option>
+      <option value="most">הכי נלבשים</option>
+    </select>
+  </div>
+  <div class="chips" id="cats" role="group" aria-label="קטגוריה"></div>
+  <div id="grid" class="grid"></div>
+</section>
+
+<!-- ===== add ===== -->
+<section id="v-add" hidden>
+  <div class="head"><div><h2>הוספת בגדים</h2><p class="muted">מעלים תמונה, כותבים מה לחלץ ממנה, ו-Gemini יוצר צילום קטלוג של הבגד.</p></div></div>
+  <label class="drop" id="drop">
+    <strong>בחרי תמונות או גררי לכאן</strong>
+    <span class="muted">תמונות שלך לבושה, או תמונות מוצר מוכנות</span>
+    <span class="btn primary">בחירת תמונות</span>
+    <input id="files" type="file" accept="image/*" multiple>
+  </label>
+  <div class="tips">
+    <div>כותבים ליד כל תמונה מה לחלץ, למשל "המעיל האפור". ריק = כל הבגדים.</div>
+    <div>תמונה שכבר בפורמט קטלוג? מסמנים "להעלות כמו שהיא" והיא נשמרת בלי שינוי.</div>
+    <div>כל צילום קטלוג שנוצר עולה בערך 4 סנט ב-Gemini. הספירה מופיעה בהגדרות.</div>
+  </div>
+  <div class="row" id="allBar" hidden><button class="primary" id="runAll">עיבוד כל התמונות</button></div>
+  <div class="pending" id="pending"></div>
+  <div class="jobs" id="jobs"></div>
+</section>
+
+<!-- ===== today ===== -->
+<section id="v-today" hidden>
+  <div class="today">
+    <div class="box">
+      <h2>הלוק של היום</h2>
+      <div class="weather" id="weather"><p class="muted">בוחרים עיר, ומקבלים לוק לפי מזג האוויר.</p></div>
+      <div class="two">
+        <label>עיר<input id="dCity" placeholder="תל אביב"></label>
+        <label>לאן היום?<select id="dOcc"></select></label>
+      </div>
+      <button class="primary" id="daily">מה ללבוש היום?</button>
+      <div id="dailyLooks" class="looks"></div>
+    </div>
+    <div>
+      <div class="head"><div><h2>יומן לבוש</h2><p class="muted">מה לבשתי, ומה מחכה בארון.</p></div><button id="logToday" class="primary">מה לבשתי היום?</button></div>
+      <div class="stats" id="stats"></div>
+      <h3 class="sub">הכי נלבשים</h3>
+      <div class="strip" id="topWorn"></div>
+      <h3 class="sub">מחכים בארון</h3>
+      <p class="note">פריטים שלא נלבשו 30 יום או יותר. לוחצים על פריט כדי לקבל לוק סביבו.</p>
+      <div class="strip" id="idle"></div>
+      <h3 class="sub">היומן</h3>
+      <div id="log" class="log"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== stylist ===== -->
+<section id="v-stylist" hidden>
+  <div class="stylist">
+    <div class="col">
+      <div class="box">
+        <h2>לוק לאירוע</h2>
+        <label>לאיזה אירוע<select id="sOcc"></select></label>
+        <label>עונה או מזג אוויר<select id="sSeason"></select></label>
+        <label>עוד פרטים<input id="sNotes" placeholder="למשל: ארוחת ערב בחוץ, משהו נוח"></label>
+        <div id="anchorBox"></div>
+        <button class="primary" id="go">הציעי לי לוקים</button>
+      </div>
+      <div class="box">
+        <h2>לפני שקונים</h2>
+        <p class="small muted">צילום מסך של בגד מזארה, פול אנד בר, טרמינל איקס או כל חנות. אבדוק אם הוא מתאים לארון שלך.</p>
+        <label class="btn">בחירת תמונה של הבגד<input id="buyFile" type="file" accept="image/*" class="hidefile"></label>
+        <input id="buyNote" placeholder="מחיר, מידה או קישור (לא חובה)">
+        <div id="buyPrev"></div>
+        <button id="buyGo" disabled>בדיקה</button>
+      </div>
+      <div class="box">
+        <h2>מה חסר לי בארון?</h2>
+        <p class="small muted">ניתוח של כל הארון, עם הפריטים שיפתחו הכי הרבה שילובים חדשים.</p>
+        <button id="gapBtn">ניתוח הארון</button>
+      </div>
+      <details class="box rules">
+        <summary>הפרופיל שלי וכללי הסטייליסטית</summary>
+        <div class="form">
+          <label>הסגנון שלי<textarea id="pStyle" placeholder="למשל: אוהבת מינימליזם, צבעי אדמה, נעליים נוחות"></textarea></label>
+          <label>חנויות מועדפות<input id="pStores"></label>
+          <label>תקציב לפריט<input id="pBudget" placeholder="למשל: עד 300 ש״ח"></label>
+          <label>כללי הסטייליסטית (הסקיל ש-Gemini עובד לפיו)<textarea id="pRules" class="tall"></textarea></label>
+          <div class="row"><button class="primary" id="pSave">שמירה</button><button id="pReset">איפוס הכללים</button></div>
+        </div>
+      </details>
+    </div>
+    <div class="col">
+      <div id="out" class="looks"><div class="empty"><h3>התשובות יופיעו כאן</h3><p class="muted">לוקים מהארון, בדיקה לפני קנייה וניתוח הארון.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== boards ===== -->
+<section id="v-boards" hidden>
+  <div id="boardList">
+    <div class="head">
+      <div><h2>לוקים ולוחות השראה</h2><p class="muted">גוררים בגדים ותמונות השראה, ומשתפים עם חברות בווטסאפ.</p></div>
+      <button class="primary" id="newBoard">לוח חדש</button>
+    </div>
+    <div class="boards" id="boards"></div>
+  </div>
+  <div id="editor" hidden>
+    <div class="head">
+      <button id="back">חזרה ללוקים</button>
+      <div class="row"><button class="primary" id="share">שיתוף עם חברות</button><button id="woreBoard">לבשתי היום</button></div>
+    </div>
+    <div class="editor">
+      <div class="stage" id="stage"></div>
+      <div class="tools">
+        <label>שם הלוק<input id="bTitle"></label>
+        <label>צבע רקע<input id="bBg" type="color" class="color"></label>
+        <div class="row">
+          <button id="addItem" class="primary">הוספת בגד מהארון</button>
+          <label class="btn">תמונת השראה<input id="addImg" type="file" accept="image/*" class="hidefile"></label>
+          <button id="addText">טקסט</button>
+        </div>
+        <div class="selbar" id="selbar" hidden>
+          <input id="selText" placeholder="טקסט" hidden>
+          <button data-act="bigger">הגדלה</button>
+          <button data-act="smaller">הקטנה</button>
+          <button data-act="rotL">סיבוב ←</button>
+          <button data-act="rotR">סיבוב →</button>
+          <button data-act="front">קדימה</button>
+          <button data-act="back">אחורה</button>
+          <button data-act="del" class="danger">הסרה</button>
+        </div>
+        <p class="note">גוררים פריט כדי להזיז. לוחצים עליו כדי להגדיל, לסובב או להסיר. הכול נשמר לבד.</p>
+        <button class="danger" id="delBoard">מחיקת הלוק</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== settings ===== -->
+<section id="v-settings" hidden>
+  <div class="settings">
+    <div class="box">
+      <h2>חיבור ל-Gemini</h2>
+      <p class="small">האפליקציה משתמשת במפתח ה-API שלך. המפתח נשמר רק במכשיר הזה ונשלח רק ל-Google.</p>
+      <p class="small">אין מפתח? <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">יוצרים אחד כאן</a>.</p>
+      <label>מפתח API<input id="key" type="password" autocomplete="off" placeholder="מדביקים כאן את המפתח"></label>
+      <div class="row"><button class="primary" id="keySave">שמירה ובדיקה</button><button id="keyShow">הצגה</button></div>
+      <p id="keyMsg" class="small"></p>
+      <label>מודל ליצירת צילומי קטלוג<select id="mImage"></select></label>
+      <label>מודל לתגיות ולסטייליסטית<select id="mText"></select></label>
+      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח.</p>
+    </div>
+    <div class="box">
+      <h2>שימוש</h2>
+      <div class="stats" id="usage"></div>
+      <p class="note">הערכה בלבד, לפי בערך 4 סנט לתמונה במודל Flash. החיוב בפועל מופיע ב-Google AI Studio.</p>
+    </div>
+    <div class="box">
+      <h2>גיבוי</h2>
+      <p class="small">הארון שמור בדפדפן של המכשיר הזה בלבד. כדאי לשמור גיבוי מדי פעם, וכך גם מעבירים את הארון למכשיר אחר.</p>
+      <div class="row"><button id="backup">הורדת גיבוי</button><label class="btn">שחזור מגיבוי<input id="restore" type="file" accept=".json,application/json" class="hidefile"></label></div>
+      <p id="bkMsg" class="small"></p>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="overlay" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
+<div class="toast"><span id="toast"></span></div>
+<script src="app.js"></script>
+</body>
+</html>
