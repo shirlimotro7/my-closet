@@ -632,24 +632,46 @@ $('#share').onclick=async e=>{
 };
 
 /* ======================= try-on ======================= */
-const T={me:'',list:[],sel:[],look:null};
+const T={me:'',people:[],list:[],sel:[],look:null};
 const RATIOS=['1:1','2:3','3:2','3:4','4:3','4:5','5:4','9:16','16:9'];
 const nearRatio=(w,h)=>RATIOS.reduce((b,r)=>{const[a,c]=r.split(':').map(Number);return Math.abs(Math.log(a/c)-Math.log(w/h))<Math.abs(Math.log(b[0]/b[1])-Math.log(w/h))?[a,c]:b},[3,4]).join(':');
 const PICK_GROUPS=[['חלק עליון',['חולצה','טופ','סוודר']],['חלק תחתון',['חצאית','מכנסיים','ג׳ינס']],['ג׳קטים, מעילים וקרדיגנים',['ז׳קט','מעיל']],['שמלות ואוברולים',['שמלה','אוברול','בגד ים']],['נעליים',['נעליים']],['אקססוריז',['תיק','כובע','צעיף','חגורה','תכשיט','משקפיים']]];
 function groupOf(it){const c=it.category||'',t=[it.name,it.visual,...arr(it.styles)].join(' ');if(/קרדיגן|cardigan|blazer|בלייזר/i.test(t)&&!['שמלה','אוברול'].includes(c))return'ג׳קטים, מעילים וקרדיגנים';return(PICK_GROUPS.find(g=>g[1].includes(c))||['אחר'])[0]}
 function goTry(ids){T.sel=[...new Set(ids)].filter(id=>S.items.some(i=>i.id===id));location.hash='tryon';renderTry()}
 function renderTry(){
-  $('#meBox').innerHTML=T.me?`<img data-blob="${esc(T.me)}" alt="התמונה שלי">`:'<p class="muted small">עוד לא נבחרה תמונה.</p>';
+  const cur=T.people.find(x=>x.img===T.me);
+  $('#people').innerHTML=T.people.map(x=>`<button class="person" data-person="${esc(x.img)}" aria-pressed="${x.img===T.me}"><span class="arch"><img data-blob="${esc(x.img)}" alt=""></span><small>${esc(x.name)}</small></button>`).join('')
+    +`<label class="person add"><span class="arch"><b>+</b></span><small>הוספת דמות</small><input id="meFile" type="file" accept="image/*" class="hidefile"></label>`;
+  $('#meBox').innerHTML=cur?`<div class="mirror"><img data-blob="${esc(cur.img)}" alt="${esc(cur.name)}"></div><div class="row center"><b>מודדים על: ${esc(cur.name)}</b><button data-prename>שינוי שם</button><button class="danger" data-pdel>מחיקה</button></div>`
+    :'<p class="muted small">עוד אין דמויות. מוסיפים תמונה של כל הגוף.</p>';
   T.sel=T.sel.filter(id=>S.items.some(i=>i.id===id));
   $('#trySel').innerHTML=T.sel.length?T.sel.map(id=>{const it=S.items.find(i=>i.id===id);return`<span class="card">${tile(it)}<small>${esc(it.name)}</small><button class="x" data-unsel="${esc(id)}" aria-label="הסרה">×</button></span>`}).join(''):'<p class="muted small">לא נבחרו בגדים.</p>';
-  $('#tryRes').innerHTML=T.list.length?T.list.map(r=>`<article class="tryitem"><img data-blob="${esc(r.img)}" alt="מדידה"><p class="small muted">${r.look?'לוק מתמונה'+(r.note?': '+esc(r.note):''):esc(arr(r.itemIds).map(id=>S.items.find(i=>i.id===id)?.name).filter(Boolean).join(' · '))}</p><div class="row"><button data-tshare="${esc(r.id)}">שיתוף</button><button data-tagain="${esc(r.id)}">שוב</button><button class="danger" data-tdel="${esc(r.id)}">מחיקה</button></div></article>`).join(''):'<p class="muted small">עוד אין מדידות.</p>';
+  $('#tryRes').innerHTML=T.list.length?T.list.map(r=>`<article class="tryitem"><img data-blob="${esc(r.img)}" alt="מדידה"><p class="small muted">${(T.people.find(x=>x.img===r.me)?.name||'')?`<b>${esc(T.people.find(x=>x.img===r.me).name)}</b> · `:''}${r.look?'לוק מתמונה'+(r.note?': '+esc(r.note):''):esc(arr(r.itemIds).map(id=>S.items.find(i=>i.id===id)?.name).filter(Boolean).join(' · '))}</p><div class="row"><button data-tshare="${esc(r.id)}">שיתוף</button><button data-tagain="${esc(r.id)}">שוב</button><button class="danger" data-tdel="${esc(r.id)}">מחיקה</button></div></article>`).join(''):'<p class="muted small">עוד אין מדידות.</p>';
   $('#lookBox').innerHTML=T.look?`<img src="${T.look.url}" alt="תמונת הלוק">`:'';
   hydrate($('#v-tryon'));
 }
-$('#meFile').addEventListener('change',async e=>{
+async function loadPeople(){
+  T.people=arr(await dget('kv','people')).filter(x=>x&&x.img);
+  T.me=await dget('kv','me')||'';
+  if(T.me&&!T.people.some(x=>x.img===T.me)){T.people.unshift({img:T.me,name:'אני'});await dput('kv','people',T.people)}
+  if(!T.me&&T.people[0])T.me=T.people[0].img;
+}
+const savePeople=()=>dput('kv','people',T.people);
+async function choosePerson(img){T.me=img;await dput('kv','me',img);renderTry()}
+$('#v-tryon').addEventListener('change',async e=>{
+  if(e.target.id!=='meFile')return;
   const f=e.target.files[0];e.target.value='';if(!f)return;
+  const name=str(prompt('איך לקרוא לדמות הזו?',T.people.length?'דמות '+(T.people.length+1):'אני')||'',40)||('דמות '+(T.people.length+1));
   const c=await blobCanvas(f,2000);const id=await putBlob(await toBlob(c,'image/jpeg',.9));
-  const old=T.me;T.me=id;await dput('kv','me',id);if(old&&!T.list.some(r=>r.me===old))ddel('blobs',old);renderTry();
+  T.people.push({img:id,name});await savePeople();await choosePerson(id);toast('הדמות נוספה ונבחרה');
+});
+$('#v-tryon').addEventListener('click',async e=>{
+  const pb=e.target.closest('[data-person]');if(pb){choosePerson(pb.dataset.person);return}
+  const cur=T.people.find(x=>x.img===T.me);if(!cur)return;
+  if(e.target.closest('[data-prename]')){const n=str(prompt('שם חדש לדמות',cur.name)||'',40);if(n){cur.name=n;await savePeople();renderTry()}}
+  if(e.target.closest('[data-pdel]')){if(!confirm(`למחוק את הדמות "${cur.name}"? המדידות שכבר נעשו נשארות.`))return;
+    T.people=T.people.filter(x=>x!==cur);await savePeople();if(!T.list.some(r=>r.me===cur.img))ddel('blobs',cur.img);
+    await choosePerson(T.people[0]?.img||'')}
 });
 $('#tryPick').onclick=()=>{
   if(!S.items.length){toast('הארון ריק. קודם מוסיפים בגדים.');return}
@@ -676,7 +698,7 @@ ${KEEP_ME}
 }
 async function runTry(ids,note){
   if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}
-  if(!T.me){toast('קודם בוחרים תמונה שלך.');return}
+  if(!T.me){toast('קודם מוסיפים ובוחרים דמות.');return}
   const items=ids.map(id=>S.items.find(i=>i.id===id)).filter(Boolean);
   if(!items.length){toast('בחרי לפחות בגד אחד');return}
   if(items.length>6){toast('עד 6 בגדים במדידה אחת');return}
@@ -705,7 +727,7 @@ ${KEEP_ME}
 }
 async function runLook(){
   if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}
-  if(!T.me){toast('קודם בוחרים תמונה שלך.');return}
+  if(!T.me){toast('קודם מוסיפים ובוחרים דמות.');return}
   if(!T.look){toast('בחרי תמונה של לוק');return}
   const note=str($('#lookNote').value,300),st=$('#lookStatus'),go=$('#lookGo');go.disabled=true;st.innerHTML=busy('Gemini מזהה את הבגדים ומלביש אותך… זה לוקח כחצי דקה.');
   try{
@@ -723,7 +745,7 @@ $('#tryGo').onclick=()=>runTry(T.sel,str($('#tryNote').value,300));
 $('#tryRes').addEventListener('click',async e=>{
   const d=e.target.closest('[data-tdel]'),sh=e.target.closest('[data-tshare]'),ag=e.target.closest('[data-tagain]');
   if(d){const r=T.list.find(x=>x.id===d.dataset.tdel);if(!r||!confirm('למחוק את המדידה?'))return;T.list=T.list.filter(x=>x!==r);await dput('kv','tryons',T.list);ddel('blobs',r.img);if(r.look&&!T.list.some(x=>x.look===r.look)&&T.look?.id!==r.look)ddel('blobs',r.look);renderTry()}
-  if(ag){const r=T.list.find(x=>x.id===ag.dataset.tagain);if(r&&r.look){const b=await dget('blobs',r.look);if(b){setLook(b,r.look);$('#lookNote').value=r.note||'';runLook()}return}if(r){T.sel=arr(r.itemIds).filter(id=>S.items.some(i=>i.id===id));$('#tryNote').value=r.note||'';renderTry();runTry(T.sel,r.note||'')}}
+  if(ag){const r=T.list.find(x=>x.id===ag.dataset.tagain);if(r&&r.me&&T.people.some(x=>x.img===r.me)&&r.me!==T.me)await choosePerson(r.me);if(r&&r.look){const b=await dget('blobs',r.look);if(b){setLook(b,r.look);$('#lookNote').value=r.note||'';runLook()}return}if(r){T.sel=arr(r.itemIds).filter(id=>S.items.some(i=>i.id===id));$('#tryNote').value=r.note||'';renderTry();runTry(T.sel,r.note||'')}}
   if(sh){const r=T.list.find(x=>x.id===sh.dataset.tshare);if(!r)return;const b=await dget('blobs',r.img);const file=new File([b],'try-on.'+(/png/.test(b.type)?'png':'jpg'),{type:b.type||'image/png'});
     if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]}).catch(()=>{});
     else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('התמונה ירדה למכשיר')}}
@@ -760,7 +782,7 @@ function renderUsage(){const n=S.settings.images|0;$('#usage').innerHTML=`<div><
 $('#backup').onclick=async()=>{
   $('#bkMsg').textContent='מכינה גיבוי…';
   const blobs={};for(const k of await dkeys('blobs')){const b=await dget('blobs',k);blobs[k]={type:b.type,data:await b64Of(b)}}
-  const data={app:'my-closet',v:1,at:new Date().toISOString(),items:S.items,boards:S.boards,wear:S.wear,profile:S.profile,me:T.me,tryons:T.list,blobs};
+  const data={app:'my-closet',v:1,at:new Date().toISOString(),items:S.items,boards:S.boards,wear:S.wear,profile:S.profile,me:T.me,people:T.people,tryons:T.list,blobs};
   const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
   const name=`closet-backup-${today()}.json`,file=new File([blob],name,{type:'application/json'});
   if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]}).catch(()=>{});
@@ -776,6 +798,7 @@ $('#restore').addEventListener('change',async e=>{
     for(const w of arr(d.wear))await dput('wear',w.id,w);
     if(d.profile)await dput('kv','profile',d.profile);
     if(d.me)await dput('kv','me',d.me);
+    if(Array.isArray(d.people))await dput('kv','people',d.people);
     if(Array.isArray(d.tryons))await dput('kv','tryons',d.tryons);
     await load();$('#bkMsg').textContent='השחזור הושלם.';}
   catch{$('#bkMsg').textContent='הקובץ הזה לא גיבוי של הארון.'}
@@ -854,7 +877,7 @@ async function readAll(){
   S.items.sort((a,b)=>num(b.created)-num(a.created));
   S.profile={...PROFILE0,...(await dget('kv','profile')||{})};
   S.settings={...S.settings,...(await dget('kv','settings')||{})};
-  T.me=await dget('kv','me')||'';T.list=arr(await dget('kv','tryons'));
+  await loadPeople();T.list=arr(await dget('kv','tryons'));
   fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();
 }
 async function load(){
@@ -865,7 +888,7 @@ async function load(){
   $('#key').value=S.settings.key||'';
   if(S.settings.mImage)$('#mImage').innerHTML=`<option>${esc(S.settings.mImage)}</option>`;
   if(S.settings.mText)$('#mText').innerHTML=`<option>${esc(S.settings.mText)}</option>`;
-  T.me=await dget('kv','me')||'';T.list=arr(await dget('kv','tryons'));
+  await loadPeople();T.list=arr(await dget('kv','tryons'));
   fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();
   if(!S.settings.key){banner(KEYMSG);if(!location.hash)location.hash='settings'}
   else loadModels().catch(()=>{});
