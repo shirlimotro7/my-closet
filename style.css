@@ -271,3 +271,17 @@ select option{background:var(--paper);color:var(--ink)}
 .findprev{height:220px;border-radius:18px;overflow:hidden;background:var(--soft)}
 .findprev img{width:100%;height:100%;object-fit:contain;display:block}
 .findprev.small{width:84px;height:112px;flex:none;border-radius:14px}
+
+.guide{background:var(--soft);border-radius:18px;padding:4px 14px}
+.guide summary{cursor:pointer;font-weight:800;min-height:46px;display:flex;align-items:center;color:var(--acc2)}
+.guide[open]{padding-bottom:14px}
+.steps{margin:4px 0 12px;padding:0;list-style:none;counter-reset:s;display:grid;gap:12px}
+.steps li{counter-increment:s;position:relative;padding-inline-start:40px;font-size:15px;display:grid;gap:8px;justify-items:start}
+.steps li::before{content:counter(s);position:absolute;inset-inline-start:0;top:-2px;width:28px;height:28px;border-radius:50%;background:var(--grad);color:#fff;font-weight:800;display:grid;place-items:center;font-size:14px}
+.steps .go{font-size:14px;min-height:40px}
+.callout{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:14px;display:grid;gap:8px;margin-bottom:8px}
+.callout .btn{font-size:14px;min-height:40px}
+.steps li{display:block}
+.steps .go{display:flex;width:fit-content;margin-top:8px}
+.callout{display:block}
+.callout .row{margin-top:10px}

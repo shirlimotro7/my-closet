@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700;800&family=Frank+Ruhl+Libre:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <header class="top">
@@ -248,13 +248,29 @@
     <div class="box">
       <h2>חיבור ל-Gemini</h2>
       <p class="small">האפליקציה משתמשת במפתח ה-API שלך. המפתח נשמר רק במכשיר הזה ונשלח רק ל-Google.</p>
-      <p class="small">אין מפתח? <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">יוצרים אחד כאן</a>.</p>
-      <label>מפתח API<input id="key" type="password" autocomplete="off" placeholder="מדביקים כאן את המפתח"></label>
-      <div class="row"><button class="primary" id="keySave">שמירה ובדיקה</button><button id="keyShow">הצגה</button></div>
+      <details class="guide" id="keyGuide">
+        <summary>איך משיגים מפתח? מדריך ב-4 צעדים</summary>
+        <ol class="steps">
+          <li><b>נכנסים לדף המפתחות של Google</b> ומתחברים עם חשבון ה-Google שלך.
+            <a class="btn primary go" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">פתיחת דף המפתחות ↗</a></li>
+          <li><b>לוחצים Create API key</b> (יצירת מפתח). אם שואלים על פרויקט, בוחרים את המוצע או לוחצים Create project.</li>
+          <li><b>מעתיקים את המפתח:</b> לוחצים על סמל ההעתקה ליד המפתח שנוצר. מפתח נראה כמו רצף ארוך שמתחיל ב-AIza.</li>
+          <li><b>חוזרים לכאן ומדביקים:</b> לוחצים על הכפתור "הדבקה" למטה (או לחיצה ארוכה בשדה ואז "הדבק"), ואז "שמירה ובדיקה".</li>
+        </ol>
+        <div class="callout">
+          <b>כדי ליצור תמונות (צילומי קטלוג ומדידות) צריך להפעיל חיוב.</b>
+          תיוג, סטייליסטית וחיפוש עובדים גם בחינם. כל תמונה עולה בערך 4 סנט.
+          באותו דף מפתחות לוחצים <b>Set up billing</b> ליד הפרויקט, ומוסיפים כרטיס אשראי. אחרי זה ליד הפרויקט יופיע Paid.
+          <div class="row"><a class="btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">הפעלת חיוב ↗</a><a class="btn" href="https://aistudio.google.com/usage" target="_blank" rel="noopener">כמה שילמתי? ↗</a></div>
+        </div>
+        <p class="note">אל תשלחי את המפתח לאף אחד ואל תדביקי אותו בצ'אטים. הוא נשמר רק במכשיר הזה. אם הוא דלף, מוחקים אותו בדף המפתחות ויוצרים חדש.</p>
+      </details>
+      <label>מפתח API<input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="מדביקים כאן את המפתח (מתחיל ב-AIza)"></label>
+      <div class="row"><button id="keyPaste">הדבקה</button><button class="primary" id="keySave">שמירה ובדיקה</button><button id="keyShow">הצגה</button></div>
       <p id="keyMsg" class="small"></p>
       <label>מודל ליצירת צילומי קטלוג<select id="mImage"></select></label>
       <label>מודל לתגיות ולסטייליסטית<select id="mText"></select></label>
-      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 19</p>
+      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 20</p>
     </div>
     <div class="box">
       <h2>שימוש</h2>
@@ -273,8 +289,8 @@
 
 <div class="overlay" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <div class="toast"><span id="toast"></span></div>
-<script src="firebase-config.js?v=19"></script>
-<script src="cloud.js?v=19"></script>
-<script src="app.js?v=19"></script>
+<script src="firebase-config.js?v=20"></script>
+<script src="cloud.js?v=20"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

@@ -34,7 +34,7 @@ const heDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).
 const daysSince=s=>{if(!s)return Infinity;const[y,m,d]=s.split('-').map(Number);return Math.floor((Date.now()-new Date(y,m-1,d))/864e5)};
 const httpsOnly=u=>/^https:\/\//i.test(u||'')?u:'';
 let tt;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);if(m)tt=setTimeout(()=>t.textContent='',3500)}
-const KEYMSG='כדי להתחיל, <a href="#settings">מדביקים את מפתח ה-API של Gemini בהגדרות</a>.';
+const KEYMSG='כדי להתחיל צריך מפתח של Gemini. <a href="#settings">למדריך הקצר ולהדבקת המפתח</a>.';
 const bannerOff=()=>banner(S.settings.key?'':KEYMSG);
 function banner(html){$('#banner').innerHTML=html;$('#bannerWrap').hidden=!html}
 function confirmBtn(btn,fn){if(btn.dataset.sure){delete btn.dataset.sure;fn();return}const o=btn.textContent;btn.dataset.sure=1;btn.textContent='בטוחה? לחצי שוב';setTimeout(()=>{if(btn.dataset.sure){delete btn.dataset.sure;btn.textContent=o}},3500)}
@@ -773,6 +773,8 @@ $('#tryRes').addEventListener('click',async e=>{
 });
 
 /* ======================= settings ======================= */
+$('#keyPaste').onclick=async()=>{try{const t=(await navigator.clipboard.readText()).trim();if(!t){toast('הלוח ריק. קודם מעתיקים את המפתח.');return}$('#key').value=t;if(!/^AIza/.test(t))toast('זה לא נראה כמו מפתח (מפתח מתחיל ב-AIza). בדקי שהעתקת את הנכון.');else $('#keySave').click()}catch{$('#key').focus();toast('לחיצה ארוכה בשדה ואז "הדבק"')}};
+$('#key').addEventListener('input',e=>{e.target.value=e.target.value.trim()});
 $('#keyShow').onclick=()=>{const k=$('#key');k.type=k.type==='password'?'text':'password'};
 async function loadModels(){
   const list=await listModels();modelList=list;
@@ -907,6 +909,7 @@ async function load(){
   S.profile={...PROFILE0,...(await dget('kv','profile')||{})};
   S.settings={...S.settings,...(await dget('kv','settings')||{})};
   $('#key').value=S.settings.key||'';
+  $('#keyGuide').open=!S.settings.key;
   if(S.settings.mImage)$('#mImage').innerHTML=`<option>${esc(S.settings.mImage)}</option>`;
   if(S.settings.mText)$('#mText').innerHTML=`<option>${esc(S.settings.mText)}</option>`;
   await loadPeople();T.list=arr(await dget('kv','tryons'));
