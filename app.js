@@ -453,10 +453,12 @@ function wishClick(e){const b=e.target.closest('.prod [data-wish]');if(!b)return
   const a=b.closest('.prod');let d;try{d=JSON.parse(a.dataset.w)}catch{return}
   const had=inWL(d);
   if(had){WL=WL.filter(w=>w!==had);toast('הוסר מרשימת הקניות')}
-  else{const im=a.querySelector('.pimg img');WL.unshift({id:newId(),...d,image:httpsOnly(im?.getAttribute('src')||''),at:Date.now()});toast('נוסף לרשימת הקניות 🛍️')}
-  saveWL();markWish();renderWish()}
+  else{const im=a.querySelector('.pimg img');const box=a.closest('.tfound');const rid=box?.dataset.rid||'';const lr=rid?T.list.find(x=>x.id===rid)?.look:(box?.id==='lookFound'?T.look?.id:'');
+    WL.unshift({id:newId(),...d,image:httpsOnly(im?.getAttribute('src')||''),at:Date.now(),...(rid?{rid}:{}),...(lr?{lookRef:lr}:{})});toast(rid||lr?'נוסף לרשימת הקניות ולוק 🛍️':'נוסף לרשימת הקניות 🛍️')}
+  saveWL();markWish();renderWish();refreshLookItems();if(typeof renderAlbum==='function')renderAlbum()}
 document.addEventListener('click',wishClick,true);document.addEventListener('keydown',wishClick,true);
-const WF={store:''};
+const WF={store:'',look:''};
+const lookOfWish=w=>T.list.find(r=>r.id===w.rid)||(w.lookRef?T.list.find(r=>r.look===w.lookRef&&isSaved(r))||T.list.find(r=>r.look===w.lookRef):null);
 const priceNum=p=>{const m=String(p||'').replace(/,/g,'').match(/\d+(\.\d+)?/);return m?+m[0]:0};
 const curOf=p=>/\$|usd/i.test(p)?'$':/€|eur/i.test(p)?'€':/£|gbp/i.test(p)?'£':'₪';
 function renderWish(){
@@ -464,15 +466,21 @@ function renderWish(){
   const stores=[...new Set(WL.map(w=>w.store||'אחר'))];
   if(WF.store&&!stores.includes(WF.store))WF.store='';
   $('#wishStores').innerHTML=WL.length?[['','הכל',WL.length],...stores.map(s=>[s,s,WL.filter(w=>(w.store||'אחר')===s).length])].map(([v,l,n])=>`<button class="chip" data-wstore="${esc(v)}" aria-pressed="${WF.store===v}">${esc(l)} (${n})</button>`).join(''):'';
-  const list=WL.filter(w=>!WF.store||(w.store||'אחר')===WF.store);
+  const looks=[...new Map(WL.map(w=>lookOfWish(w)).filter(Boolean).map(r=>[r.id,r])).values()];
+  if(WF.look&&!looks.some(r=>r.id===WF.look))WF.look='';
+  $('#wishLooks').innerHTML=looks.length?[`<button class="chip" data-wlook="" aria-pressed="${!WF.look}">כל הלוקים</button>`,...looks.map(r=>`<button class="chip lchip" data-wlook="${esc(r.id)}" aria-pressed="${WF.look===r.id}"><img data-blob="${esc(r.img)}" alt="">${esc(r.cat||'לוק')} (${WL.filter(w=>lookOfWish(w)?.id===r.id).length})</button>`)].join(''):'';
+  hydrate($('#wishLooks'));
+  const list=WL.filter(w=>(!WF.store||(w.store||'אחר')===WF.store)&&(!WF.look||lookOfWish(w)?.id===WF.look));
   const tot={};list.forEach(w=>{const n=priceNum(w.price);if(n){const c=curOf(w.price);tot[c]=(tot[c]||0)+n}});
   $('#wishTotal').textContent=Object.keys(tot).length?'סה״כ: '+Object.entries(tot).map(([c,n])=>c+Math.round(n).toLocaleString('he-IL')).join(' · '):'';
-  box.innerHTML=list.length?list.map(w=>`<div class="witem"><a class="wimg" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">${w.image?`<img src="${esc(w.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</a><div class="wtxt"><b>${w.region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(w.title)}</b><span>${esc([w.store,w.price].filter(Boolean).join(' · '))}</span><div class="row">${w.url?`<a class="btn primary" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">לקנייה</a>`:''}${MOBILE&&amzAppUrl(w.url)?`<a class="btn" href="${esc(amzAppUrl(w.url))}">באפליקציית אמזון</a>`:''}<button class="danger" data-wdel="${esc(w.id)}">מחיקה</button></div></div></div>`).join('')
+  box.innerHTML=list.length?list.map(w=>`<div class="witem"><a class="wimg" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">${w.image?`<img src="${esc(w.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</a><div class="wtxt"><b>${w.region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(w.title)}</b><span>${esc([w.store,w.price].filter(Boolean).join(' · '))}</span>${lookOfWish(w)?`<button class="forlook" data-topen="${esc(lookOfWish(w).id)}"><img data-blob="${esc(lookOfWish(w).img)}" alt="">ללוק: ${esc(lookOfWish(w).cat||'לוק')}</button>`:''}<div class="row">${w.url?`<a class="btn primary" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">לקנייה</a>`:''}${MOBILE&&amzAppUrl(w.url)?`<a class="btn" href="${esc(amzAppUrl(w.url))}">באפליקציית אמזון</a>`:''}<button class="danger" data-wdel="${esc(w.id)}">מחיקה</button></div></div></div>`).join('')
     :'<p class="muted">הרשימה ריקה. בתוצאות החיפוש לקנייה לוחצים "♡ לרשימת הקניות" והפריט יופיע כאן.</p>';
+  hydrate(box);
 }
 document.addEventListener('click',async e=>{
   const f=e.target.closest('[data-wstore]');if(f){WF.store=f.dataset.wstore;renderWish();return}
-  const d=e.target.closest('[data-wdel]');if(d){WL=WL.filter(w=>w.id!==d.dataset.wdel);saveWL();renderWish();markWish();return}
+  const fl=e.target.closest('[data-wlook]');if(fl){WF.look=fl.dataset.wlook;renderWish();return}
+  const d=e.target.closest('[data-wdel]');if(d){WL=WL.filter(w=>w.id!==d.dataset.wdel);saveWL();renderWish();markWish();refreshLookItems();renderAlbum();return}
   if(e.target.closest('#wishClear')&&WL.length&&confirm(WF.store?`למחוק את כל הפריטים של ${WF.store}?`:'למחוק את כל רשימת הקניות?')){WL=WF.store?WL.filter(w=>(w.store||'אחר')!==WF.store):[];saveWL();renderWish();markWish()}
 });
 async function shop(target,q){
@@ -668,7 +676,7 @@ $('#findGo').onclick=e=>{if(!S.settings.key){toast('צריך מפתח API בהג
   return`<div class="box"><div class="row"><div class="findprev small"><img src="${esc(findUrl)}" alt=""></div><div style="flex:1"><h2>מה מצאתי בתמונה</h2></div></div>${foundHTML(key,list)}</div>`},true)};
 $('#findLens').onclick=()=>openLens(findBlob);
 $('#lookLens').onclick=()=>{if(!T.look){toast('בחרי תמונה של לוק');return}openLens(T.look.blob)};
-$('#lookFind').onclick=e=>{if(!T.look){toast('בחרי תמונה של לוק');return}findInto($('#lookFound'),T.look.blob,str($('#lookNote').value,200),e.currentTarget)};
+$('#lookFind').onclick=async e=>{if(!T.look){toast('בחרי תמונה של לוק');return}if(!T.look.id)T.look.id=await putBlob(T.look.blob);findInto($('#lookFound'),T.look.blob,str($('#lookNote').value,200),e.currentTarget)};
 // before buying
 let buyBlob=null,buyUrl='';
 $('#buyFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;buyBlob=f;if(buyUrl)URL.revokeObjectURL(buyUrl);buyUrl=URL.createObjectURL(f);$('#buyPrev').innerHTML=`<span class="tile" style="max-width:160px"><img src="${esc(buyUrl)}" alt=""></span>`;$('#buyGo').disabled=false});
@@ -869,7 +877,7 @@ function renderTry(){
     :'<p class="muted small">עוד אין דמויות. מוסיפים תמונה של כל הגוף.</p>';
   T.sel=T.sel.filter(id=>S.items.some(i=>i.id===id));
   $('#trySel').innerHTML=T.sel.length?T.sel.map(id=>{const it=S.items.find(i=>i.id===id);return`<span class="card">${tile(it)}<small>${esc(it.name)}</small><button class="x" data-unsel="${esc(id)}" aria-label="הסרה">×</button></span>`}).join(''):'<p class="muted small">לא נבחרו בגדים.</p>';
-  $('#tryRes').innerHTML=T.list.length?T.list.map(r=>`<article class="tryitem"><img data-blob="${esc(r.img)}" alt="מדידה"><p class="small muted">${(T.people.find(x=>x.img===r.me)?.name||'')?`<b>${esc(T.people.find(x=>x.img===r.me).name)}</b> · `:''}${r.look?'לוק מתמונה'+(r.note?': '+esc(r.note):''):esc(arr(r.itemIds).map(id=>S.items.find(i=>i.id===id)?.name).filter(Boolean).join(' · '))}</p><div class="row"><button data-tshare="${esc(r.id)}">שיתוף</button><button data-tagain="${esc(r.id)}">שוב</button><button class="danger" data-tdel="${esc(r.id)}">מחיקה</button></div>${r.look?`<div class="row"><button class="primary" data-tfind="${esc(r.id)}">אהבתי! מצאי לי את זה לקנייה</button><button data-tlens="${esc(r.id)}">חיפוש לפי תמונה</button></div><div class="tfound" data-rid="${esc(r.id)}">${T.finds[r.id]?.html||''}</div>`:''}</article>`).join(''):'<p class="muted small">עוד אין מדידות.</p>';
+  renderAlbum();
   $('#lookBox').innerHTML=T.look?`<img src="${T.look.url}" alt="תמונת הלוק">`:'';
   for(const f of Object.values(T.finds))Object.assign(foundStore,f.store||{});
   if(T.lookFound){Object.assign(foundStore,T.lookFound.store);if(!$('#lookFound').childElementCount)$('#lookFound').innerHTML=T.lookFound.html}
@@ -932,9 +940,9 @@ async function runTry(ids,note){
     const meB=await dget('blobs',T.me);const me=await forApi(meB,1536);
     const imgs=[me];for(const it of items)imgs.push(await forApi(await dget('blobs',it.img),1024));
     const out=await genImage(tryPrompt(items,note),imgs,nearRatio(me.canvas.width,me.canvas.height));
-    const r={id:newId(),img:await putBlob(out),me:T.me,itemIds:items.map(i=>i.id),note,at:Date.now()};
+    const r={id:newId(),img:await putBlob(out),me:T.me,itemIds:items.map(i=>i.id),note,at:Date.now(),saved:false};
     T.list.unshift(r);await dput('kv','tryons',T.list);st.innerHTML='';renderTry();toast('המדידה מוכנה');
-    $('#tryRes').scrollIntoView({behavior:'smooth'});
+    if(location.hash==='#tryon'&&sheet.hidden)openLook(r.id,true);else $('#tryRes').scrollIntoView({behavior:'smooth'});
   }catch(err){st.innerHTML=`<div class="box"><p>${esc(friendly(err))}</p></div>`}
   go.disabled=false;
 }
@@ -959,25 +967,86 @@ async function runLook(){
     const me=await forApi(await dget('blobs',T.me),1536),lk=await forApi(T.look.blob,1536);
     const out=await genImage(lookPrompt(note),[me,lk],nearRatio(me.canvas.width,me.canvas.height));
     if(!T.look.id)T.look.id=await putBlob(T.look.blob);
-    const r={id:newId(),img:await putBlob(out),me:T.me,look:T.look.id,itemIds:[],note,at:Date.now()};
+    const r={id:newId(),img:await putBlob(out),me:T.me,look:T.look.id,itemIds:[],note,at:Date.now(),saved:false};
     T.list.unshift(r);await dput('kv','tryons',T.list);st.innerHTML='';renderTry();toast('המדידה מוכנה');
-    $('#tryRes').scrollIntoView({behavior:'smooth'});
+    if(location.hash==='#tryon'&&sheet.hidden)openLook(r.id,true);else $('#tryRes').scrollIntoView({behavior:'smooth'});
   }catch(err){st.innerHTML=`<div class="box"><p>${esc(friendly(err))}</p></div>`}
   go.disabled=false;
 }
 $('#lookGo').onclick=runLook;
 $('#tryGo').onclick=()=>runTry(T.sel,str($('#tryNote').value,300));
-$('#tryRes').addEventListener('click',async e=>{
+document.addEventListener('click',async e=>{
+  if(!e.target.closest('#tryRes,.lookpage'))return;
   const tf=e.target.closest('[data-tfind]');
-  if(tf){const r=T.list.find(x=>x.id===tf.dataset.tfind);const b=r&&await dget('blobs',r.look);if(!b){toast('תמונת הלוק כבר לא שמורה');return}findInto(tf.closest('.tryitem').querySelector('.tfound'),b,r.note||'',tf);return}
+  if(tf){const r=T.list.find(x=>x.id===tf.dataset.tfind);const b=r&&await dget('blobs',r.look);if(!b){toast('תמונת הלוק כבר לא שמורה');return}findInto(tf.closest('.tryitem,.lookpage').querySelector('.tfound'),b,r.note||'',tf);return}
   const d=e.target.closest('[data-tdel]'),sh=e.target.closest('[data-tshare]'),ag=e.target.closest('[data-tagain]');
-  if(d){const r=T.list.find(x=>x.id===d.dataset.tdel);if(!r||!confirm('למחוק את המדידה?'))return;T.list=T.list.filter(x=>x!==r);await dput('kv','tryons',T.list);if(T.finds[r.id]){delete T.finds[r.id];dput('kv','tryfinds',T.finds)}ddel('blobs',r.img);if(r.look&&!T.list.some(x=>x.look===r.look)&&T.look?.id!==r.look)ddel('blobs',r.look);renderTry()}
-  if(ag){const r=T.list.find(x=>x.id===ag.dataset.tagain);if(r&&r.me&&T.people.some(x=>x.img===r.me)&&r.me!==T.me)await choosePerson(r.me);if(r&&r.look){const b=await dget('blobs',r.look);if(b){setLook(b,r.look);$('#lookNote').value=r.note||'';runLook()}return}if(r){T.sel=arr(r.itemIds).filter(id=>S.items.some(i=>i.id===id));$('#tryNote').value=r.note||'';renderTry();runTry(T.sel,r.note||'')}}
+  if(d){const r=T.list.find(x=>x.id===d.dataset.tdel);if(!r||!confirm('למחוק את המדידה?'))return;T.list=T.list.filter(x=>x!==r);await dput('kv','tryons',T.list);if(T.finds[r.id]){delete T.finds[r.id];dput('kv','tryfinds',T.finds)}ddel('blobs',r.img);if(r.look&&!T.list.some(x=>x.look===r.look)&&T.look?.id!==r.look)ddel('blobs',r.look);if(e.target.closest('.lookpage'))closeSheet();renderTry()}
+  if(ag){if(e.target.closest('.lookpage')){closeSheet();location.hash='tryon'}const r=T.list.find(x=>x.id===ag.dataset.tagain);if(r&&r.me&&T.people.some(x=>x.img===r.me)&&r.me!==T.me)await choosePerson(r.me);if(r&&r.look){const b=await dget('blobs',r.look);if(b){setLook(b,r.look);$('#lookNote').value=r.note||'';runLook()}return}if(r){T.sel=arr(r.itemIds).filter(id=>S.items.some(i=>i.id===id));$('#tryNote').value=r.note||'';renderTry();runTry(T.sel,r.note||'')}}
   if(sh){const r=T.list.find(x=>x.id===sh.dataset.tshare);if(!r)return;const b=await dget('blobs',r.img);const file=new File([b],'try-on.'+(/png/.test(b.type)?'png':'jpg'),{type:b.type||'image/png'});
     if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]}).catch(()=>{});
     else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('התמונה ירדה למכשיר')}}
 });
 
+/* ======================= looks album ======================= */
+const CATS0=['יומיום','עבודה','ערב ואירועים','חופשה','דייט'];
+const LSEASONS=[['קיץ','☀️'],['חורף','❄️'],['אביב','🌸'],['סתיו','🍂'],['כל השנה','🔄']];
+const AF={cat:'',season:''};
+let LCATS=[];
+const allCats=()=>[...new Set([...CATS0,...LCATS,...T.list.map(r=>r.cat).filter(Boolean)])];
+const isSaved=r=>r.saved!==false;
+const seasonIcons=r=>arr(r.seasons).map(x=>LSEASONS.find(s=>s[0]===x)?.[1]||'').join('');
+const lookItems=r=>WL.filter(w=>w.rid===r.id||(r.look&&w.lookRef===r.look));
+function sumText(list){const tot={};list.forEach(w=>{const n=priceNum(w.price);if(n){const c=curOf(w.price);tot[c]=(tot[c]||0)+n}});return Object.entries(tot).map(([c,n])=>c+Math.round(n).toLocaleString('he-IL')).join(' · ')}
+const lookLabel=r=>{const who=T.people.find(x=>x.img===r.me)?.name||'';return(who?who+' · ':'')+(r.look?'לוק מתמונה'+(r.note?': '+r.note:''):arr(r.itemIds).map(id=>S.items.find(i=>i.id===id)?.name).filter(Boolean).join(' · '))};
+function renderAlbum(){
+  const recent=T.list.filter(r=>!isSaved(r)).slice(0,6),saved=T.list.filter(isSaved);
+  const cats=allCats();
+  if(AF.cat&&AF.cat!=='-'&&!cats.includes(AF.cat))AF.cat='';
+  const shown=saved.filter(r=>(!AF.cat||(AF.cat==='-'?!r.cat:r.cat===AF.cat))&&(!AF.season||arr(r.seasons).includes(AF.season)||arr(r.seasons).includes('כל השנה')));
+  const cnt=c=>saved.filter(r=>c==='-'?!r.cat:r.cat===c).length;
+  $('#tryRes').innerHTML=
+    (recent.length?`<h3 class="albumh">מדידות אחרונות <small class="muted">(שמרי את מה שאהבת לאלבום)</small></h3><div class="recent">${recent.map(r=>`<article class="rcard"><button class="rimg" data-topen="${esc(r.id)}" aria-label="פתיחת המדידה"><img data-blob="${esc(r.img)}" alt=""></button><button class="primary" data-tsave="${esc(r.id)}">שמירה לאלבום</button><button class="danger small" data-tdel="${esc(r.id)}">מחיקה</button></article>`).join('')}</div>`:'')
+    +`<h3 class="albumh">הלוקים שלי <small class="muted">(${saved.length})</small></h3>`
+    +(saved.length?`<div class="chips" role="group" aria-label="קטגוריה">${[['','הכל',saved.length],...cats.filter(c=>cnt(c)).map(c=>[c,c,cnt(c)]),...(cnt('-')?[['-','ללא קטגוריה',cnt('-')]]:[])].map(([v,l,n])=>`<button class="chip" data-acat="${esc(v)}" aria-pressed="${AF.cat===v}">${esc(l)} (${n})</button>`).join('')}</div>
+      <div class="chips" role="group" aria-label="עונה">${[['','כל העונות'],...LSEASONS.filter(s=>s[0]!=='כל השנה').map(s=>[s[0],s[1]+' '+s[0]])].map(([v,l])=>`<button class="chip" data-aseason="${esc(v)}" aria-pressed="${AF.season===v}">${esc(l)}</button>`).join('')}</div>
+      <div class="lgrid">${shown.map(r=>{const it=lookItems(r);return`<button class="lthumb" data-topen="${esc(r.id)}"><img data-blob="${esc(r.img)}" alt=""><span class="ltag">${esc(r.cat||'ללא קטגוריה')} ${seasonIcons(r)}</span>${it.length?`<span class="lsum">🛍️ ${it.length}${sumText(it)?' · '+esc(sumText(it)):''}</span>`:''}</button>`}).join('')||'<p class="muted small">אין לוקים בסינון הזה.</p>'}</div>`
+      :'<p class="muted small">עוד אין לוקים שמורים. אחרי מדידה לוחצים "שמירה לאלבום".</p>');
+  hydrate($('#tryRes'));
+}
+function chipsCat(r){return allCats().map(c=>`<button class="chip" data-lcat="${esc(c)}" aria-pressed="${r.cat===c}">${esc(c)}</button>`).join('')+`<button class="chip" data-lcatnew>+ קטגוריה חדשה</button>`}
+function chipsSeason(r){return LSEASONS.map(([n,i])=>`<button class="chip" data-lseason="${esc(n)}" aria-pressed="${arr(r.seasons).includes(n)}">${i} ${esc(n)}</button>`).join('')}
+let openRid='';
+function lookItemsHTML(r){const it=lookItems(r);
+  return it.length?`<div class="wishlist">${it.map(w=>`<div class="witem"><a class="wimg" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">${w.image?`<img src="${esc(w.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</a><div class="wtxt"><b>${esc(w.title)}</b><span>${esc([w.store,w.price].filter(Boolean).join(' · '))}</span><div class="row">${w.url?`<a class="btn primary" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">לקנייה</a>`:''}<button class="danger" data-wdel="${esc(w.id)}">הסרה</button></div></div></div>`).join('')}</div>${sumText(it)?`<p><b>סה״כ ללוק: ${esc(sumText(it))}</b></p>`:''}`
+    :`<p class="muted small">${r.look?'עוד לא שמרת פריטים ללוק הזה. בחיפוש למטה לוחצים "♡ לרשימת הקניות" ליד פריט, והוא יופיע כאן.':'עוד לא שמרת פריטים ללוק הזה.'}</p>`}
+async function openLook(rid,fresh){
+  const r=T.list.find(x=>x.id===rid);if(!r)return;openRid=rid;
+  const ref=r.look?`<figure><img data-blob="${esc(r.look)}" alt=""><figcaption>הרפרנס</figcaption></figure>`:(arr(r.itemIds).length?`<figure class="lpitems">${arr(r.itemIds).map(id=>S.items.find(i=>i.id===id)).filter(Boolean).map(it=>tile(it)).join('')}<figcaption>מהארון</figcaption></figure>`:'');
+  openSheet(`<div class="sheethead"><h2>${fresh?'המדידה מוכנה ✨':esc(r.cat||'לוק')}</h2><button data-close>סגירה</button></div>
+  <div class="lookpage" data-rid="${esc(r.id)}">
+   <div class="lpimgs"><figure class="main"><img data-blob="${esc(r.img)}" alt=""><figcaption>${esc(lookLabel(r))}</figcaption></figure>${ref}</div>
+   <h3 class="small">קטגוריה</h3><div class="chips wrapchips" data-lc>${chipsCat(r)}</div>
+   <h3 class="small">עונות</h3><div class="chips wrapchips">${chipsSeason(r)}</div>
+   ${isSaved(r)?'':`<button class="primary wide" data-tsaveconfirm="${esc(r.id)}">שמירה לאלבום</button>`}
+   <h3>הפריטים שלי ללוק הזה</h3><div data-litems>${lookItemsHTML(r)}</div>
+   ${r.look?`<h3>הצעות לפריטים דומים</h3><div class="row"><button class="primary" data-tfind="${esc(r.id)}">${T.finds[r.id]?'חיפוש מחדש':'מצאי לי את הפריטים לקנייה'}</button><button data-tlens="${esc(r.id)}">חיפוש לפי תמונה</button></div><div class="tfound" data-rid="${esc(r.id)}">${T.finds[r.id]?.html||''}</div>`:''}
+   <div class="row lpactions"><button data-tshare="${esc(r.id)}">שיתוף</button><button data-tagain="${esc(r.id)}">מדידה שוב</button><button class="danger" data-tdel="${esc(r.id)}">מחיקה</button></div>
+  </div>`);
+}
+const refreshLookItems=()=>{const b=document.querySelector('#panel [data-litems]');const r=T.list.find(x=>x.id===openRid);if(b&&r)b.innerHTML=lookItemsHTML(r)};
+const saveTry=()=>dput('kv','tryons',T.list);
+document.addEventListener('click',async e=>{
+  const t=e.target;
+  const ac=t.closest('[data-acat]');if(ac){AF.cat=ac.dataset.acat;renderAlbum();return}
+  const as=t.closest('[data-aseason]');if(as){AF.season=as.dataset.aseason;renderAlbum();return}
+  const op=t.closest('[data-topen]');if(op){openLook(op.dataset.topen);return}
+  const sv=t.closest('[data-tsave]');if(sv){openLook(sv.dataset.tsave);return}
+  const lp=t.closest('.lookpage');const r=lp&&T.list.find(x=>x.id===lp.dataset.rid);if(!r)return;
+  const lc=t.closest('[data-lcat]');if(lc){r.cat=r.cat===lc.dataset.lcat?'':lc.dataset.lcat;lp.querySelectorAll('[data-lcat]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lcat===r.cat));await saveTry();renderAlbum();renderWish();return}
+  if(t.closest('[data-lcatnew]')){const n=str((prompt('שם הקטגוריה החדשה:')||'').trim(),30);if(!n)return;if(!allCats().includes(n)){LCATS.push(n);dput('kv','lookcats',LCATS)}r.cat=n;await saveTry();lp.querySelector('[data-lc]').innerHTML=chipsCat(r);renderAlbum();renderWish();return}
+  const ls=t.closest('[data-lseason]');if(ls){const n=ls.dataset.lseason;r.seasons=arr(r.seasons).includes(n)?arr(r.seasons).filter(x=>x!==n):[...arr(r.seasons),n];ls.setAttribute('aria-pressed',r.seasons.includes(n));await saveTry();renderAlbum();renderWish();return}
+  const sc=t.closest('[data-tsaveconfirm]');if(sc){r.saved=true;await saveTry();sc.remove();lp.closest('#panel').querySelector('.sheethead h2').textContent=r.cat||'לוק';renderAlbum();toast(r.cat?`נשמר באלבום: ${r.cat}`:'נשמר באלבום (אפשר לבחור קטגוריה למעלה)');return}
+});
 /* ======================= settings ======================= */
 $('#keyPaste').onclick=async()=>{try{const t=(await navigator.clipboard.readText()).trim();if(!t){toast('הלוח ריק. קודם מעתיקים את המפתח.');return}$('#key').value=t;if(!/^AIza/.test(t))toast('זה לא נראה כמו מפתח (מפתח מתחיל ב-AIza). בדקי שהעתקת את הנכון.');else $('#keySave').click()}catch{$('#key').focus();toast('לחיצה ארוכה בשדה ואז "הדבק"')}};
 $('#key').addEventListener('input',e=>{e.target.value=e.target.value.trim()});
@@ -1011,7 +1080,7 @@ function renderUsage(){const n=S.settings.images|0;$('#usage').innerHTML=`<div><
 $('#backup').onclick=async()=>{
   $('#bkMsg').textContent='מכינה גיבוי…';
   const blobs={};for(const k of await dkeys('blobs')){const b=await dget('blobs',k);blobs[k]={type:b.type,data:await b64Of(b)}}
-  const data={app:'my-closet',v:1,at:new Date().toISOString(),items:S.items,boards:S.boards,wear:S.wear,profile:S.profile,me:T.me,people:T.people,tryons:T.list,wishlist:WL,blobs};
+  const data={app:'my-closet',v:1,at:new Date().toISOString(),items:S.items,boards:S.boards,wear:S.wear,profile:S.profile,me:T.me,people:T.people,tryons:T.list,wishlist:WL,lookcats:LCATS,blobs};
   const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
   const name=`closet-backup-${today()}.json`,file=new File([blob],name,{type:'application/json'});
   if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]}).catch(()=>{});
@@ -1030,6 +1099,7 @@ $('#restore').addEventListener('change',async e=>{
     if(Array.isArray(d.people))await dput('kv','people',d.people);
     if(Array.isArray(d.tryons))await dput('kv','tryons',d.tryons);
     if(Array.isArray(d.wishlist))await dput('kv','wishlist',d.wishlist);
+    if(Array.isArray(d.lookcats))await dput('kv','lookcats',d.lookcats);
     await load();$('#bkMsg').textContent='השחזור הושלם.';}
   catch{$('#bkMsg').textContent='הקובץ הזה לא גיבוי של הארון.'}
 });
@@ -1110,7 +1180,7 @@ async function readAll(){
   S.profile={...PROFILE0,...(await dget('kv','profile')||{})};
   S.settings={...S.settings,...(await dget('kv','settings')||{})};
   await loadPeople();T.list=arr(await dget('kv','tryons'));T.finds=await dget('kv','tryfinds')||{};
-  WL=arr(await dget('kv','wishlist'));
+  WL=arr(await dget('kv','wishlist'));LCATS=arr(await dget('kv','lookcats'));
   fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();renderWish();markWish();
 }
 async function load(){
@@ -1123,7 +1193,7 @@ async function load(){
   if(S.settings.mImage)$('#mImage').innerHTML=`<option>${esc(S.settings.mImage)}</option>`;
   if(S.settings.mText)$('#mText').innerHTML=`<option>${esc(S.settings.mText)}</option>`;
   await loadPeople();T.list=arr(await dget('kv','tryons'));T.finds=await dget('kv','tryfinds')||{};
-  WL=arr(await dget('kv','wishlist'));
+  WL=arr(await dget('kv','wishlist'));LCATS=arr(await dget('kv','lookcats'));
   fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();renderWish();markWish();
   if(!S.settings.key){banner(KEYMSG);if(!location.hash)location.hash='settings'}
   else loadModels().catch(()=>{});
