@@ -603,7 +603,7 @@ $('#addItem').onclick=()=>{
 };
 $('#addImg').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f||!cur)return;
-  const c=await blobCanvas(f,1200);const id=await putBlob(await toBlob(c,'image/jpeg',.88));const n={id:newId(),kind:'image',ref:id,x:20,y:20,w:50,z:topZ(),rot:0};cur.elements.push(n);sel=n.id;drawStage();saveSoon();
+  const c=await blobCanvas(f,1200);const id=await putBlob(await toBlob(c,'image/jpeg',.88));const w=Math.round(Math.min(50,75*c.width/c.height));const n={id:newId(),kind:'image',ref:id,x:Math.round((100-w)/2),y:8,w,z:topZ(),rot:0};cur.elements.push(n);sel=n.id;drawStage();saveSoon();
 });
 $('#tryBoard').onclick=()=>{const ids=cur.elements.filter(e=>e.kind==='item').map(e=>e.ref);if(!ids.length){toast('אין בגדים מהארון בלוק הזה');return}flushSave();goTry(ids)};
 $('#woreBoard').onclick=async()=>{const ids=cur.elements.filter(e=>e.kind==='item').map(e=>e.ref);if(!ids.length){toast('אין בגדים מהארון בלוק הזה');return}await logWear(ids,cur.title);toast('נרשם ביומן של היום')};
