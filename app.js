@@ -482,6 +482,7 @@ ${q.color?`COLOR: the item is ${q.color}. Only include products in this same col
   const tail=`
 IN STOCK ONLY: skip any product whose page or search snippet says sold out, out of stock, unavailable, "אזל מהמלאי", "לא זמין" or "notify me when available", and skip old or archived listings. Prefer products whose result shows a current price or "add to cart". Set "stock" to "in" if the result shows it is available, "out" if sold out, "unknown" otherwise.
 LANGUAGE: write "title" in Hebrew or English only. Skip results whose page is in Arabic or on an Arabic/Middle-East store (for Shein never ar.shein.com, sa./ae./kw.shein.com or /ar/ pages; use il.shein.com or www.shein.com).
+Always reply with the JSON below, even if you found only close matches; never reply with plain text.
 Be quick: one or two searches are enough. Only include products you actually found. For "url" copy the product page link from the search results (or the store's search page for it); if none, "". Never invent a URL or a price; if unsure of the price use "".
 "why": one short Hebrew sentence on why it fits. Price with its currency (₪, $, €). "image": a direct product photo link if one appears in the results, else "".
 Reply with only JSON: {"products":[{"title":"","store":"","price":"","url":"","image":"","why":"","stock":"in","color":"","same_color":true}]}`;
@@ -503,14 +504,17 @@ NEVER include brands that sell in Israel (Zara, H&M, Mango, Pull&Bear, Bershka, 
   const errs=[];let got=0;
   await Promise.all(parts.map(async x=>{
     try{
-      const r=await askJSON(x.prompt,[],{search:true,fast:true,signal:cx.signal});
+      let r;try{r=await askJSON(x.prompt,[],{search:true,fast:true,signal:cx.signal})}
+      catch(e){if(cx.signal.aborted||/NO_KEY|API key/i.test(e.message))throw e;await new Promise(z=>setTimeout(z,1200));r=await askJSON(x.prompt,[],{search:true,fast:true,signal:cx.signal})}
+      const raw=arr(r?.products).length;
       const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)&&p.same_color!==false&&String(p.same_color)!=='false'&&!AR.test((p.title||'')+(p.store||''))&&!(x.region==='intl'&&(IL_BRANDS.test(p.store||'')||IL_BRANDS.test(((p.url||'').match(/^https?:\/\/([^/]+)/i)||[])[1]||'')))&&!/^out/i.test(p.stock||'')&&!/sold ?out|out of stock|אזל/i.test((p.title||'')+' '+(p.why||'')+' '+(p.price||''))).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)})).map(p=>x.region==='il'?{...p,url:toIL(p),price:ilPrice(p.price)}:p);
       const src=arr(r.__sources).filter(x=>!AR.test(x.title||'')).slice(0,4);got+=ps.length;
       x.el.innerHTML=ps.length?ps.map(p=>card(p,x.region)).join(''):src.map(s=>`<a class="prod" href="${esc(httpsOnly(s.url))}" target="_blank" rel="noopener noreferrer">${PX}<span class="ptxt"><b>${esc(str(s.title,80))}</b><small>דף שנמצא בחיפוש</small></span></a>`).join('');
       got+=ps.length?0:src.length;
+      if(!ps.length&&!src.length)x.el.innerHTML=`<p class="small muted">${x.region==='intl'?'בחו״ל':'בארץ'}: ${raw?`נמצאו ${raw} מוצרים אבל הם לא התאימו (צבע, מחלקה, מלאי או אתר), אז הסתרתי אותם.`:'לא נמצאו מוצרים מתאימים.'}</p>`;
       if(x.region==='intl'&&!ps.some(p=>/amazon\./i.test(p.url)))x.el.insertAdjacentHTML('beforeend',AMZ);
       prodImages(x.el);
-    }catch(err){errs.push(err);x.el.innerHTML=''}
+    }catch(err){errs.push(err);x.el.innerHTML=cx.signal.aborted?'':`<p class="small muted">${x.region==='intl'?'החיפוש בחו״ל':'החיפוש בארץ'} לא הצליח: ${esc(friendly(err))}</p>`+(x.region==='intl'?AMZ:'')}
     if(!cx.signal.aborted)keepFind(target.closest('.tfound'));
   }));
   cx.done();
