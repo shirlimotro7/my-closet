@@ -109,7 +109,9 @@ const imgPart=(b64,mime='image/jpeg')=>({inline_data:{mime_type:mime,data:b64}})
 async function askJSON(prompt,images=[],opt={}){
   const body={contents:[{role:'user',parts:[...images.map(i=>imgPart(i.b64,i.mime)),{text:prompt}]}],generationConfig:{temperature:opt.temperature??0.4}};
   if(opt.search)body.tools=[{google_search:{}}];else body.generationConfig.responseMimeType='application/json';
-  const c=await gem(S.settings.mText||'gemini-flash-latest',body,'text');
+  const model=S.settings.mText||'gemini-flash-latest';
+  if(opt.fast){const t=/gemini-3|flash-latest/.test(model)?{thinkingLevel:'low'}:/2\.5-flash/.test(model)?{thinkingBudget:0}:null;if(t)body.generationConfig.thinkingConfig=t}
+  let c;try{c=await gem(model,body,'text')}catch(e){if(body.generationConfig.thinkingConfig&&/think/i.test(e.message)){delete body.generationConfig.thinkingConfig;c=await gem(model,body,'text')}else throw e}
   S.settings.textCalls++;saveSettings();
   const out=parseJSON(textOf(c));
   if(opt.search)out.__sources=arr(c.groundingMetadata?.groundingChunks).map(g=>g.web).filter(w=>w?.uri).map(w=>({url:w.uri,title:w.title||w.uri}));
@@ -409,34 +411,38 @@ document.addEventListener('click',async e=>{
 
 /* ======================= shopping ======================= */
 async function shop(target,q){
-  const stores=storeList();
-  const links=`<div class="links">${stores.map(s=>`<a href="${esc('https://www.google.com/search?q='+encodeURIComponent(q.name+(STORES[s]?` site:${STORES[s]}`:` ${s}`)))}" target="_blank" rel="noopener noreferrer">חיפוש ב${esc(s)}</a>`).join('')}<a href="${esc('https://www.google.com/search?tbm=shop&q='+encodeURIComponent(q.query||q.name))}" target="_blank" rel="noopener noreferrer">גוגל שופינג</a><a href="${esc('https://www.amazon.com/s?k='+encodeURIComponent(q.query||q.name))}" target="_blank" rel="noopener noreferrer">אמזון</a><a href="${esc('https://www.asos.com/search/?q='+encodeURIComponent(q.query||q.name))}" target="_blank" rel="noopener noreferrer">ASOS</a><a href="${esc('https://il.shein.com/pdsearch/'+encodeURIComponent(q.query||q.name)+'/')}" target="_blank" rel="noopener noreferrer">שיין</a></div>`;
-  target.innerHTML='<p class="small">מחפשת בחנויות בארץ ובחו״ל… (עד חצי דקה, כדאי להישאר במסך)</p><div class="bar"><i></i></div>';
-  try{
-    const r=await askJSON(`Use Google Search to find up to 7 real clothing products currently sold online that match:
+  const stores=storeList();const term=q.query||q.name;
+  const links=`<div class="links">${stores.map(s=>`<a href="${esc('https://www.google.com/search?q='+encodeURIComponent(q.name+(STORES[s]?` site:${STORES[s]}`:` ${s}`)))}" target="_blank" rel="noopener noreferrer">חיפוש ב${esc(s)}</a>`).join('')}<a href="${esc('https://www.google.com/search?tbm=shop&q='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">גוגל שופינג</a><a href="${esc('https://www.amazon.com/s?k='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">אמזון</a><a href="${esc('https://www.asos.com/search/?q='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">ASOS</a><a href="${esc('https://il.shein.com/pdsearch/'+encodeURIComponent(term)+'/')}" target="_blank" rel="noopener noreferrer">שיין</a></div>`;
+  const wait=t=>`<p class="small">${t}</p><div class="bar"><i></i></div>`;
+  target.innerHTML=`<div class="pil">${wait('מחפשת בחנויות בארץ…')}</div><div class="pintl">${wait('מחפשת בחו״ל…')}</div>`+links;
+  const base=`Use Google Search to find real clothing products currently sold online that match:
 "${q.name}" - ${q.description||''} (category: ${q.category||''}).${q.query?`
 English search terms: ${q.query}.`:''}${q.brand?`
 It may be by ${q.brand}: if you find that exact product, list it first.`:''}${q.inspo?`
-The client saw this item on social media and wants the same item if it can be found, otherwise the closest similar items (same color, cut and style).`:''}
-Find two groups:
-1. Israel (region "il"): up to 4 products from these stores first, on their Israeli websites: ${stores.map(s=>STORES[s]?`${s} (${STORES[s]})`:s).join(', ')}. If they have nothing suitable, other Israeli online stores are fine.
-2. Abroad (region "intl"): up to 3 products from Amazon (amazon.com) first, then international online stores that ship to Israel, such as ASOS, Shein, Revolve, Nordstrom, H&M or Mango international.${P().budget?`
+The client wants the same item if it can be found, otherwise the closest similar items (same color, cut and style).`:''}${P().budget?`
 Budget per item: ${P().budget}.`:''}
-Only include products you actually found in the search results. For "url" copy the full product page link from the search results; if you only have the store's search or category page for it, use that; if you have no link, use "". Never invent a URL or a price; if unsure of the price use "".
-Always return the JSON, even if you found only similar items.
-Write "why" in Hebrew: one short sentence on why it fits.
-Write the price with its currency (₪, $, €).
-"image": a direct link to the product photo if one appears in the search results, else "".
-Reply with only JSON: {"products":[{"region":"il","title":"","store":"","price":"","url":"","image":"","why":""}]}`,[],{search:true});
-    // keep every product: fix links without https, and link products without a URL to a Google search
-    const fixUrl=(u,p)=>{u=String(u||'').trim();if(/^https?:\/\//i.test(u))return u.replace(/^http:/i,'https:');if(/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(u))return'https://'+u;return'https://www.google.com/search?q='+encodeURIComponent([p.title,p.store].filter(Boolean).join(' '))};
-    const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)}));
-    const src=arr(r.__sources).slice(0,8);
-    ps.sort((a,b)=>(a.region==='intl')-(b.region==='intl'));
-    target.innerHTML=(ps.length?ps.map(p=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer" data-page="${/google\.com\/search/.test(p.url)?'':esc(httpsOnly(p.url))}"><span class="pimg">${httpsOnly(p.image)?`<img src="${esc(httpsOnly(p.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span><span class="ptxt"><b>${p.region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${esc(str(p.why,200))}</small></span></a>`).join(''):(src.length?'<p class="small">לא קיבלתי רשימת מוצרים מסודרת, אבל אלה הדפים שנמצאו בחיפוש:</p>'+src.map(x=>`<a class="prod" href="${esc(httpsOnly(x.url))}" target="_blank" rel="noopener noreferrer"><b>${esc(str(x.title,80))}</b><small>פתיחת הדף</small></a>`).join(''):'<p class="small">לא נמצאו מוצרים מתאימים. נסי את כפתורי החיפוש הישיר למטה, או לחצי "חיפוש שוב".</p>'))
-      +(src.length&&ps.length?`<p class="note">מקורות: ${src.map(x=>`<a href="${esc(httpsOnly(x.url))}" target="_blank" rel="noopener noreferrer">${esc(str(x.title,40))}</a>`).join(' · ')}</p>`:'')+links;
-    prodImages(target);
-  }catch(err){target.innerHTML=`<p class="small">${esc(friendly(err))}</p>`+links}
+`;
+  const tail=`
+Be quick: one or two searches are enough. Only include products you actually found. For "url" copy the product page link from the search results (or the store's search page for it); if none, "". Never invent a URL or a price; if unsure of the price use "".
+"why": one short Hebrew sentence on why it fits. Price with its currency (₪, $, €). "image": a direct product photo link if one appears in the results, else "".
+Reply with only JSON: {"products":[{"title":"","store":"","price":"","url":"","image":"","why":""}]}`;
+  const parts=[
+    {el:target.querySelector('.pil'),region:'il',prompt:base+`Find up to 4 products from these stores on their Israeli websites: ${stores.map(s=>STORES[s]?`${s} (${STORES[s]})`:s).join(', ')}. If they have nothing suitable, other Israeli online stores are fine.`+tail},
+    {el:target.querySelector('.pintl'),region:'intl',prompt:base+`Find up to 3 products from Amazon (amazon.com) first, then international online stores that ship to Israel, such as ASOS, Shein, Revolve, Nordstrom, H&M or Mango.`+tail}];
+  const fixUrl=(u,p)=>{u=String(u||'').trim();if(/^https?:\/\//i.test(u))return u.replace(/^http:/i,'https:');if(/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(u))return'https://'+u;return'https://www.google.com/search?q='+encodeURIComponent([p.title,p.store].filter(Boolean).join(' '))};
+  const card=(p,region)=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer" data-page="${/google\.com\/search/.test(p.url)?'':esc(httpsOnly(p.url))}"><span class="pimg">${httpsOnly(p.image)?`<img src="${esc(httpsOnly(p.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span><span class="ptxt"><b>${region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${esc(str(p.why,200))}</small></span></a>`;
+  const errs=[];let got=0;
+  await Promise.all(parts.map(async x=>{
+    try{
+      const r=await askJSON(x.prompt,[],{search:true,fast:true});
+      const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)}));
+      const src=arr(r.__sources).slice(0,4);got+=ps.length;
+      x.el.innerHTML=ps.length?ps.map(p=>card(p,x.region)).join(''):src.map(s=>`<a class="prod" href="${esc(httpsOnly(s.url))}" target="_blank" rel="noopener noreferrer"><span class="ptxt"><b>${esc(str(s.title,80))}</b><small>דף שנמצא בחיפוש</small></span></a>`).join('');
+      got+=ps.length?0:src.length;prodImages(x.el);
+    }catch(err){errs.push(err);x.el.innerHTML=''}
+    keepFind(target.closest('.tfound'));
+  }));
+  if(!got)target.insertAdjacentHTML('afterbegin',`<p class="small">${errs.length?esc(friendly(errs[0])):'לא נמצאו מוצרים מתאימים. נסי את כפתורי החיפוש הישיר למטה, או לחצי "חיפוש שוב".'}</p>`);
 }
 // product photos: use the image Gemini gave; otherwise read the page's preview image (og:image) through Microlink
 const ogCache=new Map();
@@ -450,7 +456,7 @@ async function prodImages(root){
     const box=a.querySelector('.pimg');if(!box)continue;
     const fill=async()=>{const page=a.dataset.page;const u=page?await ogImage(page):'';if(u){box.innerHTML=`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;keepFind(a.closest('.tfound'));box.querySelector('img').onerror=()=>box.classList.add('none')}else box.classList.add('none')};
     const img=box.querySelector('img');
-    if(img){img.onerror=()=>{box.innerHTML='';fill()}}else await fill();
+    if(img){img.onerror=()=>{box.innerHTML='';fill()}}else fill();
   }
 }
 
@@ -478,11 +484,11 @@ $('#out').addEventListener('click',async e=>{const s=e.target.closest('[data-gsh
 // seen it, loved it: find an item from a screenshot online (stylist tab and fitting room)
 const foundStore={};
 async function detectItems(blob,note){
-  const img=await forApi(blob,1280);
+  const img=await forApi(blob,1024);
   const r=await askJSON(`The image is a screenshot from Pinterest, Instagram or a website, showing clothing the client loved and wants to buy.
 ${note?`The client wants only: "${note}". Return only that item.`:'Identify the main clothing items and accessories that are clearly visible (at most 5), most prominent first.'}
 For each item: name in Hebrew (short and specific, e.g. "מעיל צמר ארוך אפור"), description in Hebrew (color, cut, material, details), category in Hebrew, query: precise English shopping search terms (e.g. "long grey wool coat oversized double breasted"), brand: only if a logo or tag is visible, else "".
-Reply with only JSON: {"items":[{"name":"","description":"","category":"","query":"","brand":""}]}`,[img],{temperature:.3});
+Reply with only JSON: {"items":[{"name":"","description":"","category":"","query":"","brand":""}]}`,[img],{temperature:.3,fast:true});
   return arr(r?.items).filter(x=>x?.name).slice(0,5).map(x=>({name:str(x.name,80),description:str(x.description,300),category:str(x.category,30),query:str(x.query,150),brand:str(x.brand,40),inspo:true}));
 }
 function foundHTML(key,list){

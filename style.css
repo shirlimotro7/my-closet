@@ -299,3 +299,4 @@ select option{background:var(--paper);color:var(--ink)}
 .pimg{width:84px;height:104px;border-radius:12px;background:var(--soft) var(--hanger) center/38px no-repeat;overflow:hidden;display:block}
 .pimg img{width:100%;height:100%;object-fit:cover;display:block;background:#fff}
 .pimg.none{opacity:.7}
+.pil,.pintl{display:grid;gap:8px}.pil:empty,.pintl:empty{display:none}
