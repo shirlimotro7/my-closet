@@ -1234,6 +1234,47 @@ async function startCloud(){
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncDown().catch(()=>{});else CLOUD.flush().catch(()=>{})});
 addEventListener('online',()=>CLOUD.flush().catch(()=>{}));
 
+/* ======================= recover lost photos ======================= */
+async function orphanIds(){
+  const used=JSON.stringify([await dall('items'),await dall('boards'),await dall('wear'),await dall('kv')]);
+  const ids=(await dkeys('blobs')).map(String).filter(id=>!used.includes(id));
+  return ids.sort().reverse();
+}
+const idTime=id=>{const t=parseInt(String(id).slice(0,8),36);return t>1.5e12&&t<4e12?t:0};
+async function openRecover(){
+  openSheet(`<div class="sheethead"><h2>שחזור תמונות</h2><button data-close aria-label="סגירה">✕</button></div><p class="small" id="recMsg">מחפשת…</p><div id="recBody"></div>`);
+  let ids=await orphanIds();
+  if(CLOUD.uid){$('#recMsg').textContent='מחפשת גם בחשבון…';try{await CLOUD.pullAllBlobs(RAW);ids=await orphanIds()}catch{}}
+  drawRecover(ids);
+}
+function drawRecover(ids){
+  if(!$('#recMsg'))return;
+  if(!ids.length){$('#recMsg').textContent='לא נמצאו תמונות שאינן מחוברות. כל התמונות שבמכשיר ובחשבון כבר מופיעות בארון או באלבום.';$('#recBody').innerHTML='';return}
+  $('#recMsg').innerHTML=`נמצאו <b>${ids.length}</b> תמונות. סמני את מה שרוצים להחזיר ובחרי לאן: מדידות לאלבום, בגדים לארון. פריט יכול להופיע פעמיים (עם רקע ובלי).`;
+  $('#recBody').innerHTML=`<div class="row"><button class="small" data-recall>סימון הכול</button><button class="small" data-recnone>ניקוי סימון</button></div>
+   <div class="recgrid">${ids.map(id=>`<label class="reccard"><input type="checkbox" value="${esc(id)}"><img data-blob="${esc(id)}" alt=""><small>${idTime(id)?esc(new Date(idTime(id)).toLocaleDateString('he-IL')):''}</small></label>`).join('')}</div>
+   <div class="savebar row"><button class="primary" data-recto="album">לאלבום הלוקים</button><button class="primary" data-recto="closet">לארון</button></div>`;
+  hydrate($('#recBody'));
+}
+$('#recover').onclick=openRecover;
+document.addEventListener('click',async e=>{
+  if(e.target.closest('[data-recall]'))return $$('.reccard input').forEach(x=>x.checked=true);
+  if(e.target.closest('[data-recnone]'))return $$('.reccard input').forEach(x=>x.checked=false);
+  const b=e.target.closest('[data-recto]');if(!b)return;
+  const ids=$$('.reccard input:checked').map(x=>x.value);if(!ids.length){toast('לא סומנו תמונות');return}
+  b.disabled=true;
+  if(b.dataset.recto==='album'){
+    for(const id of ids)T.list.push({id:newId(),img:id,me:'',itemIds:[],note:'',at:idTime(id)||Date.now(),saved:true,cat:'',seasons:[],tags:[],info:''});
+    T.list.sort((a,c)=>num(c.at)-num(a.at));await dput('kv','tryons',T.list);renderTry();toast(`${ids.length} לוקים הוחזרו לאלבום`);
+  }else{
+    const made=[];
+    for(const id of ids){const it={...normalize({name:'פריט משוחזר'}),id:newId(),created:idTime(id)||Date.now(),asIs:true,untagged:true,img:id,cut:id};await saveItem(it);made.push(it)}
+    toast(`${ids.length} פריטים הוחזרו לארון`);
+    if(S.settings.key)(async()=>{for(const it of made){try{await autoTag(it,null,'')}catch{}}})();
+  }
+  drawRecover(await orphanIds());
+});
+
 /* ======================= start ======================= */
 async function readAll(){
   [S.items,S.boards,S.wear]=await Promise.all([dall('items'),dall('boards'),dall('wear')]);

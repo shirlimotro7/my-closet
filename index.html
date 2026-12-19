@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700;800&family=Frank+Ruhl+Libre:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=54">
+<link rel="stylesheet" href="style.css?v=55">
 </head>
 <body>
 <header class="top">
@@ -283,7 +283,7 @@
       <p id="keyMsg" class="small"></p>
       <label>מודל ליצירת צילומי קטלוג<select id="mImage"></select></label>
       <label>מודל לתגיות ולסטייליסטית<select id="mText"></select></label>
-      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 54</p>
+      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 55</p>
     </div>
     <div class="box">
       <h2>שימוש</h2>
@@ -296,14 +296,19 @@
       <div class="row"><button id="backup">הורדת גיבוי</button><label class="btn">שחזור מגיבוי<input id="restore" type="file" accept=".json,application/json" class="hidefile"></label></div>
       <p id="bkMsg" class="small"></p>
     </div>
+    <div class="box">
+      <h2>שחזור תמונות שאבדו</h2>
+      <p class="small">מוצא תמונות שעדיין שמורות במכשיר או בחשבון אבל לא מחוברות לשום פריט או לוק, ומחזיר אותן לארון או לאלבום.</p>
+      <div class="row"><button class="primary" id="recover">חיפוש תמונות לשחזור</button></div>
+    </div>
   </div>
 </section>
 </main>
 
 <div class="overlay" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <div class="toast"><span id="toast"></span></div>
-<script src="firebase-config.js?v=54"></script>
-<script src="cloud.js?v=54"></script>
-<script src="app.js?v=54"></script>
+<script src="firebase-config.js?v=55"></script>
+<script src="cloud.js?v=55"></script>
+<script src="app.js?v=55"></script>
 </body>
 </html>

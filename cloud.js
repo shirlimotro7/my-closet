@@ -144,6 +144,14 @@ window.CLOUD=(()=>{
     localStorage.setItem(MK,JSON.stringify(Object.fromEntries(Object.entries(miss).slice(-3000))));
     return true;
   }
+  // every picture in the account that this device doesn't have (for recovering lost photos)
+  async function pullAllBlobs(local){
+    if(!CONFIG||!uid0)return 0;await init();if(!user||user.uid!==uid0)return 0;
+    const have=new Set((await local.keys('blobs')).map(String));let n=0;
+    const snap=await fb.fs.getDocs(fb.fs.collection(fb.db,'users',uid0,'blobs'));
+    for(const d of snap.docs)if(!have.has(d.id)){try{await local.put('blobs',d.id,decode('blobs',d.data()));n++}catch{}}
+    return n;
+  }
   // one picture on demand (when the screen shows an image this device doesn't have)
   async function getBlob(id){
     if(!CONFIG||!uid0)return null;
@@ -177,7 +185,7 @@ window.CLOUD=(()=>{
   return{
     enabled:!!CONFIG,uid:uid0,
     dbName:()=>uid0?'my-closet-'+uid0:'my-closet',
-    init,signIn,signOut,flush,pull,uploadAll,put,del,getBlob,
+    init,signIn,signOut,flush,pull,uploadAll,put,del,getBlob,pullAllBlobs,
     setLocal:l=>{LOCAL=l},
     user:()=>user,
     pending:()=>pendingList().length,
