@@ -71,7 +71,9 @@ async function saveWear(w){await dput('wear',w.id,w);const i=S.wear.findIndex(x=
 
 /* ======================= Gemini ======================= */
 class ApiErr extends Error{}
+const isAbort=e=>e?.name==='AbortError'||/CANCELLED|aborted/i.test(e?.message||'');
 function friendly(e){const m=String(e?.message||e);
+  if(isAbort(e))return'החיפוש בוטל.';
   if(/API key not valid|API_KEY_INVALID/i.test(m))return'המפתח לא תקין. בדקי אותו בהגדרות.';
   if(/limit: ?0\b/i.test(m))return'המודל הזה לא כלול במסלול החינמי של החשבון שלך. צריך להפעיל חיוב (Set up billing) ב-Google AI Studio. ('+m.slice(0,90)+')';
   if(/quota|RESOURCE_EXHAUSTED|429/i.test(m))return'Google חסמה זמנית: הגעת למגבלת הבקשות של המסלול החינמי, או שצריך להפעיל חיוב ב-Google AI Studio. נסי שוב בעוד דקה. ('+m.slice(0,90)+')';
@@ -83,6 +85,7 @@ function friendly(e){const m=String(e?.message||e);
 async function gem(model,body,kind='text',tries=0){
   if(!S.settings.key)throw new ApiErr('NO_KEY');
   try{return await gemOnce(model,body)}catch(e){
+    if(isAbort(e)||body.__signal?.aborted)throw new ApiErr('CANCELLED');
     if(/Load failed|Failed to fetch|NetworkError|network connection was lost/i.test(e.message)&&!body.__retried){body.__retried=1;await new Promise(r=>setTimeout(r,1500));try{return await gemOnce(model,body)}finally{delete body.__retried}}
     if(tries>3||!(/no longer available|not found|not supported|deprecated|retired/i.test(e.message)||(kind==='text'&&/limit: ?0\b/i.test(e.message))))throw e;
     retired.add(model);
@@ -96,7 +99,7 @@ async function gem(model,body,kind='text',tries=0){
   }
 }
 async function gemOnce(model,body){
-  const{__retried,...send}=body;const r=await fetch(`${API}/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.settings.key},body:JSON.stringify(send)});
+  const{__retried,__signal,...send}=body;const r=await fetch(`${API}/models/${model}:generateContent`,{method:'POST',signal:__signal,headers:{'Content-Type':'application/json','x-goog-api-key':S.settings.key},body:JSON.stringify(send)});
   const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new ApiErr(j.error?.message||('HTTP '+r.status));
   const c=j.candidates?.[0];
@@ -108,10 +111,11 @@ function parseJSON(t){t=String(t||'').trim();const f=t.match(/```(?:json)?\s*([\
 const imgPart=(b64,mime='image/jpeg')=>({inline_data:{mime_type:mime,data:b64}});
 async function askJSON(prompt,images=[],opt={}){
   const body={contents:[{role:'user',parts:[...images.map(i=>imgPart(i.b64,i.mime)),{text:prompt}]}],generationConfig:{temperature:opt.temperature??0.4}};
+  if(opt.signal)body.__signal=opt.signal;
   if(opt.search)body.tools=[{google_search:{}}];else body.generationConfig.responseMimeType='application/json';
   const model=S.settings.mText||'gemini-flash-latest';
   if(opt.fast){const t=/gemini-3|flash-latest/.test(model)?{thinkingLevel:'low'}:/2\.5-flash/.test(model)?{thinkingBudget:0}:null;if(t)body.generationConfig.thinkingConfig=t}
-  let c;try{c=await gem(model,body,'text')}catch(e){if(body.generationConfig.thinkingConfig&&/think/i.test(e.message)){delete body.generationConfig.thinkingConfig;c=await gem(model,body,'text')}else throw e}
+  let c;try{c=await gem(model,body,'text')}catch(e){if(body.generationConfig.thinkingConfig&&/think/i.test(e.message)&&!opt.signal?.aborted){delete body.generationConfig.thinkingConfig;c=await gem(model,body,'text')}else throw e}
   S.settings.textCalls++;saveSettings();
   const out=parseJSON(textOf(c));
   if(opt.search)out.__sources=arr(c.groundingMetadata?.groundingChunks).map(g=>g.web).filter(w=>w?.uri).map(w=>({url:w.uri,title:w.title||w.uri}));
@@ -421,6 +425,10 @@ const addPX=root=>{root.querySelectorAll?.('.prod').forEach(a=>{if(!a.querySelec
 try{addPX(document);new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1){addPX(n.matches('.prod')&&n.parentElement?n.parentElement:n)}}).observe(document.body,{childList:true,subtree:true})}catch{}
 document.addEventListener('click',dropResult,true);document.addEventListener('keydown',dropResult,true);
 const IL_BRANDS=/\b(zara|h&m|hm\.com|h and m|mango|pull ?& ?bear|pullandbear|bershka|stradivarius|massimo dutti|massimodutti|castro|fox|terminal ?x|renuar|golf)\b|זארה|מנגו|קסטרו|פוקס|ברשקה|טרמינל/i;
+/* ---- cancel a running search ---- */
+const CTRL={};
+function cancelable(){const id='c'+newId(),c=new AbortController();CTRL[id]=c;return{id,signal:c.signal,btn:`<button class="cancelbtn" data-cancel="${id}">✕ ביטול חיפוש</button>`,done:()=>{delete CTRL[id];document.querySelectorAll(`[data-cancel="${id}"]`).forEach(b=>b.remove())}}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cancel]');if(!b)return;e.preventDefault();CTRL[b.dataset.cancel]?.abort();b.disabled=true;b.textContent='מבטלת…'});
 /* ---- wishlist / shopping list ---- */
 const WB='<span class="pwish" role="button" tabindex="0" data-wish>♡ לרשימת הקניות</span>';
 let WL=[];
@@ -458,7 +466,8 @@ async function shop(target,q){
   const term=(q.query||q.name).toLowerCase().startsWith(DW)?(q.query||q.name):DW+' '+(q.query||q.name);
   const links=`<div class="links">${stores.map(s=>`<a href="${esc('https://www.google.com/search?q='+encodeURIComponent(q.name+({women:' נשים',men:' גברים',kids:' ילדים'}[dept])+(STORES[s]?` site:${STORES[s]}`:` ${s}`)))}" target="_blank" rel="noopener noreferrer">חיפוש ב${esc(s)}</a>`).join('')}<a href="${esc('https://www.google.com/search?tbm=shop&q='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">גוגל שופינג</a><a href="${esc('https://www.amazon.com/s?k='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">אמזון</a><a href="${esc('https://www.asos.com/search/?q='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">ASOS</a><a href="${esc('https://il.shein.com/pdsearch/'+encodeURIComponent(term)+'/')}" target="_blank" rel="noopener noreferrer">שיין</a></div>`;
   const wait=t=>`<p class="small">${t}</p><div class="bar"><i></i></div>`;
-  target.innerHTML=`<div class="pil">${wait('מחפשת בחנויות בארץ…')}</div><div class="pintl">${wait('מחפשת בחו״ל…')}</div>`+links;
+  const cx=cancelable();
+  target.innerHTML=cx.btn+`<div class="pil">${wait('מחפשת בחנויות בארץ…')}</div><div class="pintl">${wait('מחפשת בחו״ל…')}</div>`+links;
   const base=`Use Google Search to find real clothing products currently sold online that match:
 "${q.name}" - ${q.description||''} (category: ${q.category||''}).${q.query?`
 English search terms: ${q.query}.`:''}${q.brand?`
@@ -484,7 +493,7 @@ NEVER include brands that sell in Israel (Zara, H&M, Mango, Pull&Bear, Bershka, 
   const errs=[];let got=0;
   await Promise.all(parts.map(async x=>{
     try{
-      const r=await askJSON(x.prompt,[],{search:true,fast:true});
+      const r=await askJSON(x.prompt,[],{search:true,fast:true,signal:cx.signal});
       const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)&&!AR.test((p.title||'')+(p.store||''))&&!(x.region==='intl'&&(IL_BRANDS.test(p.store||'')||IL_BRANDS.test(((p.url||'').match(/^https?:\/\/([^/]+)/i)||[])[1]||'')))&&!/^out/i.test(p.stock||'')&&!/sold ?out|out of stock|אזל/i.test((p.title||'')+' '+(p.why||'')+' '+(p.price||''))).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)}));
       const src=arr(r.__sources).filter(x=>!AR.test(x.title||'')).slice(0,4);got+=ps.length;
       x.el.innerHTML=ps.length?ps.map(p=>card(p,x.region)).join(''):src.map(s=>`<a class="prod" href="${esc(httpsOnly(s.url))}" target="_blank" rel="noopener noreferrer">${PX}<span class="ptxt"><b>${esc(str(s.title,80))}</b><small>דף שנמצא בחיפוש</small></span></a>`).join('');
@@ -492,8 +501,10 @@ NEVER include brands that sell in Israel (Zara, H&M, Mango, Pull&Bear, Bershka, 
       if(x.region==='intl'&&!ps.some(p=>/amazon\./i.test(p.url)))x.el.insertAdjacentHTML('beforeend',AMZ);
       prodImages(x.el);
     }catch(err){errs.push(err);x.el.innerHTML=''}
-    keepFind(target.closest('.tfound'));
+    if(!cx.signal.aborted)keepFind(target.closest('.tfound'));
   }));
+  cx.done();
+  if(cx.signal.aborted&&!got){target.innerHTML=`<p class="small">החיפוש בוטל. אפשר ללחוץ "חיפוש שוב" או להשתמש בכפתורי החיפוש הישיר:</p>`+links;keepFind(target.closest('.tfound'));return}
   if(!got)target.insertAdjacentHTML('afterbegin',`<p class="small">${errs.length?esc(friendly(errs[0])):'לא נמצאו מוצרים מתאימים. נסי את כפתורי החיפוש הישיר למטה, או לחצי "חיפוש שוב".'}</p>`);
 }
 // product photos: use the image Gemini gave; otherwise read the page's preview image (og:image) through Microlink
@@ -537,14 +548,14 @@ Reply with only JSON: {"dept":"women","summary":"","gaps":[{"name":"","descripti
 $('#out').addEventListener('click',async e=>{const s=e.target.closest('[data-gshop]');if(!s)return;s.disabled=true;await shop(s.closest('.missing').querySelector('.prods'),gaps[+s.dataset.gshop]);s.disabled=false});
 // seen it, loved it: find an item from a screenshot online (stylist tab and fitting room)
 const foundStore={};
-async function detectItems(blob,note){
+async function detectItems(blob,note,signal){
   const img=await forApi(blob,1024);
   const r=await askJSON(`The image is a screenshot from Pinterest, Instagram or a website, showing clothing the client loved and wants to buy.
 ${note?`The client wants only: "${note}". Return only that item.`:'Identify the main clothing items and accessories that are clearly visible (at most 5), most prominent first.'}
 First decide the department from the image: "women" if the person wearing it is a woman or the item is clearly womenswear, "men" for a man or menswear, "kids" for a child. When there is no person, judge by the cut and style; if unsure, use "women".
 For each item: name in Hebrew (short and specific, e.g. "מעיל צמר ארוך אפור"), description in Hebrew (color, cut, material, details), category in Hebrew, query: precise English shopping search terms (e.g. "long grey wool coat oversized double breasted"), brand: only if a logo or tag is visible, else "".
 Make "query" start with the department word (e.g. "women long grey wool coat").
-Reply with only JSON: {"dept":"women","items":[{"name":"","description":"","category":"","query":"","brand":""}]}`,[img],{temperature:.3,fast:true});
+Reply with only JSON: {"dept":"women","items":[{"name":"","description":"","category":"","query":"","brand":""}]}`,[img],{temperature:.3,fast:true,signal});
   const dept=['women','men','kids'].includes(r?.dept)?r.dept:'women';
   return arr(r?.items).filter(x=>x?.name).slice(0,5).map(x=>({name:str(x.name,80),description:str(x.description,300),category:str(x.category,30),query:str(x.query,150),brand:str(x.brand,40),inspo:true,dept}));
 }
@@ -594,17 +605,21 @@ document.addEventListener('click',async e=>{const l=e.target.closest('[data-tlen
 async function findInto(target,blob,note,btn){
   if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}
   if(btn)btn.disabled=true;
-  target.innerHTML='<p class="small">מזהה את הבגדים בתמונה…</p><div class="bar"><i></i></div>';
-  try{const key='f'+newId();target.innerHTML=`<h3 class="small">איפה קונים את זה</h3>`+foundHTML(key,await detectItems(blob,note));keepFind(target);autoFirst(target,key)}
+  const cx=cancelable();
+  target.innerHTML=cx.btn+'<p class="small">מזהה את הבגדים בתמונה…</p><div class="bar"><i></i></div>';
+  try{const key='f'+newId();const list=await detectItems(blob,note,cx.signal);target.innerHTML=`<h3 class="small">איפה קונים את זה</h3>`+foundHTML(key,list);keepFind(target);autoFirst(target,key)}
   catch(err){target.innerHTML=`<p class="small">${esc(friendly(err))}</p>`}
+  cx.done();
   if(btn)btn.disabled=false;
 }
 // stylist tab box
 let findBlob=null,findUrl='';
 function setFind(blob){findBlob=blob;if(findUrl)URL.revokeObjectURL(findUrl);findUrl=URL.createObjectURL(blob);$('#findPrev').innerHTML=`<div class="findprev"><img src="${esc(findUrl)}" alt=""></div>`;$('#findGo').disabled=false;$('#findLens').disabled=false}
 $('#findFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)setFind(f)});
-$('#findGo').onclick=e=>{if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}showOut(e.currentTarget,'מזהה את הבגדים בתמונה…',async()=>{
-  const key='s'+newId(),list=await detectItems(findBlob,str($('#findNote').value,200));
+$('#findGo').onclick=e=>{if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}const cx=cancelable();showOut(e.currentTarget,'מזהה את הבגדים בתמונה…',async()=>{
+  $('#out .box')?.insertAdjacentHTML('afterbegin',cx.btn);
+  let list;try{list=await detectItems(findBlob,str($('#findNote').value,200),cx.signal)}finally{cx.done()}
+  const key='s'+newId();
   setTimeout(()=>autoFirst($('#out'),key),0);
   return`<div class="box"><div class="row"><div class="findprev small"><img src="${esc(findUrl)}" alt=""></div><div style="flex:1"><h2>מה מצאתי בתמונה</h2></div></div>${foundHTML(key,list)}</div>`},true)};
 $('#findLens').onclick=()=>openLens(findBlob);
