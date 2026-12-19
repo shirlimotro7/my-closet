@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header class="top">
@@ -30,6 +30,7 @@
     <a href="#today">היום</a>
     <a href="#stylist">סטייליסטית</a>
     <a href="#boards">לוקים</a>
+    <a href="#tryon">מדידה</a>
   </nav>
 </header>
 <div class="banner" id="bannerWrap" hidden><div class="wrap" id="banner"></div></div>
@@ -164,7 +165,7 @@
   <div id="editor" hidden>
     <div class="head">
       <button id="back">חזרה ללוקים</button>
-      <div class="row"><button class="primary" id="share">שיתוף עם חברות</button><button id="woreBoard">לבשתי היום</button></div>
+      <div class="row"><button class="primary" id="share">שיתוף עם חברות</button><button id="woreBoard">לבשתי היום</button><button id="tryBoard">מדידה עליי</button></div>
     </div>
     <div class="editor">
       <div class="stage" id="stage"></div>
@@ -194,6 +195,30 @@
   </div>
 </section>
 
+<!-- ===== try-on ===== -->
+<section id="v-tryon" hidden>
+  <div class="head"><div><h2>מדידה וירטואלית</h2><p class="muted">מעלים תמונה של עצמך, בוחרים בגדים מהארון, ו-Gemini מלביש אותך בהם.</p></div></div>
+  <div class="tryon">
+    <div class="box">
+      <h3>התמונה שלי</h3>
+      <div class="me" id="meBox"></div>
+      <label class="btn">בחירת תמונה<input id="meFile" type="file" accept="image/*" class="hidefile"></label>
+      <p class="note">הכי טוב: כל הגוף, עומדת ישר, תאורה טובה, בגדים צמודים יחסית. רק תמונות שלך, או של מי שהסכים/ה. התמונה נשמרת רק במכשיר.</p>
+    </div>
+    <div class="box">
+      <h3>מה למדוד</h3>
+      <div class="trysel" id="trySel"></div>
+      <div class="row"><button id="tryPick">בחירת בגדים מהארון</button></div>
+      <label>הערה (לא חובה)<input id="tryNote" placeholder="למשל: החולצה בתוך המכנסיים, מעיל פתוח"></label>
+      <div class="row"><button class="primary" id="tryGo">מדידה</button></div>
+      <p class="note">כל מדידה היא יצירת תמונה אחת ב-Gemini (בערך 4 סנט).</p>
+      <div id="tryStatus"></div>
+    </div>
+  </div>
+  <h3>מדידות</h3>
+  <div class="tryres" id="tryRes"></div>
+</section>
+
 <!-- ===== settings ===== -->
 <section id="v-settings" hidden>
   <div class="settings">
@@ -206,7 +231,7 @@
       <p id="keyMsg" class="small"></p>
       <label>מודל ליצירת צילומי קטלוג<select id="mImage"></select></label>
       <label>מודל לתגיות ולסטייליסטית<select id="mText"></select></label>
-      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 7</p>
+      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 8</p>
     </div>
     <div class="box">
       <h2>שימוש</h2>
@@ -225,6 +250,6 @@
 
 <div class="overlay" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <div class="toast"><span id="toast"></span></div>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

@@ -107,8 +107,8 @@ async function askJSON(prompt,images=[],opt={}){
   if(opt.search)out.__sources=arr(c.groundingMetadata?.groundingChunks).map(g=>g.web).filter(w=>w?.uri).map(w=>({url:w.uri,title:w.title||w.uri}));
   return out;
 }
-async function genImage(prompt,images){
-  const body={contents:[{role:'user',parts:[...images.map(i=>imgPart(i.b64,i.mime)),{text:prompt}]}],generationConfig:{responseModalities:['IMAGE','TEXT'],imageConfig:{aspectRatio:'3:4'}}};
+async function genImage(prompt,images,aspect='3:4'){
+  const body={contents:[{role:'user',parts:[...images.map(i=>imgPart(i.b64,i.mime)),{text:prompt}]}],generationConfig:{responseModalities:['IMAGE','TEXT'],imageConfig:{aspectRatio:aspect}}};
   let c;try{c=await gem(S.settings.mImage||'gemini-2.5-flash-image',body,'image')}
   catch(e){if(/imageConfig|aspect/i.test(e.message)){delete body.generationConfig.imageConfig;c=await gem(S.settings.mImage||'gemini-2.5-flash-image',body,'image')}else throw e}
   const p=arr(c.content?.parts).find(x=>x.inlineData||x.inline_data);
@@ -199,7 +199,7 @@ const tile=(it,extra='')=>`<span class="tile">${extra}<img data-blob="${esc(it.i
 function wearStats(){const m={};for(const w of S.wear)for(const e of arr(w.entries))for(const id of arr(e.itemIds)){const o=m[id]||={n:0,last:''};o.n++;if(w.id>o.last)o.last=w.id}return m}
 
 /* ======================= routing ======================= */
-const VIEWS=['closet','add','today','stylist','boards','settings'];
+const VIEWS=['closet','add','today','stylist','boards','tryon','settings'];
 function route(){const h=location.hash.slice(1);let v=VIEWS.includes(h)?h:'closet';
   VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);
   $$('#tabs a,.gear').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));
@@ -388,11 +388,12 @@ function looksHTML(key,looks){
   <div class="lookbody"><h3>${esc(L.title)}</h3><p>${esc(L.why)}</p>${L.tip?`<p class="tip">${esc(L.tip)}</p>`:''}
   <p class="small muted">${esc(L.items.map(i=>i.name).join(' · '))}</p>
   ${L.missing?`<div class="missing"><b>כדי להשלים: ${esc(L.missing.name)}</b><p class="small">${esc(L.missing.description)}</p><div class="row"><button data-shop="${key}:${k}">חיפוש לקנייה</button></div><div class="prods"></div></div>`:''}
-  <div class="row"><button class="primary" data-savelook="${key}:${k}">שמירה בלוקים</button><button data-worelook="${key}:${k}">לבשתי היום</button></div></div></article>`).join('');
+  <div class="row"><button class="primary" data-savelook="${key}:${k}">שמירה בלוקים</button><button data-worelook="${key}:${k}">לבשתי היום</button><button data-tryon="${key}:${k}">מדידה עליי</button></div></div></article>`).join('');
 }
 document.addEventListener('click',async e=>{
-  const s=e.target.closest('[data-shop]'),v=e.target.closest('[data-savelook]'),w=e.target.closest('[data-worelook]');
+  const s=e.target.closest('[data-shop]'),v=e.target.closest('[data-savelook]'),w=e.target.closest('[data-worelook]'),t=e.target.closest('[data-tryon]');
   const get=el=>{const[k,i]=el.split(':');return looksStore[k]?.[+i]};
+  if(t){const L=get(t.dataset.tryon);goTry(L.items.map(i=>i.id))}
   if(s){const L=get(s.dataset.shop);s.disabled=true;await shop(s.closest('.missing').querySelector('.prods'),L.missing);s.disabled=false}
   if(v){const L=get(v.dataset.savelook);v.disabled=true;try{await saveBoard(await lookToBoard(L));v.textContent='נשמר בלוקים';toast('הלוק נשמר בלשונית "לוקים"')}catch(err){toast(friendly(err));v.disabled=false}}
   if(w){const L=get(w.dataset.worelook);await logWear(L.items.map(i=>i.id),L.title);w.textContent='נרשם ביומן';w.disabled=true}
@@ -597,6 +598,7 @@ $('#addImg').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f||!cur)return;
   const c=await blobCanvas(f,1200);const id=await putBlob(await toBlob(c,'image/jpeg',.88));const n={id:newId(),kind:'image',ref:id,x:20,y:20,w:50,z:topZ(),rot:0};cur.elements.push(n);sel=n.id;drawStage();saveSoon();
 });
+$('#tryBoard').onclick=()=>{const ids=cur.elements.filter(e=>e.kind==='item').map(e=>e.ref);if(!ids.length){toast('אין בגדים מהארון בלוק הזה');return}flushSave();goTry(ids)};
 $('#woreBoard').onclick=async()=>{const ids=cur.elements.filter(e=>e.kind==='item').map(e=>e.ref);if(!ids.length){toast('אין בגדים מהארון בלוק הזה');return}await logWear(ids,cur.title);toast('נרשם ביומן של היום')};
 // share: render the board to an image
 async function boardImage(b){
@@ -621,6 +623,67 @@ $('#share').onclick=async e=>{
   catch(err){toast('לא הצלחתי ליצור את התמונה')}
   b.disabled=false;
 };
+
+/* ======================= try-on ======================= */
+const T={me:'',list:[],sel:[]};
+const RATIOS=['1:1','2:3','3:2','3:4','4:3','4:5','5:4','9:16','16:9'];
+const nearRatio=(w,h)=>RATIOS.reduce((b,r)=>{const[a,c]=r.split(':').map(Number);return Math.abs(Math.log(a/c)-Math.log(w/h))<Math.abs(Math.log(b[0]/b[1])-Math.log(w/h))?[a,c]:b},[3,4]).join(':');
+function goTry(ids){T.sel=[...new Set(ids)].filter(id=>S.items.some(i=>i.id===id));location.hash='tryon';renderTry()}
+function renderTry(){
+  $('#meBox').innerHTML=T.me?`<img data-blob="${esc(T.me)}" alt="התמונה שלי">`:'<p class="muted small">עוד לא נבחרה תמונה.</p>';
+  T.sel=T.sel.filter(id=>S.items.some(i=>i.id===id));
+  $('#trySel').innerHTML=T.sel.length?T.sel.map(id=>{const it=S.items.find(i=>i.id===id);return`<span class="card">${tile(it)}<small>${esc(it.name)}</small><button class="x" data-unsel="${esc(id)}" aria-label="הסרה">×</button></span>`}).join(''):'<p class="muted small">לא נבחרו בגדים.</p>';
+  $('#tryRes').innerHTML=T.list.length?T.list.map(r=>`<article class="tryitem"><img data-blob="${esc(r.img)}" alt="מדידה"><p class="small muted">${esc(arr(r.itemIds).map(id=>S.items.find(i=>i.id===id)?.name).filter(Boolean).join(' · '))}</p><div class="row"><button data-tshare="${esc(r.id)}">שיתוף</button><button data-tagain="${esc(r.id)}">שוב</button><button class="danger" data-tdel="${esc(r.id)}">מחיקה</button></div></article>`).join(''):'<p class="muted small">עוד אין מדידות.</p>';
+  hydrate($('#v-tryon'));
+}
+$('#meFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const c=await blobCanvas(f,2000);const id=await putBlob(await toBlob(c,'image/jpeg',.9));
+  const old=T.me;T.me=id;await dput('kv','me',id);if(old&&!T.list.some(r=>r.me===old))ddel('blobs',old);renderTry();
+});
+$('#tryPick').onclick=()=>{
+  if(!S.items.length){toast('הארון ריק. קודם מוסיפים בגדים.');return}
+  openSheet(`<div class="sheethead"><h2>מה למדוד?</h2><button data-close>סגירה</button></div>
+  <div class="pick">${S.items.map(i=>`<label class="card">${tile(i)}<input type="checkbox" value="${esc(i.id)}"${T.sel.includes(i.id)?' checked':''}><small>${esc(i.name)}</small></label>`).join('')}</div>
+  <div class="row" style="margin-top:14px"><button class="primary" id="pickSave">אישור</button></div>`);
+  $('#pickSave').onclick=()=>{T.sel=$$('.pick input:checked').map(x=>x.value);closeSheet();renderTry()};
+};
+$('#trySel').addEventListener('click',e=>{const b=e.target.closest('[data-unsel]');if(b){T.sel=T.sel.filter(x=>x!==b.dataset.unsel);renderTry()}});
+function tryPrompt(items,note){
+  return`You are a virtual fitting room. Image 1 is a photo of a real person. Images 2 to ${items.length+1} are clothing items, in this order:
+${items.map((it,k)=>`${k+2}. ${it.name}${it.category?` (${it.category})`:''}${it.visual?` - ${it.visual}`:''}`).join('\n')}
+Create one photorealistic photo of the SAME person from image 1 wearing exactly these clothing items.
+- Keep the person's face, identity, hair, skin tone, body shape, pose, background, framing and lighting the same as in image 1.
+- Replace only the clothes that these items cover; keep the person's other clothes as they are, unless they would clash with how the new items are worn.
+- Copy each garment exactly: same color, pattern, fabric, texture, length, cut and details. Fit it naturally to the body, with realistic folds and shadows.
+- Do not add text, logos, watermarks or extra people.${note?`\nUser note: ${note}`:''}`;
+}
+async function runTry(ids,note){
+  if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}
+  if(!T.me){toast('קודם בוחרים תמונה שלך.');return}
+  const items=ids.map(id=>S.items.find(i=>i.id===id)).filter(Boolean);
+  if(!items.length){toast('בחרי לפחות בגד אחד');return}
+  if(items.length>6){toast('עד 6 בגדים במדידה אחת');return}
+  const st=$('#tryStatus'),go=$('#tryGo');go.disabled=true;st.innerHTML=busy('Gemini מלביש אותך… זה לוקח כחצי דקה.');
+  try{
+    const meB=await dget('blobs',T.me);const me=await forApi(meB,1536);
+    const imgs=[me];for(const it of items)imgs.push(await forApi(await dget('blobs',it.img),1024));
+    const out=await genImage(tryPrompt(items,note),imgs,nearRatio(me.canvas.width,me.canvas.height));
+    const r={id:newId(),img:await putBlob(out),me:T.me,itemIds:items.map(i=>i.id),note,at:Date.now()};
+    T.list.unshift(r);await dput('kv','tryons',T.list);st.innerHTML='';renderTry();toast('המדידה מוכנה');
+    $('#tryRes').scrollIntoView({behavior:'smooth'});
+  }catch(err){st.innerHTML=`<div class="box"><p>${esc(friendly(err))}</p></div>`}
+  go.disabled=false;
+}
+$('#tryGo').onclick=()=>runTry(T.sel,str($('#tryNote').value,300));
+$('#tryRes').addEventListener('click',async e=>{
+  const d=e.target.closest('[data-tdel]'),sh=e.target.closest('[data-tshare]'),ag=e.target.closest('[data-tagain]');
+  if(d){const r=T.list.find(x=>x.id===d.dataset.tdel);if(!r||!confirm('למחוק את המדידה?'))return;T.list=T.list.filter(x=>x!==r);await dput('kv','tryons',T.list);ddel('blobs',r.img);renderTry()}
+  if(ag){const r=T.list.find(x=>x.id===ag.dataset.tagain);if(r){T.sel=arr(r.itemIds).filter(id=>S.items.some(i=>i.id===id));$('#tryNote').value=r.note||'';renderTry();runTry(T.sel,r.note||'')}}
+  if(sh){const r=T.list.find(x=>x.id===sh.dataset.tshare);if(!r)return;const b=await dget('blobs',r.img);const file=new File([b],'try-on.'+(/png/.test(b.type)?'png':'jpg'),{type:b.type||'image/png'});
+    if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]}).catch(()=>{});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('התמונה ירדה למכשיר')}}
+});
 
 /* ======================= settings ======================= */
 $('#keyShow').onclick=()=>{const k=$('#key');k.type=k.type==='password'?'text':'password'};
@@ -648,12 +711,12 @@ $('#keySave').onclick=async e=>{
 };
 $('#mImage').addEventListener('change',e=>{S.settings.mImage=e.target.value;saveSettings()});
 $('#mText').addEventListener('change',e=>{S.settings.mText=e.target.value;saveSettings()});
-function renderUsage(){const n=S.settings.images|0;$('#usage').innerHTML=`<div><b>${n}</b><span>צילומי קטלוג שנוצרו</span></div><div><b>$${(n*.04).toFixed(2)}</b><span>עלות משוערת</span></div><div><b>${S.settings.textCalls|0}</b><span>בקשות טקסט</span></div>`}
+function renderUsage(){const n=S.settings.images|0;$('#usage').innerHTML=`<div><b>${n}</b><span>תמונות שנוצרו</span></div><div><b>$${(n*.04).toFixed(2)}</b><span>עלות משוערת</span></div><div><b>${S.settings.textCalls|0}</b><span>בקשות טקסט</span></div>`}
 // backup
 $('#backup').onclick=async()=>{
   $('#bkMsg').textContent='מכינה גיבוי…';
   const blobs={};for(const k of await dkeys('blobs')){const b=await dget('blobs',k);blobs[k]={type:b.type,data:await b64Of(b)}}
-  const data={app:'my-closet',v:1,at:new Date().toISOString(),items:S.items,boards:S.boards,wear:S.wear,profile:S.profile,blobs};
+  const data={app:'my-closet',v:1,at:new Date().toISOString(),items:S.items,boards:S.boards,wear:S.wear,profile:S.profile,me:T.me,tryons:T.list,blobs};
   const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
   const name=`closet-backup-${today()}.json`,file=new File([blob],name,{type:'application/json'});
   if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]}).catch(()=>{});
@@ -668,6 +731,8 @@ $('#restore').addEventListener('change',async e=>{
     for(const b of arr(d.boards))await dput('boards',b.id,b);
     for(const w of arr(d.wear))await dput('wear',w.id,w);
     if(d.profile)await dput('kv','profile',d.profile);
+    if(d.me)await dput('kv','me',d.me);
+    if(Array.isArray(d.tryons))await dput('kv','tryons',d.tryons);
     await load();$('#bkMsg').textContent='השחזור הושלם.';}
   catch{$('#bkMsg').textContent='הקובץ הזה לא גיבוי של הארון.'}
 });
@@ -681,7 +746,8 @@ async function load(){
   $('#key').value=S.settings.key||'';
   if(S.settings.mImage)$('#mImage').innerHTML=`<option>${esc(S.settings.mImage)}</option>`;
   if(S.settings.mText)$('#mText').innerHTML=`<option>${esc(S.settings.mText)}</option>`;
-  fillProfile();renderCloset();renderToday();renderBoards();renderUsage();
+  T.me=await dget('kv','me')||'';T.list=arr(await dget('kv','tryons'));
+  fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();
   if(!S.settings.key){banner('ברוכה הבאה! כדי להתחיל, <a href="#settings">מדביקים את מפתח ה-API של Gemini בהגדרות</a>.');if(!location.hash)location.hash='settings'}
   else loadModels().catch(()=>{});
 }
