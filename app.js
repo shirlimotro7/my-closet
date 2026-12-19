@@ -449,24 +449,43 @@ Reply with only JSON: {"summary":"","gaps":[{"name":"","description":"","categor
   gaps=arr(r?.gaps).filter(g=>g?.name).map(g=>({name:str(g.name),description:str(g.description,300),category:str(g.category,30),why:str(g.why,300)}));
   return`<div class="box"><h2>ניתוח הארון</h2><p>${esc(str(r?.summary,800))}</p>${gaps.map((g,k)=>`<div class="missing"><b>${esc(g.name)}</b><p class="small">${esc(g.description)}</p><p class="small muted">${esc(g.why)}</p><div class="row"><button data-gshop="${k}">חיפוש לקנייה</button></div><div class="prods"></div></div>`).join('')}</div>`});
 $('#out').addEventListener('click',async e=>{const s=e.target.closest('[data-gshop]');if(!s)return;s.disabled=true;await shop(s.closest('.missing').querySelector('.prods'),gaps[+s.dataset.gshop]);s.disabled=false});
-// seen it, loved it: find an item from a screenshot online
-let findBlob=null,findUrl='',found=[];
-function setFind(blob){findBlob=blob;if(findUrl)URL.revokeObjectURL(findUrl);findUrl=URL.createObjectURL(blob);$('#findPrev').innerHTML=`<div class="findprev"><img src="${esc(findUrl)}" alt=""></div>`;$('#findGo').disabled=false}
-$('#findFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)setFind(f)});
-$('#findGo').onclick=e=>{if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}showOut(e.currentTarget,'מזהה את הבגדים בתמונה…',async()=>{
-  const note=str($('#findNote').value,200);
-  const img=await forApi(findBlob,1280);
+// seen it, loved it: find an item from a screenshot online (stylist tab and fitting room)
+const foundStore={};
+async function detectItems(blob,note){
+  const img=await forApi(blob,1280);
   const r=await askJSON(`The image is a screenshot from Pinterest, Instagram or a website, showing clothing the client loved and wants to buy.
 ${note?`The client wants only: "${note}". Return only that item.`:'Identify the main clothing items and accessories that are clearly visible (at most 5), most prominent first.'}
 For each item: name in Hebrew (short and specific, e.g. "מעיל צמר ארוך אפור"), description in Hebrew (color, cut, material, details), category in Hebrew, query: precise English shopping search terms (e.g. "long grey wool coat oversized double breasted"), brand: only if a logo or tag is visible, else "".
 Reply with only JSON: {"items":[{"name":"","description":"","category":"","query":"","brand":""}]}`,[img],{temperature:.3});
-  found=arr(r?.items).filter(x=>x?.name).slice(0,5).map(x=>({name:str(x.name,80),description:str(x.description,300),category:str(x.category,30),query:str(x.query,150),brand:str(x.brand,40),inspo:true}));
-  if(!found.length)return'<div class="box"><p>לא הצלחתי לזהות בגד בתמונה. נסי צילום מסך שבו הבגד גדול וברור, או כתבי מה לחפש.</p></div>';
-  setTimeout(()=>{const b=$('#out [data-fshop="0"]');if(b)b.click()},0);
-  return`<div class="box"><div class="row"><div class="findprev small"><img src="${esc(findUrl)}" alt=""></div><div style="flex:1;display:grid;gap:4px"><h2>מה מצאתי בתמונה</h2><p class="small muted">${found.length>1?'מחפשת את הפריט הראשון. לחצי "חיפוש" ליד כל פריט אחר.':'מחפשת אותו עכשיו בחנויות.'}</p></div></div>
-  ${found.map((g,k)=>`<div class="missing"><b>${esc(g.name)}</b><p class="small">${esc(g.description)}</p>${g.brand?`<p class="small muted">מותג: ${esc(g.brand)}</p>`:''}<div class="row"><button data-fshop="${k}">חיפוש</button></div><div class="prods"></div></div>`).join('')}</div>`},true)};
-$('#out').addEventListener('click',async e=>{const s=e.target.closest('[data-fshop]');if(!s)return;s.disabled=true;s.textContent='מחפשת…';await shop(s.closest('.missing').querySelector('.prods'),found[+s.dataset.fshop]);s.textContent='חיפוש שוב';s.disabled=false});
-$('#lookFind').onclick=()=>{if(!T.look){toast('בחרי תמונה של לוק');return}setFind(T.look.blob);$('#findNote').value=$('#lookNote').value;location.hash='stylist';setTimeout(()=>{$('#findBoxWrap').scrollIntoView({behavior:'smooth'});$('#findGo').click()},150)};
+  return arr(r?.items).filter(x=>x?.name).slice(0,5).map(x=>({name:str(x.name,80),description:str(x.description,300),category:str(x.category,30),query:str(x.query,150),brand:str(x.brand,40),inspo:true}));
+}
+function foundHTML(key,list){
+  foundStore[key]=list;
+  if(!list.length)return'<p class="small">לא הצלחתי לזהות בגד בתמונה. נסי צילום שבו הבגד גדול וברור, או כתבי מה לחפש.</p>';
+  return`<p class="small muted">${list.length>1?'מחפשת את הפריט הראשון. לחצי "חיפוש" ליד כל פריט אחר.':'מחפשת אותו עכשיו בחנויות.'}</p>`
+    +list.map((g,k)=>`<div class="missing"><b>${esc(g.name)}</b><p class="small">${esc(g.description)}</p>${g.brand?`<p class="small muted">מותג: ${esc(g.brand)}</p>`:''}<div class="row"><button data-fs="${key}:${k}">חיפוש</button></div><div class="prods"></div></div>`).join('');
+}
+const autoFirst=(root,key)=>setTimeout(()=>root.querySelector(`[data-fs="${key}:0"]`)?.click(),0);
+document.addEventListener('click',async e=>{const s=e.target.closest('[data-fs]');if(!s)return;const[k,i]=s.dataset.fs.split(':');const q=foundStore[k]?.[+i];if(!q)return;
+  s.disabled=true;s.textContent='מחפשת…';await shop(s.closest('.missing').querySelector('.prods'),q);s.textContent='חיפוש שוב';s.disabled=false});
+// in the fitting room: find the clothes of a look photo, right where you are
+async function findInto(target,blob,note,btn){
+  if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}
+  if(btn)btn.disabled=true;
+  target.innerHTML='<p class="small">מזהה את הבגדים בתמונה…</p><div class="bar"><i></i></div>';
+  try{const key='f'+newId();target.innerHTML=`<h3 class="small">איפה קונים את זה</h3>`+foundHTML(key,await detectItems(blob,note));autoFirst(target,key)}
+  catch(err){target.innerHTML=`<p class="small">${esc(friendly(err))}</p>`}
+  if(btn)btn.disabled=false;
+}
+// stylist tab box
+let findBlob=null,findUrl='';
+function setFind(blob){findBlob=blob;if(findUrl)URL.revokeObjectURL(findUrl);findUrl=URL.createObjectURL(blob);$('#findPrev').innerHTML=`<div class="findprev"><img src="${esc(findUrl)}" alt=""></div>`;$('#findGo').disabled=false}
+$('#findFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)setFind(f)});
+$('#findGo').onclick=e=>{if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}showOut(e.currentTarget,'מזהה את הבגדים בתמונה…',async()=>{
+  const key='s'+newId(),list=await detectItems(findBlob,str($('#findNote').value,200));
+  setTimeout(()=>autoFirst($('#out'),key),0);
+  return`<div class="box"><div class="row"><div class="findprev small"><img src="${esc(findUrl)}" alt=""></div><div style="flex:1"><h2>מה מצאתי בתמונה</h2></div></div>${foundHTML(key,list)}</div>`},true)};
+$('#lookFind').onclick=e=>{if(!T.look){toast('בחרי תמונה של לוק');return}findInto($('#lookFound'),T.look.blob,str($('#lookNote').value,200),e.currentTarget)};
 // before buying
 let buyBlob=null,buyUrl='';
 $('#buyFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;buyBlob=f;if(buyUrl)URL.revokeObjectURL(buyUrl);buyUrl=URL.createObjectURL(f);$('#buyPrev').innerHTML=`<span class="tile" style="max-width:160px"><img src="${esc(buyUrl)}" alt=""></span>`;$('#buyGo').disabled=false});
@@ -667,7 +686,7 @@ function renderTry(){
     :'<p class="muted small">עוד אין דמויות. מוסיפים תמונה של כל הגוף.</p>';
   T.sel=T.sel.filter(id=>S.items.some(i=>i.id===id));
   $('#trySel').innerHTML=T.sel.length?T.sel.map(id=>{const it=S.items.find(i=>i.id===id);return`<span class="card">${tile(it)}<small>${esc(it.name)}</small><button class="x" data-unsel="${esc(id)}" aria-label="הסרה">×</button></span>`}).join(''):'<p class="muted small">לא נבחרו בגדים.</p>';
-  $('#tryRes').innerHTML=T.list.length?T.list.map(r=>`<article class="tryitem"><img data-blob="${esc(r.img)}" alt="מדידה"><p class="small muted">${(T.people.find(x=>x.img===r.me)?.name||'')?`<b>${esc(T.people.find(x=>x.img===r.me).name)}</b> · `:''}${r.look?'לוק מתמונה'+(r.note?': '+esc(r.note):''):esc(arr(r.itemIds).map(id=>S.items.find(i=>i.id===id)?.name).filter(Boolean).join(' · '))}</p><div class="row"><button data-tshare="${esc(r.id)}">שיתוף</button><button data-tagain="${esc(r.id)}">שוב</button><button class="danger" data-tdel="${esc(r.id)}">מחיקה</button></div></article>`).join(''):'<p class="muted small">עוד אין מדידות.</p>';
+  $('#tryRes').innerHTML=T.list.length?T.list.map(r=>`<article class="tryitem"><img data-blob="${esc(r.img)}" alt="מדידה"><p class="small muted">${(T.people.find(x=>x.img===r.me)?.name||'')?`<b>${esc(T.people.find(x=>x.img===r.me).name)}</b> · `:''}${r.look?'לוק מתמונה'+(r.note?': '+esc(r.note):''):esc(arr(r.itemIds).map(id=>S.items.find(i=>i.id===id)?.name).filter(Boolean).join(' · '))}</p><div class="row"><button data-tshare="${esc(r.id)}">שיתוף</button><button data-tagain="${esc(r.id)}">שוב</button><button class="danger" data-tdel="${esc(r.id)}">מחיקה</button></div>${r.look?`<button class="primary" data-tfind="${esc(r.id)}">אהבתי! מצאי לי את זה לקנייה</button><div class="tfound"></div>`:''}</article>`).join(''):'<p class="muted small">עוד אין מדידות.</p>';
   $('#lookBox').innerHTML=T.look?`<img src="${T.look.url}" alt="תמונת הלוק">`:'';
   hydrate($('#v-tryon'));
 }
@@ -764,6 +783,8 @@ async function runLook(){
 $('#lookGo').onclick=runLook;
 $('#tryGo').onclick=()=>runTry(T.sel,str($('#tryNote').value,300));
 $('#tryRes').addEventListener('click',async e=>{
+  const tf=e.target.closest('[data-tfind]');
+  if(tf){const r=T.list.find(x=>x.id===tf.dataset.tfind);const b=r&&await dget('blobs',r.look);if(!b){toast('תמונת הלוק כבר לא שמורה');return}findInto(tf.nextElementSibling,b,r.note||'',tf);return}
   const d=e.target.closest('[data-tdel]'),sh=e.target.closest('[data-tshare]'),ag=e.target.closest('[data-tagain]');
   if(d){const r=T.list.find(x=>x.id===d.dataset.tdel);if(!r||!confirm('למחוק את המדידה?'))return;T.list=T.list.filter(x=>x!==r);await dput('kv','tryons',T.list);ddel('blobs',r.img);if(r.look&&!T.list.some(x=>x.look===r.look)&&T.look?.id!==r.look)ddel('blobs',r.look);renderTry()}
   if(ag){const r=T.list.find(x=>x.id===ag.dataset.tagain);if(r&&r.me&&T.people.some(x=>x.img===r.me)&&r.me!==T.me)await choosePerson(r.me);if(r&&r.look){const b=await dget('blobs',r.look);if(b){setLook(b,r.look);$('#lookNote').value=r.note||'';runLook()}return}if(r){T.sel=arr(r.itemIds).filter(id=>S.items.some(i=>i.id===id));$('#tryNote').value=r.note||'';renderTry();runTry(T.sel,r.note||'')}}

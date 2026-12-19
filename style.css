@@ -285,3 +285,8 @@ select option{background:var(--paper);color:var(--ink)}
 .steps .go{display:flex;width:fit-content;margin-top:8px}
 .callout{display:block}
 .callout .row{margin-top:10px}
+
+.tfound{display:grid;gap:10px}
+.tfound:empty{display:none}
+.tfound h3{font-size:17px}
+.tryitem>[data-tfind]{width:100%}
