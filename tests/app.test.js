@@ -169,3 +169,48 @@ test('an image missing on the device is fetched from the account when shown', as
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+// a search from the stylist tab's "find from a screenshot" box
+async function searchFromScreenshot(a) {
+  await a.open('stylist');
+  await a.page.setInputFiles('#findFile', img.look);
+  await a.page.click('#findGo');
+  await a.page.waitForSelector('#out .prod[data-w]', { timeout: 8000 });
+  await a.page.waitForTimeout(1500);
+}
+
+test('search: at most one Zara product, and broken product links become a store search', async () => {
+  const products = t => /Search ONLY Zara/.test(t)
+    ? { products: [1, 2, 3].map(i => ({ title: 'מכנסי זארה ' + i, store: 'Zara', price: '₪149', url: 'https://www.zara.com/il/he/item-p0000000' + i + '.html', image: '' })) }
+    : { products: [
+        { title: 'מכנסיים מגולף', store: 'גולף', price: '₪199', url: 'https://www.golf-il.co.il/broken-jacket', image: '' },
+        { title: 'מכנסיים מקסטרו', store: 'קסטרו', price: '₪179', url: 'https://www.castro.com/good-pants', image: '' }] };
+  const a = await app({ gemini: { products, detect: { dept: 'women', items: [{ name: 'מכנסיים', description: '', category: '', query: 'blue pants', brand: '', color: 'blue' }] } } });
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY]);
+  await searchFromScreenshot(a);
+  const cards = await a.page.$$eval('#out .prod[data-w]', x => x.map(e => ({ ...JSON.parse(e.dataset.w), href: e.href })));
+  assert.equal(cards.filter(c => /zara/i.test(c.store + c.url) && !/search/.test(c.url)).length, 1, 'one Zara product');
+  const golf = cards.find(c => c.store === 'גולף');
+  assert.ok(golf, 'golf card shown');
+  assert.match(golf.href, /google\.com\/search\?q=site%3Agolf-il\.co\.il/, 'broken link replaced with a site search');
+  assert.equal(cards.find(c => c.store === 'קסטרו').href, 'https://www.castro.com/good-pants', 'working link kept');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});
+
+test('shopping list: "check links" replaces saved links that no longer work', async () => {
+  const a = await app();
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY, ['kv', 'wishlist', [
+    { id: 'w1', title: 'ג׳קט', store: 'גולף', price: '₪299', url: 'https://www.golf-il.co.il/broken-jacket', region: 'il', at: 2 },
+    { id: 'w2', title: 'שמלה', store: 'זארה', price: '₪199', url: 'https://www.zara.com/il/he/broken-dress-p1.html', region: 'il', at: 1 }]]]);
+  await a.open('shop');
+  await a.page.click('#wishCheck');
+  await a.page.waitForFunction(() => !document.querySelector('#wishCheck').disabled);
+  const list = await read(a.page, a.dbName, 'kv', 'wishlist');
+  assert.match(list[0].url, /google\.com\/search\?q=site%3Agolf-il\.co\.il/);
+  assert.match(list[1].url, /^https:\/\/www\.zara\.com\/il\/he\/search\?searchTerm=/, 'Zara goes to Zara\'s own search');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

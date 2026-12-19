@@ -49,6 +49,7 @@ async function askJSON(prompt,images=[],opt={}){
   let c;try{c=await gem(model,body,'text')}catch(e){if(body.generationConfig.thinkingConfig&&/think/i.test(e.message)&&!opt.signal?.aborted){delete body.generationConfig.thinkingConfig;c=await gem(model,body,'text')}else throw e}
   S.settings.textCalls++;saveSettings();
   const out=parseJSON(textOf(c));
+  out.__urls=arr(c.urlContextMetadata?.urlMetadata||c.url_context_metadata?.url_metadata).map(m=>({url:m.retrievedUrl||m.retrieved_url||'',ok:/SUCCESS/.test(m.urlRetrievalStatus||m.url_retrieval_status||'')}));
   if(opt.search)out.__sources=arr(c.groundingMetadata?.groundingChunks).map(g=>g.web).filter(w=>w?.uri).map(w=>({url:w.uri,title:w.title||w.uri}));
   return out;
 }

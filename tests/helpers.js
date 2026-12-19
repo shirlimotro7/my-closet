@@ -54,6 +54,13 @@ function geminiMock(img, opts = {}) {
     const t = j.contents?.[0]?.parts?.at(-1)?.text || '';
     log.prompts.push(t);
     if (j.generationConfig?.responseModalities) { log.images++; return route.fulfill({ json: { candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: img.resultB64 } }] } }] } }); }
+    if (/Open each of these URLs/.test(t)) {
+      // link check: URLs that contain "broken" are reported as not found
+      const urls = [...t.matchAll(/^\d+\. (\S+)/gm)].map(m => m[1]);
+      log.checked = (log.checked || []).concat(urls);
+      return route.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ pages: urls.map(url => ({ url, ok: !/broken/.test(url) })) }) }] },
+        urlContextMetadata: { urlMetadata: urls.map(u => ({ retrievedUrl: u, urlRetrievalStatus: /broken/.test(u) ? 'URL_RETRIEVAL_STATUS_ERROR' : 'URL_RETRIEVAL_STATUS_SUCCESS' })) } }] } });
+    }
     if (j.tools) {
       log.searches.push(t);
       if (/Amazon search results page/.test(t)) return route.fulfill(reply({ products: [] }));

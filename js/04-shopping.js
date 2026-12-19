@@ -48,6 +48,19 @@ const isAmzCard=a=>{if(AMZHOST.test(a.href)||/^https:\/\/(a\.co|amzn\.to|amzn\.e
 const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}};
 const siteSearch=(u,title,store)=>{const h=hostOf(u);return'https://www.google.com/search?q='+encodeURIComponent(h&&!/google\./.test(h)?`site:${h} ${title||''}`:[title,store].filter(Boolean).join(' '))};
 const canSite=u=>/^https:\/\//.test(u||'')&&!/google\.com\/search|amazon\./i.test(u);
+const storeSearch=(u,title,store)=>/zara\.com/i.test(u)||/zara|זארה/i.test(store||'')?'https://www.zara.com/il/he/search?searchTerm='+encodeURIComponent(title||''):siteSearch(u,title,store);
+const normU=u=>String(u||'').replace(/[?#].*$/,'').replace(/\/$/,'');
+// Gemini opens the links (url_context tool) and reports which are not live product pages
+async function badLinks(urls,signal){
+  const bad=new Set();
+  for(let i=0;i<urls.length;i+=20){const part=urls.slice(i,i+20);
+    let r;try{r=await askJSON(`Open each of these URLs and say whether it is a live product page that sells the item (not "page not found", 404, an error, a home page, an empty search or a removed / sold-out product).
+${part.map((u,k)=>(k+1)+'. '+u).join('\n')}
+Reply with only JSON: {"pages":[{"url":"","ok":true}]}`,[],{tools:[{url_context:{}}],fast:true,signal})}catch{continue}
+    for(const m of arr(r?.__urls))if(!m.ok&&m.url)bad.add(normU(m.url));
+    for(const g of arr(r?.pages))if(g&&g.ok===false&&g.url)bad.add(normU(g.url));}
+  return bad;
+}
 function addSiteLink(root){root.querySelectorAll?.('a.prod[data-w]').forEach(a=>{if(a.querySelector('[data-site]')||a.classList.contains('amz'))return;let w;try{w=JSON.parse(a.dataset.w)}catch{return}if(!canSite(w.url))return;
   a.querySelector('.ptxt')?.insertAdjacentHTML('beforeend',`<span class="psite" role="link" data-site="${esc(siteSearch(w.url,w.title,w.store))}">הקישור לא עובד? חיפוש ב-${esc(hostOf(w.url))}</span>`)})}
 document.addEventListener('click',e=>{const s=e.target.closest('[data-site]');if(!s)return;e.preventDefault();e.stopPropagation();window.open(s.dataset.site,'_blank','noopener')},true);
@@ -77,6 +90,14 @@ const WF={store:'',look:''};
 const lookOfWish=w=>T.list.find(r=>r.id===w.rid)||(w.lookRef?T.list.find(r=>r.look===w.lookRef&&isSaved(r))||T.list.find(r=>r.look===w.lookRef):null);
 const priceNum=p=>{const m=String(p||'').replace(/,/g,'').match(/\d+(\.\d+)?/);return m?+m[0]:0};
 const curOf=p=>/\$|usd/i.test(p)?'$':/€|eur/i.test(p)?'€':/£|gbp/i.test(p)?'£':'₪';
+$('#wishCheck').onclick=async e=>{const b=e.currentTarget;if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}
+  const list=WL.filter(w=>canSite(w.url));if(!list.length){toast('אין קישורים לבדוק');return}
+  b.disabled=true;const t0=b.textContent;b.textContent='בודקת…';
+  try{const bad=await badLinks(list.map(w=>w.url));let n=0;
+    for(const w of list)if(bad.has(normU(w.url))){w.url=storeSearch(w.url,w.title,w.store);n++}
+    if(n){await dput('kv','wishlist',WL);renderWish()}
+    toast(n?`${n} קישורים לא עבדו והוחלפו בחיפוש באתר החנות`:'כל הקישורים עובדים')}
+  finally{b.disabled=false;b.textContent=t0}};
 function renderWish(){
   const box=$('#wishList');if(!box)return;
   const stores=[...new Set(WL.map(w=>w.store||'אחר'))];
@@ -136,7 +157,7 @@ NEVER include brands that sell in Israel (Zara, H&M, Mango, Pull&Bear, Bershka, 
   const ilBox=target.querySelector('.pil');
   const mkEl=box=>{const el=document.createElement('div');el.className='ilp';box.append(el);return el};
   const parts=[
-    {zara:true,region:'il',quiet:true,el:mkEl(ilBox.querySelector('.ilres')),prompt:base+`Search ONLY Zara Israel. Search Google with "site:zara.com/il ${term}" (also try the Hebrew name of the item). Zara Israel product pages look like https://www.zara.com/il/he/...-p01234567.html or https://www.zara.com/il/en/...-p01234567.html: use those links. Up to 2 products, best matches first. `+ILRULES+tail},
+    {zara:true,region:'il',quiet:true,el:mkEl(ilBox.querySelector('.ilres')),prompt:base+`Search ONLY Zara Israel. Search Google with "site:zara.com/il ${term}" (also try the Hebrew name of the item). Zara Israel product pages look like https://www.zara.com/il/he/...-p01234567.html or https://www.zara.com/il/en/...-p01234567.html: use those links. Only the ONE best match. `+ILRULES+tail},
     {region:'il',quiet:true,el:mkEl(ilBox.querySelector('.ilres')),prompt:base+`Find the 3 products that best match the item across these Israeli online stores (search the ones most likely to have it): ${[...otherFav.map(favTxt),...MULTI.flat()].join(', ')}. Not Zara (searched separately). Up to 3 products, from different stores when possible, best matches first. `+ILRULES+tail},
     {el:target.querySelector('.pamz'),region:'intl',amazon:true,prompt:base+`Read this Amazon search results page with the URL context tool: ${AMZURL}
 From the products listed ON THAT PAGE, pick up to 3 that best match the item (same type, cut, color${q.brand?', brand':''}), best match first. Use only products that appear on the page.
@@ -164,7 +185,22 @@ If the page cannot be read, return {"products":[]}.`+tail.replace('Be quick: one
   const card=(p,region)=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer" data-page="${/google\.com\/search/.test(p.url)?'':esc(httpsOnly(p.url))}" data-w="${esc(JSON.stringify({title:str(p.title,120),store:str(p.store,40),price:str(p.price,30),url:httpsOnly(p.url),region}))}">${PX}<span class="pimg">${httpsOnly(p.image)?`<img src="${esc(httpsOnly(p.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span><span class="ptxt"><b>${region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${p.color?esc('צבע: '+str(p.color,30)+' · '):''}${esc(str(p.why,200))}</small>${WB}</span></a>`;
   const ZARA=`<a class="prod amz zcard" href="${esc('https://www.zara.com/il/he/search?searchTerm='+encodeURIComponent(q.name))}" target="_blank" rel="noopener noreferrer"><span class="pimg amzlogo zlogo">ZARA</span><span class="ptxt"><b><i class="reg il">ישראל</i>כל התוצאות בזארה</b><span>${esc(q.name)}</span><small>פותח את החיפוש באתר זארה ישראל.</small></span></a>`;
   const AMZ=`<a class="prod amz" href="${esc(AMZURL)}" target="_blank" rel="noopener noreferrer"><span class="pimg amzlogo">amazon</span><span class="ptxt"><b><i class="reg">חו״ל</i>כל הדגמים באמזון</b><span>${esc(term)}</span><small>פותח את החיפוש באמזון עם המילים והצבע המדויקים. כדאי לבחור למעלה "Deliver to: Israel" כדי לראות מה נשלח לארץ.</small></span></a>`;
-  const errs=[];let got=0;const seen=new Set();
+  // Gemini opens every product link (url_context); a link that is not a live product page becomes a search on that store's site
+  const verifyLinks=async(el,signal)=>{
+    const cards=[...el.querySelectorAll('a.prod[data-w]:not(.amz)')].filter(a=>{try{return canSite(JSON.parse(a.dataset.w).url)}catch{return false}});
+    if(!cards.length)return;
+    const bad=await badLinks(cards.map(a=>JSON.parse(a.dataset.w).url),signal);
+    if(!bad.size)return;
+    for(const a of cards){let w;try{w=JSON.parse(a.dataset.w)}catch{continue}
+      if(!bad.has(normU(w.url)))continue;
+      const nu=storeSearch(w.url,w.title,w.store);w.url=nu;a.dataset.w=JSON.stringify(w);a.href=nu;a.dataset.page='';
+      a.querySelector('.psite')?.remove();
+      if(!a.querySelector('.pfixed'))a.querySelector('.ptxt')?.insertAdjacentHTML('beforeend','<small class="pfixed muted">דף המוצר לא נמצא, הקישור פותח חיפוש שלו באתר החנות.</small>');}
+    keepFind(el.closest('.tfound'));
+  };
+  const errs=[];let got=0;const seen=new Set(),perStore={};
+  const storeKey=p=>/zara|זארה/i.test((p.store||'')+' '+(p.url||''))?'zara':String(p.store||'').trim().toLowerCase();
+  const capStore=p=>{const k=storeKey(p),n=perStore[k]||0,max=k==='zara'?1:3;if(n>=max)return false;perStore[k]=n+1;return true};
   const run=(list,c,tick)=>Promise.all(list.map(async x=>{
     try{
       const o={search:true,fast:true,signal:c.signal};
@@ -176,7 +212,7 @@ The page could not be opened: instead search Google limited to amazon.com ("site
       SRC=arr(r?.__sources);
       if(x.amazon&&r)r.products=arr(r.products).filter(p=>/amazon\.com/i.test(p?.url||'')||/amazon/i.test(p?.store||''));
       const raw=arr(r?.products).length;
-      const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)&&p.same_color!==false&&String(p.same_color)!=='false'&&!AR.test((p.title||'')+(p.store||''))&&!(x.region==='intl'&&(IL_BRANDS.test(p.store||'')||IL_BRANDS.test(((p.url||'').match(/^https?:\/\/([^/]+)/i)||[])[1]||'')))&&!/^out/i.test(p.stock||'')&&!/sold ?out|out of stock|אזל/i.test((p.title||'')+' '+(p.why||'')+' '+(p.price||''))).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)})).map(p=>x.region==='il'?{...p,url:toIL(p),price:ilPrice(p.price)}:p).filter((p,i,a)=>a.slice(0,i).filter(o=>(o.store||'').trim().toLowerCase()===(p.store||'').trim().toLowerCase()).length<3).slice(0,8).filter(p=>{const k=p.url.replace(/[?#].*$/,'');if(seen.has(k))return false;seen.add(k);return true});
+      const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)&&p.same_color!==false&&String(p.same_color)!=='false'&&!AR.test((p.title||'')+(p.store||''))&&!(x.region==='intl'&&(IL_BRANDS.test(p.store||'')||IL_BRANDS.test(((p.url||'').match(/^https?:\/\/([^/]+)/i)||[])[1]||'')))&&!/^out/i.test(p.stock||'')&&!/sold ?out|out of stock|אזל/i.test((p.title||'')+' '+(p.why||'')+' '+(p.price||''))).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)})).map(p=>x.region==='il'?{...p,url:toIL(p),price:ilPrice(p.price)}:p).filter((p,i,a)=>a.slice(0,i).filter(o=>(o.store||'').trim().toLowerCase()===(p.store||'').trim().toLowerCase()).length<3).slice(0,8).filter(p=>{const k=p.url.replace(/[?#].*$/,'');if(seen.has(k))return false;seen.add(k);return true}).filter(capStore);
       const src=x.amazon||x.quiet?[]:arr(r.__sources).filter(x=>!AR.test(x.title||'')).slice(0,4);got+=ps.length;
       x.el.innerHTML=ps.length?ps.map(p=>card(p,x.region)).join(''):src.map(s=>`<a class="prod" href="${esc(httpsOnly(s.url))}" target="_blank" rel="noopener noreferrer">${PX}<span class="ptxt"><b>${esc(str(s.title,80))}</b><small>דף שנמצא בחיפוש</small></span></a>`).join('');
       got+=ps.length?0:src.length;
@@ -184,7 +220,7 @@ The page could not be opened: instead search Google limited to amazon.com ("site
       else if(x.quiet&&!ps.length)x.el.remove();
       if(!ps.length&&!src.length&&!x.amazon&&!x.quiet)x.el.innerHTML=`<p class="small muted">${x.amazon?'באמזון':x.region==='intl'?'בחנויות בחו״ל':'בארץ'}: ${raw?`נמצאו ${raw} מוצרים אבל הם לא התאימו (צבע, מחלקה, מלאי או אתר), אז הסתרתי אותם.`:'לא נמצאו מוצרים מתאימים.'}</p>`;
       if(x.amazon)x.el.insertAdjacentHTML('beforeend',AMZ);
-      prodImages(x.el);
+      prodImages(x.el);if(!x.amazon)verifyLinks(x.el,c.signal);
     }catch(err){errs.push(err);if(x.zara&&!c.signal.aborted)x.el.innerHTML=ZARA;else if(x.quiet)x.el.remove();else x.el.innerHTML=c.signal.aborted?'':x.amazon?AMZ:`<p class="small muted">${x.region==='intl'?'החיפוש בחו״ל':'החיפוש בארץ'} לא הצליח: ${esc(friendly(err))}</p>`}
     tick&&tick(x);
     if(!c.signal.aborted)keepFind(target.closest('.tfound'));
