@@ -420,6 +420,7 @@ function dropResult(e){const x=e.target.closest('.prod .px');if(!x)return;if(e.t
 const addPX=root=>root.querySelectorAll?.('.prod').forEach(a=>{if(!a.querySelector(':scope > .px'))a.insertAdjacentHTML('afterbegin',PX)});
 try{addPX(document);new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1){if(n.matches('.prod')&&!n.querySelector(':scope > .px'))n.insertAdjacentHTML('afterbegin',PX);else addPX(n)}}).observe(document.body,{childList:true,subtree:true})}catch{}
 document.addEventListener('click',dropResult,true);document.addEventListener('keydown',dropResult,true);
+const IL_BRANDS=/\b(zara|h&m|hm\.com|h and m|mango|pull ?& ?bear|pullandbear|bershka|stradivarius|massimo dutti|massimodutti|castro|fox|terminal ?x|renuar|golf)\b|זארה|מנגו|קסטרו|פוקס|ברשקה|טרמינל/i;
 async function shop(target,q){
   const stores=storeList();const dept=q.dept||'women';const DW={women:'women',men:'men',kids:'kids'}[dept];
   const term=(q.query||q.name).toLowerCase().startsWith(DW)?(q.query||q.name):DW+' '+(q.query||q.name);
@@ -440,15 +441,16 @@ Be quick: one or two searches are enough. Only include products you actually fou
 "why": one short Hebrew sentence on why it fits. Price with its currency (₪, $, €). "image": a direct product photo link if one appears in the results, else "".
 Reply with only JSON: {"products":[{"title":"","store":"","price":"","url":"","image":"","why":"","stock":"in"}]}`;
   const parts=[
-    {el:target.querySelector('.pil'),region:'il',prompt:base+`Find up to 4 products from these stores on their Israeli websites: ${stores.map(s=>STORES[s]?`${s} (${STORES[s]})`:s).join(', ')}. If they have nothing suitable, other Israeli online stores are fine.`+tail},
-    {el:target.querySelector('.pintl'),region:'intl',prompt:base+`Find up to 3 products from Amazon (amazon.com) first, then international online stores that ship to Israel, such as ASOS, Shein, Revolve, Nordstrom, H&M or Mango.`+tail}];
+    {el:target.querySelector('.pil'),region:'il',prompt:base+`Find up to 4 products from these stores on their Israeli websites: ${stores.map(s=>STORES[s]?`${s} (${STORES[s]})`:s).join(', ')}. If they have nothing suitable, other Israeli online stores are fine (including the Israeli websites of H&M, Mango, Stradivarius, Massimo Dutti, Renuar, Golf). Link to the Israeli site of the brand (e.g. hm.com/il, shop.mango.com/il), not the international one.`+tail},
+    {el:target.querySelector('.pintl'),region:'intl',prompt:base+`Find up to 3 products from Amazon (amazon.com) first, then international online stores that ship to Israel and have NO Israeli store or website, such as ASOS, Shein, Revolve, Nordstrom, Zalando or Net-a-Porter.
+NEVER include brands that sell in Israel (Zara, H&M, Mango, Pull&Bear, Bershka, Stradivarius, Massimo Dutti, Castro, Fox, Terminal X, Renuar, Golf, American Eagle, Adidas, Nike): those belong to the Israel search, not abroad.`+tail}];
   const fixUrl=(u,p)=>{u=String(u||'').trim();if(/^https?:\/\//i.test(u))return u.replace(/^http:/i,'https:');if(/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(u))return'https://'+u;return'https://www.google.com/search?q='+encodeURIComponent([p.title,p.store].filter(Boolean).join(' '))};
   const card=(p,region)=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer" data-page="${/google\.com\/search/.test(p.url)?'':esc(httpsOnly(p.url))}">${PX}<span class="pimg">${httpsOnly(p.image)?`<img src="${esc(httpsOnly(p.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span><span class="ptxt"><b>${region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${esc(str(p.why,200))}</small></span></a>`;
   const errs=[];let got=0;
   await Promise.all(parts.map(async x=>{
     try{
       const r=await askJSON(x.prompt,[],{search:true,fast:true});
-      const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)&&!/^out/i.test(p.stock||'')&&!/sold ?out|out of stock|אזל/i.test((p.title||'')+' '+(p.why||'')+' '+(p.price||''))).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)}));
+      const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)&&!(x.region==='intl'&&(IL_BRANDS.test(p.store||'')||IL_BRANDS.test(((p.url||'').match(/^https?:\/\/([^/]+)/i)||[])[1]||'')))&&!/^out/i.test(p.stock||'')&&!/sold ?out|out of stock|אזל/i.test((p.title||'')+' '+(p.why||'')+' '+(p.price||''))).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)}));
       const src=arr(r.__sources).slice(0,4);got+=ps.length;
       x.el.innerHTML=ps.length?ps.map(p=>card(p,x.region)).join(''):src.map(s=>`<a class="prod" href="${esc(httpsOnly(s.url))}" target="_blank" rel="noopener noreferrer">${PX}<span class="ptxt"><b>${esc(str(s.title,80))}</b><small>דף שנמצא בחיפוש</small></span></a>`).join('');
       got+=ps.length?0:src.length;prodImages(x.el);
