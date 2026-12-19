@@ -1,0 +1,140 @@
+'use strict';
+/* Gemini API calls, image helpers and prompts. */
+/* ======================= Gemini ======================= */
+class ApiErr extends Error{}
+const isAbort=e=>e?.name==='AbortError'||/CANCELLED|aborted/i.test(e?.message||'');
+function friendly(e){const m=String(e?.message||e);
+  if(isAbort(e))return'החיפוש בוטל.';
+  if(/API key not valid|API_KEY_INVALID/i.test(m))return'המפתח לא תקין. בדקי אותו בהגדרות.';
+  if(/limit: ?0\b/i.test(m))return'המודל הזה לא כלול במסלול החינמי של החשבון שלך. צריך להפעיל חיוב (Set up billing) ב-Google AI Studio. ('+m.slice(0,90)+')';
+  if(/quota|RESOURCE_EXHAUSTED|429/i.test(m))return'Google חסמה זמנית: הגעת למגבלת הבקשות של המסלול החינמי, או שצריך להפעיל חיוב ב-Google AI Studio. נסי שוב בעוד דקה. ('+m.slice(0,90)+')';
+  if(/billing/i.test(m))return'Google מבקשת חיוב פעיל (Billing) בפרויקט של המפתח כדי ליצור תמונות. בודקים ב-aistudio.google.com ← API keys שליד הפרויקט כתוב Paid ולא Free. (הודעת Google: '+m.slice(0,160)+')';
+  if(/SAFETY|blocked/i.test(m))return'Gemini חסם את הבקשה הזו. נסי תמונה אחרת.';
+  if(/Load failed|Failed to fetch|NetworkError|network connection/i.test(m))return'החיבור ל-Google נקטע באמצע (Load failed). זה קורה כשהאינטרנט חלש, או כשיוצאים מהאתר או נועלים את המסך בזמן שהוא עובד. נסי שוב ותישארי במסך עד שזה מסתיים.';
+  if(/NO_KEY/.test(m))return'צריך להכניס מפתח API בהגדרות.';
+  return'משהו השתבש: '+m.slice(0,140)}
+async function gem(model,body,kind='text',tries=0){
+  if(!S.settings.key)throw new ApiErr('NO_KEY');
+  try{return await gemOnce(model,body)}catch(e){
+    if(isAbort(e)||body.__signal?.aborted)throw new ApiErr('CANCELLED');
+    if(/Load failed|Failed to fetch|NetworkError|network connection was lost/i.test(e.message)&&!body.__retried){body.__retried=1;await new Promise(r=>setTimeout(r,1500));try{return await gemOnce(model,body)}finally{delete body.__retried}}
+    if(tries>3||!(/no longer available|not found|not supported|deprecated|retired/i.test(e.message)||(kind==='text'&&/limit: ?0\b/i.test(e.message))))throw e;
+    retired.add(model);
+    const sug=e.message.match(/models\/([\w.-]+)/g)?.map(x=>x.slice(7)).find(x=>x!==model&&!retired.has(x));
+    if(!modelList.length)modelList=await listModels().catch(()=>[]);
+    const next=sug||(kind==='image'?pickModel(modelList,IMG_PREF,m=>/image/i.test(m.id)&&!/imagen|veo/i.test(m.id),retired):pickModel(modelList,TXT_PREF,m=>/^gemini/.test(m.id)&&!/image|tts|audio|live|embedding|veo|imagen/i.test(m.id),retired));
+    if(!next)throw e;
+    if(kind==='image')S.settings.mImage=next;else S.settings.mText=next;
+    saveSettings();refreshModelSelects();
+    return gem(next,body,kind,tries+1);
+  }
+}
+async function gemOnce(model,body){
+  const{__retried,__signal,...send}=body;const r=await fetch(`${API}/models/${model}:generateContent`,{method:'POST',signal:__signal,headers:{'Content-Type':'application/json','x-goog-api-key':S.settings.key},body:JSON.stringify(send)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new ApiErr(j.error?.message||('HTTP '+r.status));
+  const c=j.candidates?.[0];
+  if(!c){throw new ApiErr(j.promptFeedback?.blockReason?'blocked '+j.promptFeedback.blockReason:'empty')}
+  return c;
+}
+const textOf=c=>arr(c?.content?.parts).map(p=>p.text||'').join('');
+function parseJSON(t){t=String(t||'').trim();const f=t.match(/```(?:json)?\s*([\s\S]*?)```/);if(f)t=f[1];try{return JSON.parse(t)}catch{}const a=t.search(/[\[{]/),b=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'));if(a>=0&&b>a)try{return JSON.parse(t.slice(a,b+1))}catch{}throw new ApiErr('התשובה לא הגיעה בפורמט הנכון. נסי שוב.')}
+const imgPart=(b64,mime='image/jpeg')=>({inline_data:{mime_type:mime,data:b64}});
+async function askJSON(prompt,images=[],opt={}){
+  const body={contents:[{role:'user',parts:[...images.map(i=>imgPart(i.b64,i.mime)),{text:prompt}]}],generationConfig:{temperature:opt.temperature??0.4}};
+  if(opt.signal)body.__signal=opt.signal;
+  if(opt.tools)body.tools=opt.tools;else if(opt.search)body.tools=[{google_search:{}}];else body.generationConfig.responseMimeType='application/json';
+  const model=S.settings.mText||'gemini-flash-latest';
+  if(opt.fast){const t=/gemini-3|flash-latest/.test(model)?{thinkingLevel:'low'}:/2\.5-flash/.test(model)?{thinkingBudget:0}:null;if(t)body.generationConfig.thinkingConfig=t}
+  let c;try{c=await gem(model,body,'text')}catch(e){if(body.generationConfig.thinkingConfig&&/think/i.test(e.message)&&!opt.signal?.aborted){delete body.generationConfig.thinkingConfig;c=await gem(model,body,'text')}else throw e}
+  S.settings.textCalls++;saveSettings();
+  const out=parseJSON(textOf(c));
+  if(opt.search)out.__sources=arr(c.groundingMetadata?.groundingChunks).map(g=>g.web).filter(w=>w?.uri).map(w=>({url:w.uri,title:w.title||w.uri}));
+  return out;
+}
+async function genImage(prompt,images,aspect='3:4'){
+  const body={contents:[{role:'user',parts:[...images.map(i=>imgPart(i.b64,i.mime)),{text:prompt}]}],generationConfig:{responseModalities:['IMAGE','TEXT'],imageConfig:{aspectRatio:aspect}}};
+  let c;try{c=await gem(S.settings.mImage||'gemini-2.5-flash-image',body,'image')}
+  catch(e){if(/imageConfig|aspect/i.test(e.message)){delete body.generationConfig.imageConfig;c=await gem(S.settings.mImage||'gemini-2.5-flash-image',body,'image')}else throw e}
+  const p=arr(c.content?.parts).find(x=>x.inlineData||x.inline_data);
+  if(!p)throw new ApiErr(textOf(c)?('Gemini לא יצר תמונה: '+textOf(c).slice(0,120)):'Gemini לא יצר תמונה.');
+  const d=p.inlineData||p.inline_data;
+  S.settings.images++;saveSettings();renderUsage();
+  return b64Blob(d.data,d.mimeType||d.mime_type||'image/png');
+}
+async function listModels(){
+  const r=await fetch(`${API}/models?pageSize=200`,{headers:{'x-goog-api-key':S.settings.key}});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new ApiErr(j.error?.message||('HTTP '+r.status));
+  return arr(j.models).filter(m=>arr(m.supportedGenerationMethods).includes('generateContent')).map(m=>({id:String(m.name).replace(/^models\//,''),label:m.displayName||m.name}));
+}
+const ver=(id,re)=>{const m=id.match(re);return m&&m[1]?m[1].split('.').map(Number):[0]};
+const cmpVer=(a,b)=>{for(let i=0;i<Math.max(a.length,b.length);i++){const d=(b[i]||0)-(a[i]||0);if(d)return d}return 0};
+const pickModel=(list,prefs,filter=()=>true,skip=new Set())=>{const c=list.filter(x=>filter(x)&&!skip.has(x.id));for(const p of prefs){const ms=c.filter(x=>p.test(x.id)).sort((a,b)=>cmpVer(ver(a.id,p),ver(b.id,p))||(/preview|exp/.test(a.id)?1:0)-(/preview|exp/.test(b.id)?1:0));if(ms.length)return ms[0].id}return c[0]?.id||''};
+const retired=new Set();let modelList=[];
+
+/* ======================= images ======================= */
+const loadImg=src=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(new Error('img'));i.src=src});
+const toBlob=(c,t='image/jpeg',q=.9)=>new Promise(r=>c.toBlob(r,t,q));
+const canvasOf=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
+async function blobCanvas(blob,max=1600){const u=URL.createObjectURL(blob);try{const im=await loadImg(u);const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));const c=canvasOf(im.naturalWidth*k,im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}finally{URL.revokeObjectURL(u)}}
+const b64Of=blob=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=()=>rej(r.error);r.readAsDataURL(blob)});
+function b64Blob(b64,mime){const s=atob(b64),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new Blob([a],{type:mime})}
+async function forApi(blob,max=1536){const c=await blobCanvas(blob,max);const b=await toBlob(c,'image/jpeg',.9);return{b64:await b64Of(b),mime:'image/jpeg',canvas:c}}
+// white background -> transparent, by flood fill from the edges (for boards)
+async function cutWhite(blob){
+  const c=await blobCanvas(blob,1200),x=c.getContext('2d'),W=c.width,H=c.height,im=x.getImageData(0,0,W,H),d=im.data;
+  const white=i=>d[i]>232&&d[i+1]>232&&d[i+2]>232;
+  const seen=new Uint8Array(W*H),st=[];
+  for(let i=0;i<W;i++){st.push(i,(H-1)*W+i)}for(let j=0;j<H;j++){st.push(j*W,j*W+W-1)}
+  while(st.length){const p=st.pop();if(seen[p])continue;const i=p*4;if(!white(i))continue;seen[p]=1;d[i+3]=0;const px=p%W,py=(p/W)|0;
+    if(px>0)st.push(p-1);if(px<W-1)st.push(p+1);if(py>0)st.push(p-W);if(py<H-1)st.push(p+W)}
+  for(let p=0;p<W*H;p++){if(seen[p])continue;const px=p%W,py=(p/W)|0;const nb=(px>0&&seen[p-1])||(px<W-1&&seen[p+1])||(py>0&&seen[p-W])||(py<H-1&&seen[p+W]);if(nb){const i=p*4;const br=(d[i]+d[i+1]+d[i+2])/3;if(br>200)d[i+3]=Math.round(255*(255-br)/55)}}
+  x.putImageData(im,0,0);
+  let x0=W,y0=H,x1=0,y1=0;for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++)if(d[(y*W+xx)*4+3]>16){if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(x1<=x0||y1<=y0)return toBlob(c,'image/png');
+  const o=canvasOf(x1-x0+1,y1-y0+1);o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);return toBlob(o,'image/png');
+}
+
+/* ======================= prompts ======================= */
+const TAGS_SPEC=`- name: short descriptive Hebrew product title (e.g. "מעיל צמר אפור כפול רכיסה")
+- category: exactly one of: ${CATS.join(', ')}
+- colors: up to 3 objects {"name": Hebrew color name, "hex": "#rrggbb"}, main color first
+- pattern: Hebrew (e.g. חלק, פסים, פרחוני, משבצות)
+- material: Hebrew best guess
+- style: 1-3 of: ${STYLES.join(', ')}
+- seasons: the suitable ones of: ${SEASONS.join(', ')}
+- occasions: 1-4 of: ${OCC.join(', ')}
+- description: one Hebrew sentence describing cut and details, as in a product catalog
+- visual: one detailed ENGLISH sentence describing the item exactly as it looks (garment type, cut, length, fit, collar, closures and button count, pockets, hems, fabric texture, exact colors) for an image generator`;
+const detectPrompt=want=>`You are a fashion cataloguer. The photo shows a person wearing clothes, or a product photo.
+"productPhoto": true if the image is already a clean product or catalog photo (an item on its own on a plain background, no person wearing it).
+${want?`The client asked to extract ONLY this: "${want}" (may be Hebrew). Return only the matching items, in the order asked. If nothing matches, return an empty list.`:'List every distinct clothing item and accessory that is clearly visible (skip tiny or mostly hidden items, skip the phone).'}
+For each item give:
+${TAGS_SPEC}
+Reply with only JSON: {"productPhoto":false,"items":[{"name":"","category":"","colors":[{"name":"","hex":"#000000"}],"pattern":"","material":"","style":[],"seasons":[],"occasions":[],"description":"","visual":""}]}`;
+const catalogPrompt=(it,extra='')=>`Create a professional e-commerce product photo of ONLY this item from the photo: ${it.visual||it.description||it.name}.
+Requirements:
+- The item alone, front view, laid out symmetrically and neatly as in an online fashion store (ghost-mannequin / flat product style), fully visible from top to bottom and centered with even margins.
+- Reconstruct every part hidden by arms, hands, a phone, a bag, hair, other clothes or the image edge, so the item is complete.
+- Keep it IDENTICAL to the original: exact color and shade, fabric texture, length, cut, collar, number and color of buttons, pockets, seams, hems and any print or logo.
+- Pure white background (#FFFFFF), soft even studio lighting, very subtle natural shadow.
+- No person, no body parts, no hanger, no mannequin, no props, no text, no watermark.${extra?`\nAlso: ${extra}`:''}`;
+function normalize(r){const pick=(a,L)=>[...new Set(arr(a).map(String).filter(x=>L.includes(x)))];
+  return{name:str(r?.name||'פריט',80),category:CATS.includes(r?.category)?r.category:'אחר',colors:arr(r?.colors).slice(0,3).map(c=>({name:str(c?.name,20),hex:hex(c?.hex)})),pattern:str(r?.pattern,30),material:str(r?.material,30),style:pick(r?.style,STYLES),seasons:pick(r?.seasons,SEASONS),occasions:pick(r?.occasions,OCC),description:str(r?.description,240),visual:str(r?.visual,600),notes:''}}
+const P=()=>S.profile;
+const wardrobeText=()=>S.items.slice(0,300).map(i=>[i.id,i.name,i.category,arr(i.colors).map(c=>c.name).join('/'),arr(i.style).join('/'),arr(i.seasons).join('/'),arr(i.occasions).join('/')].join(' | ')).join('\n');
+const skill=()=>`STYLIST SKILL (follow these rules):\n${P().rules||DEFAULT_RULES}\n\nCLIENT STYLE PROFILE: ${P().style||'(not given)'}`;
+function looksPrompt({occ,season,notes,weather,anchor}){
+  const a=S.items.find(x=>x.id===anchor);
+  return`You are a personal stylist who works only with the client's own wardrobe.
+${skill()}
+REQUEST: occasion: ${occ||'any'}; season: ${season||'any'}; ${weather?`today's weather: ${weather}; `:''}notes: ${notes||'none'}
+${a?`Every outfit MUST include item ${a.id} (${a.name}).`:''}
+WARDROBE (id | name | category | colors | style | seasons | occasions):
+${wardrobeText()}
+
+Create 3 distinct outfits using ONLY ids from the wardrobe list. If the wardrobe cannot make a complete outfit, use what exists and describe the most important missing piece in "missing".
+"missing" is one purchasable piece that would clearly complete or elevate that outfit, or null.
+Write all text in Hebrew, warm and concise. why: 1-2 sentences. tip: one concrete styling tip.
+Reply with only JSON: {"looks":[{"title":"","itemIds":[""],"why":"","tip":"","missing":{"name":"","description":"","category":""}}]}`}
+const storeList=()=>String(P().stores||'').split(/[,،\n]/).map(s=>s.trim()).filter(Boolean);

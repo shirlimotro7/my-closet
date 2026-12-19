@@ -1,0 +1,168 @@
+'use strict';
+/* Settings, account and sync, recovering lost photos. */
+/* ======================= settings ======================= */
+$('#keyPaste').onclick=async()=>{try{const t=(await navigator.clipboard.readText()).trim();if(!t){toast('הלוח ריק. קודם מעתיקים את המפתח.');return}$('#key').value=t;if(!/^AIza/.test(t))toast('זה לא נראה כמו מפתח (מפתח מתחיל ב-AIza). בדקי שהעתקת את הנכון.');else $('#keySave').click()}catch{$('#key').focus();toast('לחיצה ארוכה בשדה ואז "הדבק"')}};
+$('#key').addEventListener('input',e=>{e.target.value=e.target.value.trim()});
+$('#keyShow').onclick=()=>{const k=$('#key');k.type=k.type==='password'?'text':'password'};
+async function loadModels(){
+  const list=await listModels();modelList=list;
+  const img=list.filter(m=>/image/i.test(m.id)&&!/imagen|veo/i.test(m.id)),txt=list.filter(m=>/^gemini/.test(m.id)&&!/image|tts|audio|live|embedding|veo|imagen/i.test(m.id));
+  if(S.settings.modelsV!==2){S.settings.mImage='';S.settings.mText='';S.settings.modelsV=2}
+  if(!S.settings.mImage||!img.some(m=>m.id===S.settings.mImage))S.settings.mImage=pickModel(img,IMG_PREF)||'gemini-2.5-flash-image';
+  if(!S.settings.mText||!txt.some(m=>m.id===S.settings.mText))S.settings.mText=pickModel(txt,TXT_PREF)||'gemini-flash-latest';
+  refreshModelSelects(img,txt);
+  await saveSettings();
+}
+function refreshModelSelects(img=modelList.filter(m=>/image/i.test(m.id)&&!/imagen|veo/i.test(m.id)),txt=modelList.filter(m=>/^gemini/.test(m.id)&&!/image|tts|audio|live|embedding|veo|imagen/i.test(m.id))){
+  $('#mImage').innerHTML=img.map(m=>`<option value="${esc(m.id)}"${m.id===S.settings.mImage?' selected':''}>${esc(m.label)} (${esc(m.id)})</option>`).join('')||`<option>${esc(S.settings.mImage)}</option>`;
+  $('#mText').innerHTML=txt.map(m=>`<option value="${esc(m.id)}"${m.id===S.settings.mText?' selected':''}>${esc(m.label)} (${esc(m.id)})</option>`).join('')||`<option>${esc(S.settings.mText)}</option>`;
+}
+$('#keySave').onclick=async e=>{
+  const k=$('#key').value.trim(),b=e.currentTarget;
+  if(!k){$('#keyMsg').textContent='הדביקי את המפתח.';return}
+  b.disabled=true;$('#keyMsg').textContent='בודקת את המפתח…';
+  S.settings.key=k;
+  try{await loadModels();$('#keyMsg').textContent='המפתח עובד. אפשר להתחיל!';$('#keyMsg').className='small st ok';banner('')}
+  catch(err){$('#keyMsg').textContent=friendly(err);$('#keyMsg').className='small st err'}
+  await saveSettings();b.disabled=false;
+};
+$('#mImage').addEventListener('change',e=>{S.settings.mImage=e.target.value;saveSettings()});
+$('#mText').addEventListener('change',e=>{S.settings.mText=e.target.value;saveSettings()});
+function renderUsage(){const n=S.settings.images|0;$('#usage').innerHTML=`<div><b>${n}</b><span>תמונות שנוצרו</span></div><div><b>$${(n*.04).toFixed(2)}</b><span>עלות משוערת</span></div><div><b>${S.settings.textCalls|0}</b><span>בקשות טקסט</span></div>`}
+// backup
+$('#backup').onclick=async()=>{
+  $('#bkMsg').textContent='מכינה גיבוי…';
+  const blobs={};for(const k of await dkeys('blobs')){const b=await dget('blobs',k);blobs[k]={type:b.type,data:await b64Of(b)}}
+  const data={app:'my-closet',v:1,at:new Date().toISOString(),items:S.items,boards:S.boards,wear:S.wear,profile:S.profile,me:T.me,people:T.people,tryons:T.list,wishlist:WL,lookcats:LCATS,blobs};
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const name=`closet-backup-${today()}.json`,file=new File([blob],name,{type:'application/json'});
+  if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]}).catch(()=>{});
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove()}
+  $('#bkMsg').textContent=`הגיבוי מוכן (${(blob.size/1e6).toFixed(1)}MB).`;
+};
+$('#restore').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const d=JSON.parse(await f.text());if(d.app!=='my-closet')throw 0;
+    for(const[k,v]of Object.entries(d.blobs||{}))await dput('blobs',k,b64Blob(v.data,v.type));
+    for(const i of arr(d.items))await dput('items',i.id,i);
+    for(const b of arr(d.boards))await dput('boards',b.id,b);
+    for(const w of arr(d.wear))await dput('wear',w.id,w);
+    if(d.profile)await dput('kv','profile',d.profile);
+    if(d.me)await dput('kv','me',d.me);
+    if(Array.isArray(d.people))await dput('kv','people',d.people);
+    if(Array.isArray(d.tryons))await dput('kv','tryons',d.tryons);
+    if(Array.isArray(d.wishlist))await dput('kv','wishlist',d.wishlist);
+    if(Array.isArray(d.lookcats))await dput('kv','lookcats',d.lookcats);
+    await load();$('#bkMsg').textContent='השחזור הושלם.';}
+  catch{$('#bkMsg').textContent='הקובץ הזה לא גיבוי של הארון.'}
+});
+
+/* ======================= account ======================= */
+function renderAccount(){
+  const u=CLOUD.user(),box=$('#acct');
+  // open Google AI Studio with the same Google account that is signed in here
+  $$('a[href^="https://aistudio.google.com/"]').forEach(l=>{const url=new URL(l.href);if(u?.email)url.searchParams.set('authuser',u.email);else url.searchParams.delete('authuser');l.href=url.toString()});if(!box)return;
+  if(!CLOUD.enabled){box.hidden=true;return}
+  box.hidden=false;
+  $('#acctBody').innerHTML=u&&CLOUD.uid?`<div class="who">${u.photoURL?`<img src="${esc(u.photoURL)}" alt="" referrerpolicy="no-referrer">`:''}<div><b>${esc(u.displayName||'')}</b><span class="small muted">${esc(u.email||'')}</span></div></div>
+    <p class="small">הארון שלך נשמר בחשבון ומסתנכרן בין המכשירים שלך.${CLOUD.pending()?` ${CLOUD.pending()} שינויים מחכים לחיבור לאינטרנט.`:''}</p>
+    <p class="small">מפתח ה-Gemini לא נשמר בחשבון, רק במכשיר. בכל מכשיר חדש מדביקים אותו שוב.</p>
+    <div class="row"><button id="syncNow">סנכרון עכשיו</button><button class="danger" id="logout">התנתקות</button></div>`
+  :`<p class="small">כרגע הארון נשמר רק במכשיר הזה. כשמתחברים עם Google, הארון נשמר בחשבון שלך ואפשר לפתוח אותו מכל מכשיר.</p>
+    <div class="row"><button class="primary gbtn" data-login>התחברות עם Google</button></div>`;
+}
+async function doLogin(b){
+  if(b)b.disabled=true;
+  try{const u=await CLOUD.signIn();if(u){localStorage.removeItem('closet-guest');location.reload()}}
+  catch(e){const c=e?.code||'';toast(/popup-closed|cancelled/.test(c)?'ההתחברות בוטלה':/unauthorized-domain/.test(c)?'הדומיין לא מאושר ב-Firebase (Authorized domains).':'ההתחברות נכשלה: '+(c||e?.message||e));if(b)b.disabled=false}
+}
+document.addEventListener('click',async e=>{
+  const l=e.target.closest('[data-login]');if(l){doLogin(l);return}
+  if(e.target.closest('[data-guest]')){localStorage.setItem('closet-guest','1');closeSheet();return}
+  if(e.target.closest('#logout')){if(!confirm('להתנתק? הארון נשאר שמור בחשבון.'))return;const uid=await CLOUD.signOut();
+    if(!CLOUD.pending())await new Promise(r=>{const q=indexedDB.deleteDatabase('my-closet-'+uid);q.onsuccess=q.onerror=q.onblocked=()=>r()});
+    localStorage.setItem('closet-guest','1');location.hash='';location.reload()}
+  if(e.target.closest('#syncNow')){const b=e.target.closest('#syncNow');b.disabled=true;try{await syncDown(true);toast('מסונכרן')}catch(err){toast('אין חיבור. ננסה שוב אחר כך.')}b.disabled=false}
+});
+function welcome(){
+  openSheet(`<div class="sheethead"><h2>ברוכה הבאה לארון שלי</h2><button data-close data-guest>סגירה</button></div>
+  <p>מתחברים עם חשבון Google, והארון שלך נשמר בחשבון: הבגדים, הלוקים והיומן, מכל מכשיר.</p>
+  <div class="row"><button class="primary gbtn" data-login>התחברות עם Google</button></div>
+  <p class="small muted">מהחשבון נשמרים רק השם, האימייל ותמונת הפרופיל.</p>
+  <div class="row"><button data-guest>המשך בלי חשבון (נשמר רק במכשיר)</button></div>`);
+}
+async function copyGuest(){
+  const g=await idbNamed('my-closet');
+  const all=st=>new Promise((res,rej)=>{const t=g.transaction(st,'readonly'),o=t.objectStore(st),ks=o.getAllKeys(),vs=o.getAll();t.oncomplete=()=>res(ks.result.map((k,i)=>[k,vs.result[i]]));t.onerror=()=>rej(t.error)});
+  for(const st of STORES_DB)for(const[k,v]of await all(st))await rput(st,k,v);
+  g.close();
+}
+async function guestHasItems(){try{const g=await idbNamed('my-closet');const n=await new Promise(r=>{const q=g.transaction('items','readonly').objectStore('items').count();q.onsuccess=()=>r(q.result);q.onerror=()=>r(0)});g.close();return n}catch{return 0}}
+let lastSync=0;
+async function syncDown(force){
+  if(!CLOUD.uid)return;
+  if(!force&&Date.now()-lastSync<60000)return;lastSync=Date.now();
+  await CLOUD.flush().catch(()=>{});
+  const ok=await CLOUD.pull(RAW,(n,t)=>{if(t>3)banner(`מורידה תמונות מהחשבון… ${n}/${t}`)});
+  if(ok){await readAll();bannerOff();CLOUD.flush().catch(()=>{})}
+}
+async function startCloud(){
+  if(!CLOUD.enabled)return;
+  CLOUD.init().then(renderAccount).catch(()=>{});
+  if(!CLOUD.uid){if(!localStorage.getItem('closet-guest'))welcome();return}
+  try{
+    await CLOUD.init();
+    const u=CLOUD.user();
+    if(!u||u.uid!==CLOUD.uid){localStorage.removeItem('closet-uid');location.reload();return}
+    if(CLOUD.isNew()){
+      CLOUD.clearNew();
+      const n=await guestHasItems();
+      if(n&&confirm(`יש במכשיר הזה ארון עם ${n} פריטים. להעביר אותו לחשבון שלך?`)){banner('מעבירה את הארון לחשבון…');await copyGuest();await readAll();await CLOUD.uploadAll(RAW);bannerOff();toast('הארון הועבר לחשבון');return}
+    }
+    banner('מסנכרנת עם החשבון…');await syncDown(true);bannerOff();
+  }catch(err){bannerOff();toast('אין חיבור לחשבון כרגע. עובדים מהמכשיר, והשינויים יישלחו אחר כך.')}
+  renderAccount();
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncDown().catch(()=>{});else CLOUD.flush().catch(()=>{})});
+addEventListener('online',()=>CLOUD.flush().catch(()=>{}));
+
+/* ======================= recover lost photos ======================= */
+async function orphanIds(){
+  const used=JSON.stringify([await dall('items'),await dall('boards'),await dall('wear'),await dall('kv')]);
+  const ids=(await dkeys('blobs')).map(String).filter(id=>!used.includes(id));
+  return ids.sort().reverse();
+}
+const idTime=id=>{const t=parseInt(String(id).slice(0,8),36);return t>1.5e12&&t<4e12?t:0};
+async function openRecover(){
+  openSheet(`<div class="sheethead"><h2>שחזור תמונות</h2><button data-close aria-label="סגירה">✕</button></div><p class="small" id="recMsg">מחפשת…</p><div id="recBody"></div>`);
+  let ids=await orphanIds();
+  if(CLOUD.uid){$('#recMsg').textContent='מחפשת גם בחשבון…';try{await CLOUD.pullAllBlobs(RAW);ids=await orphanIds()}catch{}}
+  drawRecover(ids);
+}
+function drawRecover(ids){
+  if(!$('#recMsg'))return;
+  if(!ids.length){$('#recMsg').textContent='לא נמצאו תמונות שאינן מחוברות. כל התמונות שבמכשיר ובחשבון כבר מופיעות בארון או באלבום.';$('#recBody').innerHTML='';return}
+  $('#recMsg').innerHTML=`נמצאו <b>${ids.length}</b> תמונות. סמני את מה שרוצים להחזיר ובחרי לאן: מדידות לאלבום, בגדים לארון. פריט יכול להופיע פעמיים (עם רקע ובלי).`;
+  $('#recBody').innerHTML=`<div class="row"><button class="small" data-recall>סימון הכול</button><button class="small" data-recnone>ניקוי סימון</button></div>
+   <div class="recgrid">${ids.map(id=>`<label class="reccard"><input type="checkbox" value="${esc(id)}"><img data-blob="${esc(id)}" alt=""><small>${idTime(id)?esc(new Date(idTime(id)).toLocaleDateString('he-IL')):''}</small></label>`).join('')}</div>
+   <div class="savebar row"><button class="primary" data-recto="album">לאלבום הלוקים</button><button class="primary" data-recto="closet">לארון</button></div>`;
+  hydrate($('#recBody'));
+}
+$('#recover').onclick=openRecover;
+document.addEventListener('click',async e=>{
+  if(e.target.closest('[data-recall]'))return $$('.reccard input').forEach(x=>x.checked=true);
+  if(e.target.closest('[data-recnone]'))return $$('.reccard input').forEach(x=>x.checked=false);
+  const b=e.target.closest('[data-recto]');if(!b)return;
+  const ids=$$('.reccard input:checked').map(x=>x.value);if(!ids.length){toast('לא סומנו תמונות');return}
+  b.disabled=true;
+  if(b.dataset.recto==='album'){
+    for(const id of ids)T.list.push({id:newId(),img:id,me:'',itemIds:[],note:'',at:idTime(id)||Date.now(),saved:true,cat:'',seasons:[],tags:[],info:''});
+    T.list.sort((a,c)=>num(c.at)-num(a.at));await dput('kv','tryons',T.list);renderTry();toast(`${ids.length} לוקים הוחזרו לאלבום`);
+  }else{
+    const made=[];
+    for(const id of ids){const it={...normalize({name:'פריט משוחזר'}),id:newId(),created:idTime(id)||Date.now(),asIs:true,untagged:true,img:id,cut:id};await saveItem(it);made.push(it)}
+    toast(`${ids.length} פריטים הוחזרו לארון`);
+    if(S.settings.key)(async()=>{for(const it of made){try{await autoTag(it,null,'')}catch{}}})();
+  }
+  drawRecover(await orphanIds());
+});

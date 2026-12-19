@@ -1,0 +1,74 @@
+'use strict';
+/* Constants, small helpers, IndexedDB storage and app state. */
+/* ======================= constants ======================= */
+const CATS=['חולצה','טופ','סוודר','ז׳קט','מעיל','שמלה','חצאית','מכנסיים','ג׳ינס','אוברול','נעליים','תיק','כובע','צעיף','חגורה','תכשיט','משקפיים','בגד ים','אחר'];
+const SEASONS=['אביב','קיץ','סתיו','חורף'];
+const OCC=['יומיומי','עבודה','ערב','אירוע חגיגי','דייט','ספורט','חופשה וחוף','בית'];
+const STYLES=['קלאסי','מינימליסטי','קז׳ואל','רומנטי','בוהו','ספורטיבי','אדג׳י','אלגנטי','וינטג׳','טרנדי','סטריט'];
+const STORES={'זארה':'zara.com/il','פול אנד בר':'pullandbear.com/il','טרמינל איקס':'terminalx.com','ברשקה':'bershka.com/il','מנגו':'mango.com/il','H&M':'hm.com/il','קסטרו':'castro.com','פוקס':'fox.co.il','סטרדיווריוס':'stradivarius.com/il','מאסימו דוטי':'massimodutti.com/il','סטורי':'','פלאן בי':'','רונן חן':'','רנואר':'renuar.co.il','ASOS':'asos.com','אמזון':'amazon.com','Amazon':'amazon.com','שיין':'shein.com','Shein':'shein.com','Revolve':'revolve.com','Nordstrom':'nordstrom.com'};
+const DEFAULT_RULES=`1. לוק שלם הוא שמלה או אוברול, או חלק עליון וחלק תחתון. מוסיפים נעליים אם יש בארון, ושכבה עליונה כשקריר.
+2. פלטה: עד שלושה צבעים עיקריים, בסיס ניטרלי אחד, ולכל היותר צבע מודגש אחד. חזרה על צבע (למשל בתיק ובנעליים) מחברת את הלוק.
+3. פרופורציות: פריט רחב לצד פריט צמוד. מכנסיים או חצאית בגזרה גבוהה הולכים עם חלק עליון קצר או מוכנס.
+4. רמת הלבוש מתאימה לאירוע, והבדים מתאימים לעונה ולמזג האוויר.
+5. שילוב של טקסטורה מחוספסת ועדינה מוסיף עניין.
+6. אקססוריז: אחד או שניים בכל לוק, לא יותר.
+7. שלוש הצעות שונות: אחת בטוחה, אחת מעניינת ואחת נועזת.
+8. ממליצים לקנות פריט רק כשהוא באמת משלים או משדרג את הלוק.`;
+const PROFILE0={style:'',stores:'זארה, פול אנד בר, טרמינל איקס',budget:'',rules:DEFAULT_RULES,city:''};
+// newest version first; "preview" builds only when nothing stable exists
+const IMG_PREF=[/^gemini-([\d.]+)-flash-image$/,/^gemini-([\d.]+)-flash-image/,/^gemini-([\d.]+)-.*image/];
+const TXT_PREF=[/^gemini-([\d.]+)-flash$/,/^gemini-([\d.]+)-flash-lite$/,/^gemini-([\d.]+)-flash/,/^gemini-flash-latest$/,/^gemini-([\d.]+)/];
+const API='https://generativelanguage.googleapis.com/v1beta';
+
+/* ======================= helpers ======================= */
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const num=v=>Number.isFinite(+v)?+v:0;
+const hex=h=>/^#[0-9a-f]{6}$/i.test(h||'')?h:'#999999';
+const str=(v,n=80)=>String(v??'').slice(0,n);
+const arr=v=>Array.isArray(v)?v:[];
+const pad=n=>String(n).padStart(2,'0');
+const today=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const heDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'})};
+const daysSince=s=>{if(!s)return Infinity;const[y,m,d]=s.split('-').map(Number);return Math.floor((Date.now()-new Date(y,m-1,d))/864e5)};
+const MOBILE=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&matchMedia('(pointer:coarse)').matches);
+const ANDROID=/Android/i.test(navigator.userAgent);
+const AMZAPP='<span class="papp" role="button" tabindex="0" data-amzapp>פתיחה באפליקציית אמזון</span>';
+const httpsOnly=u=>/^https:\/\//i.test(u||'')?u:'';
+let tt;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);if(m)tt=setTimeout(()=>t.textContent='',3500)}
+const KEYMSG='כדי להתחיל צריך מפתח של Gemini. <a href="#settings">למדריך הקצר ולהדבקת המפתח</a>.';
+const bannerOff=()=>banner(S.settings.key?'':KEYMSG);
+function banner(html){$('#banner').innerHTML=html;$('#bannerWrap').hidden=!html}
+function confirmBtn(btn,fn){if(btn.dataset.sure){delete btn.dataset.sure;fn();return}const o=btn.textContent;btn.dataset.sure=1;btn.textContent='בטוחה? לחצי שוב';setTimeout(()=>{if(btn.dataset.sure){delete btn.dataset.sure;btn.textContent=o}},3500)}
+const opts=(list,first)=>(first?`<option value="">${esc(first)}</option>`:'')+list.map(x=>`<option>${esc(x)}</option>`).join('');
+const busy=m=>`<div class="box"><p class="st">${esc(m)}</p><div class="bar"><i></i></div></div>`;
+
+/* ======================= storage (IndexedDB) ======================= */
+const STORES_DB=['items','boards','wear','blobs','kv'];
+let dbp=null;
+function idbNamed(name){return new Promise((res,rej)=>{const r=indexedDB.open(name,1);r.onupgradeneeded=()=>{for(const s of STORES_DB)if(!r.result.objectStoreNames.contains(s))r.result.createObjectStore(s)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function idb(){return dbp||=idbNamed(CLOUD.dbName())}
+async function tx(store,mode,fn){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));t.oncomplete=()=>res(q&&'result' in q?q.result:undefined);t.onerror=t.onabort=()=>rej(t.error)})}
+const dget=(s,k)=>tx(s,'readonly',o=>o.get(k));
+const rput=(s,k,v)=>tx(s,'readwrite',o=>o.put(v,k));
+const rdel=(s,k)=>tx(s,'readwrite',o=>o.delete(k));
+const dput=async(s,k,v)=>{const r=await rput(s,k,v);CLOUD.put(s,k);return r};
+const ddel=async(s,k)=>{const r=await rdel(s,k);CLOUD.del(s,k);return r};
+const dall=s=>tx(s,'readonly',o=>o.getAll());
+const dkeys=s=>tx(s,'readonly',o=>o.getAllKeys());
+const urls=new Map();
+const RAW={get:(s,k)=>dget(s,k),put:rput,del:rdel,keys:s=>dkeys(s)};
+CLOUD.setLocal(RAW);
+async function putBlob(b){const id=newId();const plain=b instanceof File?new Blob([await b.arrayBuffer()],{type:b.type||'image/jpeg'}):b;await dput('blobs',id,plain);return id}
+const fetching=new Map();
+async function blobUrl(id){if(!id)return'';if(urls.has(id))return urls.get(id);let b=await dget('blobs',id);if(!b&&CLOUD.uid){if(!fetching.has(id))fetching.set(id,CLOUD.getBlob(id).finally(()=>setTimeout(()=>fetching.delete(id),60000)));b=await fetching.get(id)}if(!b)return'';const u=URL.createObjectURL(b);urls.set(id,u);return u}
+async function hydrate(root=document){await Promise.all([...root.querySelectorAll('img[data-blob]')].map(async im=>{const id=im.dataset.blob;im.removeAttribute('data-blob');const u=await blobUrl(id);if(u)im.src=u;else im.classList.add('noimg')}))}
+
+/* ======================= state ======================= */
+const S={items:[],boards:[],wear:[],profile:{...PROFILE0},settings:{key:'',mImage:'',mText:'',images:0,textCalls:0},f:{cat:'',q:'',season:'',occ:'',sort:'new'},anchor:null};
+const saveSettings=()=>dput('kv','settings',S.settings);
+async function saveItem(it){await dput('items',it.id,it);const i=S.items.findIndex(x=>x.id===it.id);i<0?S.items.unshift(it):S.items[i]=it;renderCloset();renderToday()}
+async function removeItem(it){await ddel('items',it.id);for(const b of[it.img,it.cut,it.src])if(b)ddel('blobs',b).catch(()=>{});S.items=S.items.filter(x=>x.id!==it.id);renderCloset();renderToday()}
+async function saveBoard(b){await dput('boards',b.id,b);const i=S.boards.findIndex(x=>x.id===b.id);i<0?S.boards.unshift(b):S.boards[i]=b}
+async function saveWear(w){await dput('wear',w.id,w);const i=S.wear.findIndex(x=>x.id===w.id);i<0?S.wear.push(w):S.wear[i]=w;renderToday();renderCloset()}

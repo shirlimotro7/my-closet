@@ -1,0 +1,11 @@
+{
+  "name": "my-closet",
+  "private": true,
+  "description": "הארון שלי: static web app. The scripts here are only for the tests.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
