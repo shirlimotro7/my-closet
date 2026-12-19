@@ -446,6 +446,7 @@ function amzAppClick(e){const b=e.target.closest('.prod [data-amzapp]');if(!b)re
   location.href=app;
   if(!ANDROID)setTimeout(()=>{document.removeEventListener('visibilitychange',onHide);if(!left&&!document.hidden)toast('לא נפתחה אפליקציית אמזון. אם היא לא מותקנת, לחצי על המוצר עצמו כדי לפתוח אותו בדפדפן.')},1600)}
 document.addEventListener('click',amzAppClick,true);document.addEventListener('keydown',amzAppClick,true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-more]');if(!b)return;const t=b.closest('.prods');if(t?._more){b.disabled=true;t._more()}else{t?.querySelectorAll('.xhide').forEach(a=>a.classList.remove('xhide'));b.remove()}});
 /* ---- wishlist / shopping list ---- */
 const WB='<span class="pwish" role="button" tabindex="0" data-wish>♡ לרשימת הקניות</span>';
 let WL=[];
@@ -494,7 +495,7 @@ async function shop(target,q){
   const AMZURL='https://www.amazon.com/s?k='+encodeURIComponent(term).replace(/%20/g,'+');
   const wait=t=>`<p class="small">${t}</p><div class="bar"><i></i></div>`;
   const cx=cancelable();
-  target.innerHTML=cx.btn+`<div class="pil"><div class="ilwait">${wait('מחפשת בחנויות בארץ…')}</div><div class="ilres"></div></div><div class="pamz">${wait('מחפשת באמזון…')}</div><div class="pintl">${wait('מחפשת בחנויות נוספות בחו״ל…')}</div>`+links;
+  target.innerHTML=cx.btn+`<div class="pil"><div class="ilwait">${wait('מחפשת את ההתאמות הכי קרובות בארץ…')}</div><div class="ilres"></div></div><div class="pamz">${wait('מחפשת באמזון…')}</div><div class="pintl">${wait('מחפשת בחנויות בחו״ל…')}</div><div class="pmore"></div>`+links;
   const base=`Use Google Search to find real clothing products currently sold online that match:
 "${q.name}" - ${q.description||''} (category: ${q.category||''}).${q.query?`
 English search terms: ${q.query}.`:''}${q.brand?`
@@ -513,25 +514,29 @@ Be quick: one or two searches are enough. Only include products you actually fou
 "why": one short Hebrew sentence on why it fits. Price with its currency (₪, $, €). "image": a direct product photo link if one appears in the results, else "".
 Reply with only JSON: {"products":[{"title":"","store":"","price":"","url":"","image":"","why":"","stock":"in","color":"","same_color":true}]}`;
   const ILRULES=`ISRAELI SITES ONLY: every "url" must be on the brand's Israeli website (e.g. zara.com/il, stradivarius.com/il, bershka.com/il, pullandbear.com/il, massimodutti.com/il, shop.mango.com/il, hm.com/il, il.shein.com, the site of an Israeli chain like STORY, or a .co.il store). Never a French, US, UK or other country site: if the search shows another country's page, find the Israeli one or skip the product. Prices must be in shekels (₪) as shown on the Israeli site; if you don't have the shekel price, use "".`;
-  // one small search per favourite store + the big Israeli stores in small groups: each shows the moment it is ready
   const MULTI=[['STORY (סטורי, Israeli fashion chain)','Factory 54','Terminal X'],['Plan B (פלאן בי, Israeli fashion chain)','Ronen Chen (רונן חן, Israeli designer brand)','Renuar (רנואר, renuar.co.il)'],['Castro (קסטרו, castro.com)','Golf (גולף)','other Israeli fashion sites (Israeli websites of H&M, Mango, Stradivarius, Massimo Dutti)']];
   const favLow=stores.map(x=>x.toLowerCase());
   const isZara=st=>/זארה|zara/i.test(st);
-  const ilStores=['זארה',...stores.filter(st=>!isZara(st))];
-  const ilParts=[...ilStores.map(st=>isZara(st)?{zara:true,prompt:`Search ONLY Zara Israel. Search Google with "site:zara.com/il ${term}" (also try the Hebrew name of the item). Zara Israel product pages look like https://www.zara.com/il/he/...-p01234567.html or https://www.zara.com/il/en/...-p01234567.html: use those links. Up to 3 products, best matches first. `}:{prompt:`Search ONLY ${st}${STORES[st]?` (${STORES[st]})`:''} on its Israeli website. Up to 3 products, best matches first. `}),
-    ...MULTI.map(g=>g.filter(x=>!favLow.some(f=>x.toLowerCase().includes(f)))).filter(g=>g.length).map(g=>({prompt:`Search ONLY these Israeli online stores: ${g.join(', ')}. Up to 3 products in total, best matches first. `}))];
+  const otherFav=stores.filter(st=>!isZara(st));
+  const favTxt=st=>STORES[st]?`${st} (${STORES[st]})`:st;
+  const INTL=`international online stores (not Amazon: it is searched separately) that ship to Israel and have NO Israeli store or website, such as ASOS, Shein, Revolve, Nordstrom, Zalando or Net-a-Porter.
+NEVER include brands that sell in Israel (Zara, H&M, Mango, Pull&Bear, Bershka, Stradivarius, Massimo Dutti, Castro, Fox, Terminal X, Renuar, Golf, American Eagle, Adidas, Nike): those belong to the Israel search, not abroad.`;
   const ilBox=target.querySelector('.pil');
-  ilParts.forEach(x=>{x.el=document.createElement('div');x.el.className='ilp';ilBox.querySelector('.ilres').append(x.el)});
-  let ilDone=0;const ilTick=()=>{ilDone++;const w=ilBox.querySelector('.ilwait');if(!w)return;if(ilDone>=ilParts.length)w.remove();else w.querySelector('p').textContent=`מחפשת בחנויות בארץ… (${ilDone} מתוך ${ilParts.length} חיפושים הסתיימו)`};
+  const mkEl=box=>{const el=document.createElement('div');el.className='ilp';box.append(el);return el};
   const parts=[
-    ...ilParts.map(x=>({...x,region:'il',quiet:true,prompt:base+x.prompt+ILRULES+tail})),
-    {el:target.querySelector('.pintl'),region:'intl',prompt:base+`Find up to 5 products (up to 3 from the same store if it has several good matches) from international online stores (not Amazon: it is searched separately) that ship to Israel and have NO Israeli store or website, such as ASOS, Shein, Revolve, Nordstrom, Zalando or Net-a-Porter.
-NEVER include brands that sell in Israel (Zara, H&M, Mango, Pull&Bear, Bershka, Stradivarius, Massimo Dutti, Castro, Fox, Terminal X, Renuar, Golf, American Eagle, Adidas, Nike): those belong to the Israel search, not abroad.`+tail},
+    {zara:true,region:'il',quiet:true,el:mkEl(ilBox.querySelector('.ilres')),prompt:base+`Search ONLY Zara Israel. Search Google with "site:zara.com/il ${term}" (also try the Hebrew name of the item). Zara Israel product pages look like https://www.zara.com/il/he/...-p01234567.html or https://www.zara.com/il/en/...-p01234567.html: use those links. Up to 2 products, best matches first. `+ILRULES+tail},
+    {region:'il',quiet:true,el:mkEl(ilBox.querySelector('.ilres')),prompt:base+`Find the 3 products that best match the item across these Israeli online stores (search the ones most likely to have it): ${[...otherFav.map(favTxt),...MULTI.flat()].join(', ')}. Not Zara (searched separately). Up to 3 products, from different stores when possible, best matches first. `+ILRULES+tail},
     {el:target.querySelector('.pamz'),region:'intl',amazon:true,prompt:base+`Read this Amazon search results page with the URL context tool: ${AMZURL}
-From the products listed ON THAT PAGE, pick up to 4 that best match the item (same type, cut, color${q.brand?', brand':''}), best match first. Use only products that appear on the page.
+From the products listed ON THAT PAGE, pick up to 3 that best match the item (same type, cut, color${q.brand?', brand':''}), best match first. Use only products that appear on the page.
 For each: "url" = https://www.amazon.com/dp/ASIN (the product's ASIN from the page), "title" as on the page (you may shorten it), "store" = "Amazon", "price" in $ as shown, "image" = the product image URL from the page (m.media-amazon.com) if present.
 Prefer products that show international shipping / AmazonGlobal or "ships to Israel"; skip ones marked as not shipping internationally.
-If the page cannot be read, return {"products":[]}.`+tail.replace('Be quick: one or two searches are enough. ','')}];
+If the page cannot be read, return {"products":[]}.`+tail.replace('Be quick: one or two searches are enough. ','')},
+    {el:target.querySelector('.pintl'),region:'intl',prompt:base+`Find the 3 products that best match the item from `+INTL+tail}];
+  // stage 2 ("more results"): every favourite store and the big Israeli stores on their own, and more abroad
+  const moreParts=box=>[...otherFav.map(st=>({prompt:`Search ONLY ${favTxt(st)} on its Israeli website. Up to 3 products, best matches first. `})),
+    ...MULTI.map(g=>g.filter(x=>!favLow.some(f=>x.toLowerCase().includes(f)))).filter(g=>g.length).map(g=>({prompt:`Search ONLY these Israeli online stores: ${g.join(', ')}. Up to 3 products in total, best matches first. `}))]
+    .map(x=>({...x,region:'il',quiet:true,el:mkEl(box),prompt:base+x.prompt+ILRULES+tail}))
+    .concat([{region:'intl',quiet:true,el:mkEl(box),prompt:base+`Find up to 5 more products (up to 2 per store) from `+INTL+tail}]);
   const AR=/[\u0600-\u06FF]/;
   // "Israel" results: make sure the link really is the Israeli site and the price is in shekels
   const isILurl=u=>/^https:\/\/([^/]+\.)?[^/]+\.co\.il\b|^https:\/\/[^/]+\.il(\/|$)|^https:\/\/il\.|^https:\/\/[^/]+\/(il|he_il|il_he|il-he|he-il)([\/?#_-]|$)|terminalx\.com|castro\.com|^https:\/\/[^/]*(story|factory54|planb|plan-b|ronenchen|ronen-chen)[^/]*\/|[?&](country|lang)=(il|he)\b/i.test(u);
@@ -547,19 +552,19 @@ If the page cannot be read, return {"products":[]}.`+tail.replace('Be quick: one
   const card=(p,region)=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer" data-page="${/google\.com\/search/.test(p.url)?'':esc(httpsOnly(p.url))}" data-w="${esc(JSON.stringify({title:str(p.title,120),store:str(p.store,40),price:str(p.price,30),url:httpsOnly(p.url),region}))}">${PX}<span class="pimg">${httpsOnly(p.image)?`<img src="${esc(httpsOnly(p.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span><span class="ptxt"><b>${region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${p.color?esc('צבע: '+str(p.color,30)+' · '):''}${esc(str(p.why,200))}</small>${WB}</span></a>`;
   const ZARA=`<a class="prod amz zcard" href="${esc('https://www.zara.com/il/he/search?searchTerm='+encodeURIComponent(q.name))}" target="_blank" rel="noopener noreferrer"><span class="pimg amzlogo zlogo">ZARA</span><span class="ptxt"><b><i class="reg il">ישראל</i>כל התוצאות בזארה</b><span>${esc(q.name)}</span><small>פותח את החיפוש באתר זארה ישראל.</small></span></a>`;
   const AMZ=`<a class="prod amz" href="${esc(AMZURL)}" target="_blank" rel="noopener noreferrer"><span class="pimg amzlogo">amazon</span><span class="ptxt"><b><i class="reg">חו״ל</i>כל הדגמים באמזון</b><span>${esc(term)}</span><small>פותח את החיפוש באמזון עם המילים והצבע המדויקים. כדאי לבחור למעלה "Deliver to: Israel" כדי לראות מה נשלח לארץ.</small></span></a>`;
-  const errs=[];let got=0;
-  await Promise.all(parts.map(async x=>{
+  const errs=[];let got=0;const seen=new Set();
+  const run=(list,c,tick)=>Promise.all(list.map(async x=>{
     try{
-      const o={search:true,fast:true,signal:cx.signal};
+      const o={search:true,fast:true,signal:c.signal};
       if(x.amazon)o.tools=[{url_context:{}},{google_search:{}}];
       let r;try{r=await askJSON(x.prompt,[],o)}
-      catch(e){if(cx.signal.aborted||/NO_KEY|API key/i.test(e.message))throw e;await new Promise(z=>setTimeout(z,1200));
+      catch(e){if(c.signal.aborted||/NO_KEY|API key/i.test(e.message))throw e;await new Promise(z=>setTimeout(z,1200));
         if(x.amazon&&/url_context|tool|not supported|invalid/i.test(e.message))o.tools=[{google_search:{}}];r=await askJSON(x.amazon&&o.tools.length===1?x.prompt+`
 The page could not be opened: instead search Google limited to amazon.com ("site:amazon.com ${term}").`:x.prompt,[],o)}
       SRC=arr(r?.__sources);
       if(x.amazon&&r)r.products=arr(r.products).filter(p=>/amazon\.com/i.test(p?.url||'')||/amazon/i.test(p?.store||''));
       const raw=arr(r?.products).length;
-      const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)&&p.same_color!==false&&String(p.same_color)!=='false'&&!AR.test((p.title||'')+(p.store||''))&&!(x.region==='intl'&&(IL_BRANDS.test(p.store||'')||IL_BRANDS.test(((p.url||'').match(/^https?:\/\/([^/]+)/i)||[])[1]||'')))&&!/^out/i.test(p.stock||'')&&!/sold ?out|out of stock|אזל/i.test((p.title||'')+' '+(p.why||'')+' '+(p.price||''))).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)})).map(p=>x.region==='il'?{...p,url:toIL(p),price:ilPrice(p.price)}:p).filter((p,i,a)=>a.slice(0,i).filter(o=>(o.store||'').trim().toLowerCase()===(p.store||'').trim().toLowerCase()).length<3).slice(0,8);
+      const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)&&p.same_color!==false&&String(p.same_color)!=='false'&&!AR.test((p.title||'')+(p.store||''))&&!(x.region==='intl'&&(IL_BRANDS.test(p.store||'')||IL_BRANDS.test(((p.url||'').match(/^https?:\/\/([^/]+)/i)||[])[1]||'')))&&!/^out/i.test(p.stock||'')&&!/sold ?out|out of stock|אזל/i.test((p.title||'')+' '+(p.why||'')+' '+(p.price||''))).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)})).map(p=>x.region==='il'?{...p,url:toIL(p),price:ilPrice(p.price)}:p).filter((p,i,a)=>a.slice(0,i).filter(o=>(o.store||'').trim().toLowerCase()===(p.store||'').trim().toLowerCase()).length<3).slice(0,8).filter(p=>{const k=p.url.replace(/[?#].*$/,'');if(seen.has(k))return false;seen.add(k);return true});
       const src=x.amazon||x.quiet?[]:arr(r.__sources).filter(x=>!AR.test(x.title||'')).slice(0,4);got+=ps.length;
       x.el.innerHTML=ps.length?ps.map(p=>card(p,x.region)).join(''):src.map(s=>`<a class="prod" href="${esc(httpsOnly(s.url))}" target="_blank" rel="noopener noreferrer">${PX}<span class="ptxt"><b>${esc(str(s.title,80))}</b><small>דף שנמצא בחיפוש</small></span></a>`).join('');
       got+=ps.length?0:src.length;
@@ -568,12 +573,26 @@ The page could not be opened: instead search Google limited to amazon.com ("site
       if(!ps.length&&!src.length&&!x.amazon&&!x.quiet)x.el.innerHTML=`<p class="small muted">${x.amazon?'באמזון':x.region==='intl'?'בחנויות בחו״ל':'בארץ'}: ${raw?`נמצאו ${raw} מוצרים אבל הם לא התאימו (צבע, מחלקה, מלאי או אתר), אז הסתרתי אותם.`:'לא נמצאו מוצרים מתאימים.'}</p>`;
       if(x.amazon)x.el.insertAdjacentHTML('beforeend',AMZ);
       prodImages(x.el);
-    }catch(err){errs.push(err);if(x.zara&&!cx.signal.aborted)x.el.innerHTML=ZARA;else if(x.quiet)x.el.remove();else x.el.innerHTML=cx.signal.aborted?'':x.amazon?AMZ:`<p class="small muted">${x.region==='intl'?'החיפוש בחו״ל':'החיפוש בארץ'} לא הצליח: ${esc(friendly(err))}</p>`}
-    if(x.quiet)ilTick();
-    if(!cx.signal.aborted)keepFind(target.closest('.tfound'));
+    }catch(err){errs.push(err);if(x.zara&&!c.signal.aborted)x.el.innerHTML=ZARA;else if(x.quiet)x.el.remove();else x.el.innerHTML=c.signal.aborted?'':x.amazon?AMZ:`<p class="small muted">${x.region==='intl'?'החיפוש בחו״ל':'החיפוש בארץ'} לא הצליח: ${esc(friendly(err))}</p>`}
+    tick&&tick(x);
+    if(!c.signal.aborted)keepFind(target.closest('.tfound'));
   }));
-  if(!cx.signal.aborted&&ilBox&&!ilBox.querySelector('.prod:not(.zcard)')&&!ilBox.querySelector('.zcard'))ilBox.innerHTML='<p class="small muted">בארץ: לא נמצאו מוצרים מתאימים בחנויות.</p>';
+  // stage 1 shows the 3 closest from Israel and the 3 closest from abroad; the rest wait behind "more"
+  const cap=(boxes,n)=>{let k=0;boxes.forEach(b=>b&&b.querySelectorAll('.prod:not(.amz)').forEach(a=>{a.classList.toggle('xhide',k++>=n)}))};
+  let ilDone=0;
+  await run(parts,cx,x=>{if(x.region==='il'){ilDone++;if(ilDone>=2)ilBox.querySelector('.ilwait')?.remove();cap([ilBox],3)}else cap([target.querySelector('.pamz'),target.querySelector('.pintl')],3)});
   cx.done();
+  const pm=target.querySelector('.pmore');
+  if(!cx.signal.aborted&&pm){const hidden=target.querySelectorAll('.xhide').length;
+    pm.innerHTML=`<button class="moreres" data-more>עוד תוצאות מהארץ ומחו״ל${hidden?` (${hidden} מוכנות + חיפוש בכל החנויות)`:' (חיפוש בכל החנויות)'}</button>`;
+    target._more=async()=>{target.querySelectorAll('.xhide').forEach(a=>a.classList.remove('xhide'));
+      const c2=cancelable();pm.innerHTML=c2.btn+`<div class="ilwait">${wait('מחפשת בכל החנויות בארץ ובעוד חנויות בחו״ל…')}</div><div class="ilres"></div>`;
+      const list=moreParts(pm.querySelector('.ilres'));let n=0;
+      await run(list,c2,()=>{n++;const w=pm.querySelector('.ilwait p');if(w)w.textContent=`מחפשת בכל החנויות… (${n} מתוך ${list.length} חיפושים הסתיימו)`});
+      c2.done();pm.querySelector('.ilwait')?.remove();
+      if(!pm.querySelector('.prod'))pm.insertAdjacentHTML('beforeend','<p class="small muted">לא נמצאו תוצאות נוספות.</p>');
+      keepFind(target.closest('.tfound'))};
+    keepFind(target.closest('.tfound'))}
   if(cx.signal.aborted&&!got){target.innerHTML=`<p class="small">החיפוש בוטל. אפשר ללחוץ "חיפוש שוב" או להשתמש בכפתורי החיפוש הישיר:</p>`+links;keepFind(target.closest('.tfound'));return}
   if(!got)target.insertAdjacentHTML('afterbegin',`<p class="small">${errs.length?esc(friendly(errs[0])):'לא נמצאו מוצרים מתאימים. נסי את כפתורי החיפוש הישיר למטה, או לחצי "חיפוש שוב".'}</p>`);
 }
