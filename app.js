@@ -5,7 +5,7 @@ const CATS=['חולצה','טופ','סוודר','ז׳קט','מעיל','שמלה',
 const SEASONS=['אביב','קיץ','סתיו','חורף'];
 const OCC=['יומיומי','עבודה','ערב','אירוע חגיגי','דייט','ספורט','חופשה וחוף','בית'];
 const STYLES=['קלאסי','מינימליסטי','קז׳ואל','רומנטי','בוהו','ספורטיבי','אדג׳י','אלגנטי','וינטג׳','טרנדי','סטריט'];
-const STORES={'זארה':'zara.com/il','פול אנד בר':'pullandbear.com/il','טרמינל איקס':'terminalx.com','ברשקה':'bershka.com/il','מנגו':'mango.com/il','H&M':'hm.com/il','קסטרו':'castro.com','פוקס':'fox.co.il','ASOS':'asos.com'};
+const STORES={'זארה':'zara.com/il','פול אנד בר':'pullandbear.com/il','טרמינל איקס':'terminalx.com','ברשקה':'bershka.com/il','מנגו':'mango.com/il','H&M':'hm.com/il','קסטרו':'castro.com','פוקס':'fox.co.il','ASOS':'asos.com','אמזון':'amazon.com','Amazon':'amazon.com','שיין':'shein.com','Shein':'shein.com','Revolve':'revolve.com','Nordstrom':'nordstrom.com'};
 const DEFAULT_RULES=`1. לוק שלם הוא שמלה או אוברול, או חלק עליון וחלק תחתון. מוסיפים נעליים אם יש בארון, ושכבה עליונה כשקריר.
 2. פלטה: עד שלושה צבעים עיקריים, בסיס ניטרלי אחד, ולכל היותר צבע מודגש אחד. חזרה על צבע (למשל בתיק ובנעליים) מחברת את הלוק.
 3. פרופורציות: פריט רחב לצד פריט צמוד. מכנסיים או חצאית בגזרה גבוהה הולכים עם חלק עליון קצר או מוכנס.
@@ -77,12 +77,13 @@ function friendly(e){const m=String(e?.message||e);
   if(/quota|RESOURCE_EXHAUSTED|429/i.test(m))return'Google חסמה זמנית: הגעת למגבלת הבקשות של המסלול החינמי, או שצריך להפעיל חיוב ב-Google AI Studio. נסי שוב בעוד דקה. ('+m.slice(0,90)+')';
   if(/billing/i.test(m))return'Google מבקשת חיוב פעיל (Billing) בפרויקט של המפתח כדי ליצור תמונות. בודקים ב-aistudio.google.com ← API keys שליד הפרויקט כתוב Paid ולא Free. (הודעת Google: '+m.slice(0,160)+')';
   if(/SAFETY|blocked/i.test(m))return'Gemini חסם את הבקשה הזו. נסי תמונה אחרת.';
-  if(/Failed to fetch|NetworkError/i.test(m))return'אין חיבור לאינטרנט, או ש-Google לא זמין כרגע.';
+  if(/Load failed|Failed to fetch|NetworkError|network connection/i.test(m))return'החיבור ל-Google נקטע באמצע (Load failed). זה קורה כשהאינטרנט חלש, או כשיוצאים מהאתר או נועלים את המסך בזמן שהוא עובד. נסי שוב ותישארי במסך עד שזה מסתיים.';
   if(/NO_KEY/.test(m))return'צריך להכניס מפתח API בהגדרות.';
   return'משהו השתבש: '+m.slice(0,140)}
 async function gem(model,body,kind='text',tries=0){
   if(!S.settings.key)throw new ApiErr('NO_KEY');
   try{return await gemOnce(model,body)}catch(e){
+    if(/Load failed|Failed to fetch|NetworkError|network connection was lost/i.test(e.message)&&!body.__retried){body.__retried=1;await new Promise(r=>setTimeout(r,1500));try{return await gemOnce(model,body)}finally{delete body.__retried}}
     if(tries>3||!(/no longer available|not found|not supported|deprecated|retired/i.test(e.message)||(kind==='text'&&/limit: ?0\b/i.test(e.message))))throw e;
     retired.add(model);
     const sug=e.message.match(/models\/([\w.-]+)/g)?.map(x=>x.slice(7)).find(x=>x!==model&&!retired.has(x));
@@ -95,7 +96,7 @@ async function gem(model,body,kind='text',tries=0){
   }
 }
 async function gemOnce(model,body){
-  const r=await fetch(`${API}/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.settings.key},body:JSON.stringify(body)});
+  const{__retried,...send}=body;const r=await fetch(`${API}/models/${model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.settings.key},body:JSON.stringify(send)});
   const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new ApiErr(j.error?.message||('HTTP '+r.status));
   const c=j.candidates?.[0];
@@ -409,21 +410,26 @@ document.addEventListener('click',async e=>{
 /* ======================= shopping ======================= */
 async function shop(target,q){
   const stores=storeList();
-  const links=`<div class="links">${stores.map(s=>`<a href="${esc('https://www.google.com/search?q='+encodeURIComponent(q.name+(STORES[s]?` site:${STORES[s]}`:` ${s}`)))}" target="_blank" rel="noopener noreferrer">חיפוש ב${esc(s)}</a>`).join('')}<a href="${esc('https://www.google.com/search?tbm=shop&q='+encodeURIComponent(q.query||q.name))}" target="_blank" rel="noopener noreferrer">גוגל שופינג</a></div>`;
-  target.innerHTML='<p class="small">מחפשת בחנויות…</p><div class="bar"><i></i></div>';
+  const links=`<div class="links">${stores.map(s=>`<a href="${esc('https://www.google.com/search?q='+encodeURIComponent(q.name+(STORES[s]?` site:${STORES[s]}`:` ${s}`)))}" target="_blank" rel="noopener noreferrer">חיפוש ב${esc(s)}</a>`).join('')}<a href="${esc('https://www.google.com/search?tbm=shop&q='+encodeURIComponent(q.query||q.name))}" target="_blank" rel="noopener noreferrer">גוגל שופינג</a><a href="${esc('https://www.amazon.com/s?k='+encodeURIComponent(q.query||q.name))}" target="_blank" rel="noopener noreferrer">אמזון</a><a href="${esc('https://www.asos.com/search/?q='+encodeURIComponent(q.query||q.name))}" target="_blank" rel="noopener noreferrer">ASOS</a><a href="${esc('https://il.shein.com/pdsearch/'+encodeURIComponent(q.query||q.name)+'/')}" target="_blank" rel="noopener noreferrer">שיין</a></div>`;
+  target.innerHTML='<p class="small">מחפשת בחנויות בארץ ובחו״ל… (עד חצי דקה, כדאי להישאר במסך)</p><div class="bar"><i></i></div>';
   try{
-    const r=await askJSON(`Use Google Search to find 3 to 5 real clothing products currently sold online that match:
+    const r=await askJSON(`Use Google Search to find up to 7 real clothing products currently sold online that match:
 "${q.name}" - ${q.description||''} (category: ${q.category||''}).${q.query?`
 English search terms: ${q.query}.`:''}${q.brand?`
 It may be by ${q.brand}: if you find that exact product, list it first.`:''}${q.inspo?`
 The client saw this item on social media and wants the same item if it can be found, otherwise the closest similar items (same color, cut and style).`:''}
-Search these stores first, on their Israeli websites: ${stores.map(s=>STORES[s]?`${s} (${STORES[s]})`:s).join(', ')}. If they have nothing suitable, other stores that ship to Israel are fine.${P().budget?` Budget per item: ${P().budget}.`:''}
+Find two groups:
+1. Israel (region "il"): up to 4 products from these stores first, on their Israeli websites: ${stores.map(s=>STORES[s]?`${s} (${STORES[s]})`:s).join(', ')}. If they have nothing suitable, other Israeli online stores are fine.
+2. Abroad (region "intl"): up to 3 products from Amazon (amazon.com) first, then international online stores that ship to Israel, such as ASOS, Shein, Revolve, Nordstrom, H&M or Mango international.${P().budget?`
+Budget per item: ${P().budget}.`:''}
 Only include products you actually found in the search results. Never invent a URL or a price; if unsure of the price use "".
 Write "why" in Hebrew: one short sentence on why it fits.
-Reply with only JSON: {"products":[{"title":"","store":"","price":"","url":"","why":""}]}`,[],{search:true});
+Write the price with its currency (₪, $, €).
+Reply with only JSON: {"products":[{"region":"il","title":"","store":"","price":"","url":"","why":""}]}`,[],{search:true});
     const ps=arr(r?.products).filter(p=>httpsOnly(p?.url));
     const src=arr(r.__sources).slice(0,6);
-    target.innerHTML=(ps.length?ps.map(p=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer"><b>${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${esc(str(p.why,200))}</small></a>`).join(''):'<p class="small">לא נמצאו מוצרים מתאימים.</p>')
+    ps.sort((a,b)=>(a.region==='intl')-(b.region==='intl'));
+    target.innerHTML=(ps.length?ps.map(p=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer"><b>${p.region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${esc(str(p.why,200))}</small></a>`).join(''):'<p class="small">לא נמצאו מוצרים מתאימים.</p>')
       +(src.length?`<p class="note">מקורות: ${src.map(x=>`<a href="${esc(httpsOnly(x.url))}" target="_blank" rel="noopener noreferrer">${esc(str(x.title,40))}</a>`).join(' · ')}</p>`:'')+links;
   }catch(err){target.innerHTML=`<p class="small">${esc(friendly(err))}</p>`+links}
 }

@@ -290,3 +290,6 @@ select option{background:var(--paper);color:var(--ink)}
 .tfound:empty{display:none}
 .tfound h3{font-size:17px}
 .tryitem>[data-tfind]{width:100%}
+
+.reg{font-style:normal;font-size:11.5px;font-weight:800;border-radius:999px;padding:1px 8px;margin-inline-end:6px;background:#e8f4ff;color:#1d5fa8;vertical-align:2px}
+.reg.il{background:#eefbe0;color:#3c6b00}
