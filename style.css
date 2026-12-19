@@ -316,3 +316,4 @@ select option{background:var(--paper);color:var(--ink)}
 @media(max-width:760px){nav a{font-size:10.5px;padding:6px 0}nav a[aria-current=page] svg{width:38px}}
 .amzlogo{display:flex!important;align-items:center;justify-content:center;background:#232f3e!important;color:#ff9900!important;opacity:1!important;font-weight:800;font-size:15px;font-family:Arial,sans-serif;letter-spacing:-.3px}
 .cancelbtn{min-height:36px;padding:0 14px;font-size:14px;color:var(--acc2);border-color:var(--acc);margin:0 0 8px;width:max-content}
+.pamz{display:grid;gap:8px}.pamz:empty{display:none}

@@ -112,7 +112,7 @@ const imgPart=(b64,mime='image/jpeg')=>({inline_data:{mime_type:mime,data:b64}})
 async function askJSON(prompt,images=[],opt={}){
   const body={contents:[{role:'user',parts:[...images.map(i=>imgPart(i.b64,i.mime)),{text:prompt}]}],generationConfig:{temperature:opt.temperature??0.4}};
   if(opt.signal)body.__signal=opt.signal;
-  if(opt.search)body.tools=[{google_search:{}}];else body.generationConfig.responseMimeType='application/json';
+  if(opt.tools)body.tools=opt.tools;else if(opt.search)body.tools=[{google_search:{}}];else body.generationConfig.responseMimeType='application/json';
   const model=S.settings.mText||'gemini-flash-latest';
   if(opt.fast){const t=/gemini-3|flash-latest/.test(model)?{thinkingLevel:'low'}:/2\.5-flash/.test(model)?{thinkingBudget:0}:null;if(t)body.generationConfig.thinkingConfig=t}
   let c;try{c=await gem(model,body,'text')}catch(e){if(body.generationConfig.thinkingConfig&&/think/i.test(e.message)&&!opt.signal?.aborted){delete body.generationConfig.thinkingConfig;c=await gem(model,body,'text')}else throw e}
@@ -466,9 +466,10 @@ async function shop(target,q){
   let term=(q.query||q.name).toLowerCase().startsWith(DW)?(q.query||q.name):DW+' '+(q.query||q.name);
   if(q.color&&!term.toLowerCase().includes(q.color.toLowerCase().split(' ')[0]))term=DW+' '+q.color+' '+term.slice(DW.length+1);
   const links=`<div class="links">${stores.map(s=>`<a href="${esc('https://www.google.com/search?q='+encodeURIComponent(q.name+({women:' נשים',men:' גברים',kids:' ילדים'}[dept])+(STORES[s]?` site:${STORES[s]}`:` ${s}`)))}" target="_blank" rel="noopener noreferrer">חיפוש ב${esc(s)}</a>`).join('')}<a href="${esc('https://www.google.com/search?tbm=shop&q='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">גוגל שופינג</a><a href="${esc('https://www.amazon.com/s?k='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">אמזון</a><a href="${esc('https://www.asos.com/search/?q='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">ASOS</a><a href="${esc('https://il.shein.com/pdsearch/'+encodeURIComponent(term)+'/')}" target="_blank" rel="noopener noreferrer">שיין</a></div>`;
+  const AMZURL='https://www.amazon.com/s?k='+encodeURIComponent(term).replace(/%20/g,'+');
   const wait=t=>`<p class="small">${t}</p><div class="bar"><i></i></div>`;
   const cx=cancelable();
-  target.innerHTML=cx.btn+`<div class="pil">${wait('מחפשת בחנויות בארץ…')}</div><div class="pintl">${wait('מחפשת בחו״ל…')}</div>`+links;
+  target.innerHTML=cx.btn+`<div class="pil">${wait('מחפשת בחנויות בארץ…')}</div><div class="pamz">${wait('מחפשת באמזון…')}</div><div class="pintl">${wait('מחפשת בחנויות נוספות בחו״ל…')}</div>`+links;
   const base=`Use Google Search to find real clothing products currently sold online that match:
 "${q.name}" - ${q.description||''} (category: ${q.category||''}).${q.query?`
 English search terms: ${q.query}.`:''}${q.brand?`
@@ -488,8 +489,12 @@ Be quick: one or two searches are enough. Only include products you actually fou
 Reply with only JSON: {"products":[{"title":"","store":"","price":"","url":"","image":"","why":"","stock":"in","color":"","same_color":true}]}`;
   const parts=[
     {el:target.querySelector('.pil'),region:'il',prompt:base+`Find up to 4 products from these stores on their Israeli websites: ${stores.map(s=>STORES[s]?`${s} (${STORES[s]})`:s).join(', ')}. If they have nothing suitable, other Israeli online stores are fine (including the Israeli websites of H&M, Mango, Stradivarius, Massimo Dutti, Renuar, Golf). ISRAELI SITES ONLY: every "url" must be on the brand's Israeli website (e.g. zara.com/il, stradivarius.com/il, bershka.com/il, pullandbear.com/il, massimodutti.com/il, shop.mango.com/il, hm.com/il, il.shein.com, or a .co.il store). Never a French, US, UK or other country site: if the search shows another country's page, find the Israeli one or skip the product. Prices must be in shekels (₪) as shown on the Israeli site; if you don't have the shekel price, use "".`+tail},
-    {el:target.querySelector('.pintl'),region:'intl',prompt:base+`Find up to 4 products. AMAZON FIRST: do a search limited to amazon.com (e.g. "site:amazon.com ${term}") and include 1-2 Amazon products (amazon.com/.../dp/... links) whenever any exist. Then add products from international online stores that ship to Israel and have NO Israeli store or website, such as ASOS, Shein, Revolve, Nordstrom, Zalando or Net-a-Porter.
-NEVER include brands that sell in Israel (Zara, H&M, Mango, Pull&Bear, Bershka, Stradivarius, Massimo Dutti, Castro, Fox, Terminal X, Renuar, Golf, American Eagle, Adidas, Nike): those belong to the Israel search, not abroad.`+tail}];
+    {el:target.querySelector('.pintl'),region:'intl',prompt:base+`Find up to 3 products from international online stores (not Amazon: it is searched separately) that ship to Israel and have NO Israeli store or website, such as ASOS, Shein, Revolve, Nordstrom, Zalando or Net-a-Porter.
+NEVER include brands that sell in Israel (Zara, H&M, Mango, Pull&Bear, Bershka, Stradivarius, Massimo Dutti, Castro, Fox, Terminal X, Renuar, Golf, American Eagle, Adidas, Nike): those belong to the Israel search, not abroad.`+tail},
+    {el:target.querySelector('.pamz'),region:'intl',amazon:true,prompt:base+`Read this Amazon search results page with the URL context tool: ${AMZURL}
+From the products listed ON THAT PAGE, pick up to 4 that best match the item (same type, cut, color${q.brand?', brand':''}), best match first. Use only products that appear on the page.
+For each: "url" = https://www.amazon.com/dp/ASIN (the product's ASIN from the page), "title" as on the page (you may shorten it), "store" = "Amazon", "price" in $ as shown, "image" = the product image URL from the page (m.media-amazon.com) if present.
+If the page cannot be read, return {"products":[]}.`+tail.replace('Be quick: one or two searches are enough. ','')}];
   const AR=/[\u0600-\u06FF]/;
   // "Israel" results: make sure the link really is the Israeli site and the price is in shekels
   const isILurl=u=>/^https:\/\/([^/]+\.)?[^/]+\.co\.il\b|^https:\/\/[^/]+\.il(\/|$)|^https:\/\/il\.|^https:\/\/[^/]+\/(il|he_il|il_he|il-he|he-il)([\/?#_-]|$)|terminalx\.com|castro\.com|[?&](country|lang)=(il|he)\b/i.test(u);
@@ -500,21 +505,26 @@ NEVER include brands that sell in Israel (Zara, H&M, Mango, Pull&Bear, Bershka, 
   const ilPrice=pr=>/₪|ש["״']?ח|nis|ils|שקל/i.test(pr||'')?pr:'';
   const fixUrl=(u,p)=>{u=String(u||'').trim().replace(/^(https?:\/\/)(ar|sa|ae|kw|qa|om|bh|eg|ma|jo)\.shein\.com/i,'$1il.shein.com').replace(/(shein\.com)\/ar(\/|$)/i,'$1$2');if(/^https?:\/\//i.test(u))return u.replace(/^http:/i,'https:');if(/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(u))return'https://'+u;return'https://www.google.com/search?q='+encodeURIComponent([p.title,p.store].filter(Boolean).join(' '))};
   const card=(p,region)=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer" data-page="${/google\.com\/search/.test(p.url)?'':esc(httpsOnly(p.url))}" data-w="${esc(JSON.stringify({title:str(p.title,120),store:str(p.store,40),price:str(p.price,30),url:httpsOnly(p.url),region}))}">${PX}<span class="pimg">${httpsOnly(p.image)?`<img src="${esc(httpsOnly(p.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span><span class="ptxt"><b>${region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${p.color?esc('צבע: '+str(p.color,30)+' · '):''}${esc(str(p.why,200))}</small>${WB}</span></a>`;
-  const AMZ=`<a class="prod amz" href="${esc('https://www.amazon.com/s?k='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer"><span class="pimg amzlogo">amazon</span><span class="ptxt"><b><i class="reg">חו״ל</i>כל התוצאות באמזון</b><span>${esc(term)}</span><small>Gemini לא מצא מוצר ספציפי באמזון. כאן נפתח חיפוש באמזון עם המילים המדויקות.</small></span></a>`;
+  const AMZ=`<a class="prod amz" href="${esc(AMZURL)}" target="_blank" rel="noopener noreferrer"><span class="pimg amzlogo">amazon</span><span class="ptxt"><b><i class="reg">חו״ל</i>כל התוצאות באמזון</b><span>${esc(term)}</span><small>חיפוש באמזון עם המילים והצבע המדויקים. באמזון יש הרבה יותר דגמים ממה שמוצג כאן, שווה להציץ.</small></span></a>`;
   const errs=[];let got=0;
   await Promise.all(parts.map(async x=>{
     try{
-      let r;try{r=await askJSON(x.prompt,[],{search:true,fast:true,signal:cx.signal})}
-      catch(e){if(cx.signal.aborted||/NO_KEY|API key/i.test(e.message))throw e;await new Promise(z=>setTimeout(z,1200));r=await askJSON(x.prompt,[],{search:true,fast:true,signal:cx.signal})}
+      const o={search:true,fast:true,signal:cx.signal};
+      if(x.amazon)o.tools=[{url_context:{}},{google_search:{}}];
+      let r;try{r=await askJSON(x.prompt,[],o)}
+      catch(e){if(cx.signal.aborted||/NO_KEY|API key/i.test(e.message))throw e;await new Promise(z=>setTimeout(z,1200));
+        if(x.amazon&&/url_context|tool|not supported|invalid/i.test(e.message))o.tools=[{google_search:{}}];r=await askJSON(x.amazon&&o.tools.length===1?x.prompt+`
+The page could not be opened: instead search Google limited to amazon.com ("site:amazon.com ${term}").`:x.prompt,[],o)}
+      if(x.amazon&&r)r.products=arr(r.products).filter(p=>/amazon\.com/i.test(p?.url||'')||/amazon/i.test(p?.store||''));
       const raw=arr(r?.products).length;
       const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)&&p.same_color!==false&&String(p.same_color)!=='false'&&!AR.test((p.title||'')+(p.store||''))&&!(x.region==='intl'&&(IL_BRANDS.test(p.store||'')||IL_BRANDS.test(((p.url||'').match(/^https?:\/\/([^/]+)/i)||[])[1]||'')))&&!/^out/i.test(p.stock||'')&&!/sold ?out|out of stock|אזל/i.test((p.title||'')+' '+(p.why||'')+' '+(p.price||''))).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)})).map(p=>x.region==='il'?{...p,url:toIL(p),price:ilPrice(p.price)}:p);
-      const src=arr(r.__sources).filter(x=>!AR.test(x.title||'')).slice(0,4);got+=ps.length;
+      const src=x.amazon?[]:arr(r.__sources).filter(x=>!AR.test(x.title||'')).slice(0,4);got+=ps.length;
       x.el.innerHTML=ps.length?ps.map(p=>card(p,x.region)).join(''):src.map(s=>`<a class="prod" href="${esc(httpsOnly(s.url))}" target="_blank" rel="noopener noreferrer">${PX}<span class="ptxt"><b>${esc(str(s.title,80))}</b><small>דף שנמצא בחיפוש</small></span></a>`).join('');
       got+=ps.length?0:src.length;
-      if(!ps.length&&!src.length)x.el.innerHTML=`<p class="small muted">${x.region==='intl'?'בחו״ל':'בארץ'}: ${raw?`נמצאו ${raw} מוצרים אבל הם לא התאימו (צבע, מחלקה, מלאי או אתר), אז הסתרתי אותם.`:'לא נמצאו מוצרים מתאימים.'}</p>`;
-      if(x.region==='intl'&&!ps.some(p=>/amazon\./i.test(p.url)))x.el.insertAdjacentHTML('beforeend',AMZ);
+      if(!ps.length&&!src.length)x.el.innerHTML=`<p class="small muted">${x.amazon?'באמזון':x.region==='intl'?'בחנויות בחו״ל':'בארץ'}: ${raw?`נמצאו ${raw} מוצרים אבל הם לא התאימו (צבע, מחלקה, מלאי או אתר), אז הסתרתי אותם.`:'לא נמצאו מוצרים מתאימים.'}</p>`;
+      if(x.amazon)x.el.insertAdjacentHTML('beforeend',AMZ);
       prodImages(x.el);
-    }catch(err){errs.push(err);x.el.innerHTML=cx.signal.aborted?'':`<p class="small muted">${x.region==='intl'?'החיפוש בחו״ל':'החיפוש בארץ'} לא הצליח: ${esc(friendly(err))}</p>`+(x.region==='intl'?AMZ:'')}
+    }catch(err){errs.push(err);x.el.innerHTML=cx.signal.aborted?'':`<p class="small muted">${x.region==='intl'?'החיפוש בחו״ל':'החיפוש בארץ'} לא הצליח: ${esc(friendly(err))}</p>`+(x.amazon?AMZ:'')}
     if(!cx.signal.aborted)keepFind(target.closest('.tfound'));
   }));
   cx.done();
