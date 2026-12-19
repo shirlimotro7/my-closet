@@ -1212,7 +1212,7 @@ async function syncDown(force){
   if(!force&&Date.now()-lastSync<60000)return;lastSync=Date.now();
   await CLOUD.flush().catch(()=>{});
   const ok=await CLOUD.pull(RAW,(n,t)=>{if(t>3)banner(`מורידה תמונות מהחשבון… ${n}/${t}`)});
-  if(ok){await readAll();bannerOff()}
+  if(ok){await readAll();bannerOff();CLOUD.flush().catch(()=>{})}
 }
 async function startCloud(){
   if(!CLOUD.enabled)return;

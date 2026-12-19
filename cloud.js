@@ -118,13 +118,16 @@ window.CLOUD=(()=>{
       for(const d of snap.docs){
         remote.add(d.id);docIds.add(d.id);if(pend.has(store+'/'+d.id))continue;
         let v=decode(store,d.data());
-        if(store==='kv'&&d.id==='settings'){const cur=await local.get('kv','settings');v={...v,key:cur?.key||''}}
+        const cur=await local.get(store,d.id);
+        if(store==='kv'&&d.id==='settings')v={...v,key:cur?.key||''};
+        // never lose what is on this device: lists and maps are merged with the cloud copy
+        else if(store==='kv'&&cur!==undefined){const m=merge(cur,v);if(m.changed){v=m.v;mark('put',store,d.id)}}
         await local.put(store,d.id,v);collect(v,seen);
       }
+      // docs that exist only on this device are uploaded, never deleted
       for(const k of await local.keys(store)){
         if(remote.has(String(k))||pend.has(store+'/'+k))continue;
-        if(store==='kv'&&k==='settings')continue;
-        await local.del(store,k);
+        mark('put',store,k);
       }
     }
     // fetch only the pictures this device does not have yet
@@ -147,6 +150,20 @@ window.CLOUD=(()=>{
     try{await init();if(!user||user.uid!==uid0)return null;
       const s=await fb.fs.getDoc(fb.fs.doc(fb.db,'users',uid0,'blobs',String(id)));
       if(!s.exists())return null;const b=decode('blobs',s.data());await LOCAL?.put?.('blobs',id,b);return b}catch{return null}
+  }
+  function merge(loc,rem){
+    if(Array.isArray(loc)&&Array.isArray(rem)){
+      const key=x=>x&&typeof x==='object'?(x.id||x.img||JSON.stringify(x)):JSON.stringify(x);
+      const ks=new Set(rem.map(key));const extra=loc.filter(x=>!ks.has(key(x)));
+      if(!extra.length)return{v:rem,changed:false};
+      const all=[...rem,...extra];if(all.every(x=>x&&x.at))all.sort((a,b)=>b.at-a.at);
+      return{v:all,changed:true};
+    }
+    if(loc&&rem&&typeof loc==='object'&&typeof rem==='object'&&!Array.isArray(loc)&&!Array.isArray(rem)&&!('name' in rem)&&!('style' in rem)){
+      const extra=Object.keys(loc).filter(k=>!(k in rem));
+      return extra.length?{v:{...rem,...Object.fromEntries(extra.map(k=>[k,loc[k]]))},changed:true}:{v:rem,changed:false};
+    }
+    return{v:rem,changed:false};
   }
   const ID=/^[0-9a-z]{8,16}$/;
   function collect(v,out){if(typeof v==='string'){if(ID.test(v))out.add(v)}else if(Array.isArray(v))v.forEach(x=>collect(x,out));else if(v&&typeof v==='object')Object.values(v).forEach(x=>collect(x,out))}
