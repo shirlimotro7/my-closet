@@ -422,15 +422,18 @@ Find two groups:
 1. Israel (region "il"): up to 4 products from these stores first, on their Israeli websites: ${stores.map(s=>STORES[s]?`${s} (${STORES[s]})`:s).join(', ')}. If they have nothing suitable, other Israeli online stores are fine.
 2. Abroad (region "intl"): up to 3 products from Amazon (amazon.com) first, then international online stores that ship to Israel, such as ASOS, Shein, Revolve, Nordstrom, H&M or Mango international.${P().budget?`
 Budget per item: ${P().budget}.`:''}
-Only include products you actually found in the search results. Never invent a URL or a price; if unsure of the price use "".
+Only include products you actually found in the search results. For "url" copy the full product page link from the search results; if you only have the store's search or category page for it, use that; if you have no link, use "". Never invent a URL or a price; if unsure of the price use "".
+Always return the JSON, even if you found only similar items.
 Write "why" in Hebrew: one short sentence on why it fits.
 Write the price with its currency (₪, $, €).
 Reply with only JSON: {"products":[{"region":"il","title":"","store":"","price":"","url":"","why":""}]}`,[],{search:true});
-    const ps=arr(r?.products).filter(p=>httpsOnly(p?.url));
-    const src=arr(r.__sources).slice(0,6);
+    // keep every product: fix links without https, and link products without a URL to a Google search
+    const fixUrl=(u,p)=>{u=String(u||'').trim();if(/^https?:\/\//i.test(u))return u.replace(/^http:/i,'https:');if(/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(u))return'https://'+u;return'https://www.google.com/search?q='+encodeURIComponent([p.title,p.store].filter(Boolean).join(' '))};
+    const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)}));
+    const src=arr(r.__sources).slice(0,8);
     ps.sort((a,b)=>(a.region==='intl')-(b.region==='intl'));
-    target.innerHTML=(ps.length?ps.map(p=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer"><b>${p.region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${esc(str(p.why,200))}</small></a>`).join(''):'<p class="small">לא נמצאו מוצרים מתאימים.</p>')
-      +(src.length?`<p class="note">מקורות: ${src.map(x=>`<a href="${esc(httpsOnly(x.url))}" target="_blank" rel="noopener noreferrer">${esc(str(x.title,40))}</a>`).join(' · ')}</p>`:'')+links;
+    target.innerHTML=(ps.length?ps.map(p=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer"><b>${p.region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${esc(str(p.why,200))}</small></a>`).join(''):(src.length?'<p class="small">לא קיבלתי רשימת מוצרים מסודרת, אבל אלה הדפים שנמצאו בחיפוש:</p>'+src.map(x=>`<a class="prod" href="${esc(httpsOnly(x.url))}" target="_blank" rel="noopener noreferrer"><b>${esc(str(x.title,80))}</b><small>פתיחת הדף</small></a>`).join(''):'<p class="small">לא נמצאו מוצרים מתאימים. נסי את כפתורי החיפוש הישיר למטה, או לחצי "חיפוש שוב".</p>'))
+      +(src.length&&ps.length?`<p class="note">מקורות: ${src.map(x=>`<a href="${esc(httpsOnly(x.url))}" target="_blank" rel="noopener noreferrer">${esc(str(x.title,40))}</a>`).join(' · ')}</p>`:'')+links;
   }catch(err){target.innerHTML=`<p class="small">${esc(friendly(err))}</p>`+links}
 }
 
