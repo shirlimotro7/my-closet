@@ -828,7 +828,7 @@ function renderTry(){
   $('#tryRes').innerHTML=T.list.length?T.list.map(r=>`<article class="tryitem"><img data-blob="${esc(r.img)}" alt="מדידה"><p class="small muted">${(T.people.find(x=>x.img===r.me)?.name||'')?`<b>${esc(T.people.find(x=>x.img===r.me).name)}</b> · `:''}${r.look?'לוק מתמונה'+(r.note?': '+esc(r.note):''):esc(arr(r.itemIds).map(id=>S.items.find(i=>i.id===id)?.name).filter(Boolean).join(' · '))}</p><div class="row"><button data-tshare="${esc(r.id)}">שיתוף</button><button data-tagain="${esc(r.id)}">שוב</button><button class="danger" data-tdel="${esc(r.id)}">מחיקה</button></div>${r.look?`<div class="row"><button class="primary" data-tfind="${esc(r.id)}">אהבתי! מצאי לי את זה לקנייה</button><button data-tlens="${esc(r.id)}">חיפוש לפי תמונה</button></div><div class="tfound" data-rid="${esc(r.id)}">${T.finds[r.id]?.html||''}</div>`:''}</article>`).join(''):'<p class="muted small">עוד אין מדידות.</p>';
   $('#lookBox').innerHTML=T.look?`<img src="${T.look.url}" alt="תמונת הלוק">`:'';
   for(const f of Object.values(T.finds))Object.assign(foundStore,f.store||{});
-  if(T.lookFound){$('#lookFound').innerHTML=T.lookFound.html;Object.assign(foundStore,T.lookFound.store)}
+  if(T.lookFound){Object.assign(foundStore,T.lookFound.store);if(!$('#lookFound').childElementCount)$('#lookFound').innerHTML=T.lookFound.html}
   hydrate($('#v-tryon'));
 }
 async function loadPeople(){
