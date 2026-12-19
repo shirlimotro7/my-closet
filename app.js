@@ -75,7 +75,7 @@ function friendly(e){const m=String(e?.message||e);
   if(/API key not valid|API_KEY_INVALID/i.test(m))return'המפתח לא תקין. בדקי אותו בהגדרות.';
   if(/limit: ?0\b/i.test(m))return'המודל הזה לא כלול במסלול החינמי של החשבון שלך. צריך להפעיל חיוב (Set up billing) ב-Google AI Studio. ('+m.slice(0,90)+')';
   if(/quota|RESOURCE_EXHAUSTED|429/i.test(m))return'Google חסמה זמנית: הגעת למגבלת הבקשות של המסלול החינמי, או שצריך להפעיל חיוב ב-Google AI Studio. נסי שוב בעוד דקה. ('+m.slice(0,90)+')';
-  if(/billing/i.test(m))return'כדי ליצור תמונות צריך להפעיל חיוב (Billing) בחשבון Google AI Studio.';
+  if(/billing/i.test(m))return'Google מבקשת חיוב פעיל (Billing) בפרויקט של המפתח כדי ליצור תמונות. בודקים ב-aistudio.google.com ← API keys שליד הפרויקט כתוב Paid ולא Free. (הודעת Google: '+m.slice(0,160)+')';
   if(/SAFETY|blocked/i.test(m))return'Gemini חסם את הבקשה הזו. נסי תמונה אחרת.';
   if(/Failed to fetch|NetworkError/i.test(m))return'אין חיבור לאינטרנט, או ש-Google לא זמין כרגע.';
   if(/NO_KEY/.test(m))return'צריך להכניס מפתח API בהגדרות.';
