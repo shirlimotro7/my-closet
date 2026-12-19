@@ -34,6 +34,8 @@ const heDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).
 const daysSince=s=>{if(!s)return Infinity;const[y,m,d]=s.split('-').map(Number);return Math.floor((Date.now()-new Date(y,m-1,d))/864e5)};
 const httpsOnly=u=>/^https:\/\//i.test(u||'')?u:'';
 let tt;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);if(m)tt=setTimeout(()=>t.textContent='',3500)}
+const KEYMSG='כדי להתחיל, <a href="#settings">מדביקים את מפתח ה-API של Gemini בהגדרות</a>.';
+const bannerOff=()=>banner(S.settings.key?'':KEYMSG);
 function banner(html){$('#banner').innerHTML=html;$('#bannerWrap').hidden=!html}
 function confirmBtn(btn,fn){if(btn.dataset.sure){delete btn.dataset.sure;fn();return}const o=btn.textContent;btn.dataset.sure=1;btn.textContent='בטוחה? לחצי שוב';setTimeout(()=>{if(btn.dataset.sure){delete btn.dataset.sure;btn.textContent=o}},3500)}
 const opts=(list,first)=>(first?`<option value="">${esc(first)}</option>`:'')+list.map(x=>`<option>${esc(x)}</option>`).join('');
@@ -42,14 +44,19 @@ const busy=m=>`<div class="box"><p class="st">${esc(m)}</p><div class="bar"><i><
 /* ======================= storage (IndexedDB) ======================= */
 const STORES_DB=['items','boards','wear','blobs','kv'];
 let dbp=null;
-function idb(){return dbp||=new Promise((res,rej)=>{const r=indexedDB.open('my-closet',1);r.onupgradeneeded=()=>{for(const s of STORES_DB)if(!r.result.objectStoreNames.contains(s))r.result.createObjectStore(s)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function idbNamed(name){return new Promise((res,rej)=>{const r=indexedDB.open(name,1);r.onupgradeneeded=()=>{for(const s of STORES_DB)if(!r.result.objectStoreNames.contains(s))r.result.createObjectStore(s)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function idb(){return dbp||=idbNamed(CLOUD.dbName())}
 async function tx(store,mode,fn){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));t.oncomplete=()=>res(q&&'result' in q?q.result:undefined);t.onerror=t.onabort=()=>rej(t.error)})}
 const dget=(s,k)=>tx(s,'readonly',o=>o.get(k));
-const dput=(s,k,v)=>tx(s,'readwrite',o=>o.put(v,k));
-const ddel=(s,k)=>tx(s,'readwrite',o=>o.delete(k));
+const rput=(s,k,v)=>tx(s,'readwrite',o=>o.put(v,k));
+const rdel=(s,k)=>tx(s,'readwrite',o=>o.delete(k));
+const dput=async(s,k,v)=>{const r=await rput(s,k,v);CLOUD.put(s,k);return r};
+const ddel=async(s,k)=>{const r=await rdel(s,k);CLOUD.del(s,k);return r};
 const dall=s=>tx(s,'readonly',o=>o.getAll());
 const dkeys=s=>tx(s,'readonly',o=>o.getAllKeys());
 const urls=new Map();
+const RAW={get:(s,k)=>dget(s,k),put:rput,del:rdel,keys:s=>dkeys(s)};
+CLOUD.setLocal(RAW);
 async function putBlob(b){const id=newId();const plain=b instanceof File?new Blob([await b.arrayBuffer()],{type:b.type||'image/jpeg'}):b;await dput('blobs',id,plain);return id}
 async function blobUrl(id){if(!id)return'';if(urls.has(id))return urls.get(id);const b=await dget('blobs',id);if(!b)return'';const u=URL.createObjectURL(b);urls.set(id,u);return u}
 async function hydrate(root=document){for(const im of root.querySelectorAll('img[data-blob]')){const id=im.dataset.blob;im.removeAttribute('data-blob');im.src=await blobUrl(id)}}
@@ -774,7 +781,82 @@ $('#restore').addEventListener('change',async e=>{
   catch{$('#bkMsg').textContent='הקובץ הזה לא גיבוי של הארון.'}
 });
 
+/* ======================= account ======================= */
+function renderAccount(){
+  const u=CLOUD.user(),box=$('#acct');if(!box)return;
+  if(!CLOUD.enabled){box.hidden=true;return}
+  box.hidden=false;
+  $('#acctBody').innerHTML=u&&CLOUD.uid?`<div class="who">${u.photoURL?`<img src="${esc(u.photoURL)}" alt="" referrerpolicy="no-referrer">`:''}<div><b>${esc(u.displayName||'')}</b><span class="small muted">${esc(u.email||'')}</span></div></div>
+    <p class="small">הארון שלך נשמר בחשבון ומסתנכרן בין המכשירים שלך.${CLOUD.pending()?` ${CLOUD.pending()} שינויים מחכים לחיבור לאינטרנט.`:''}</p>
+    <p class="small">מפתח ה-Gemini לא נשמר בחשבון, רק במכשיר. בכל מכשיר חדש מדביקים אותו שוב.</p>
+    <div class="row"><button id="syncNow">סנכרון עכשיו</button><button class="danger" id="logout">התנתקות</button></div>`
+  :`<p class="small">כרגע הארון נשמר רק במכשיר הזה. כשמתחברים עם Google, הארון נשמר בחשבון שלך ואפשר לפתוח אותו מכל מכשיר.</p>
+    <div class="row"><button class="primary gbtn" data-login>התחברות עם Google</button></div>`;
+}
+async function doLogin(b){
+  if(b)b.disabled=true;
+  try{const u=await CLOUD.signIn();if(u){localStorage.removeItem('closet-guest');location.reload()}}
+  catch(e){const c=e?.code||'';toast(/popup-closed|cancelled/.test(c)?'ההתחברות בוטלה':/unauthorized-domain/.test(c)?'הדומיין לא מאושר ב-Firebase (Authorized domains).':'ההתחברות נכשלה: '+(c||e?.message||e));if(b)b.disabled=false}
+}
+document.addEventListener('click',async e=>{
+  const l=e.target.closest('[data-login]');if(l){doLogin(l);return}
+  if(e.target.closest('[data-guest]')){localStorage.setItem('closet-guest','1');closeSheet();return}
+  if(e.target.closest('#logout')){if(!confirm('להתנתק? הארון נשאר שמור בחשבון.'))return;const uid=await CLOUD.signOut();
+    if(!CLOUD.pending())await new Promise(r=>{const q=indexedDB.deleteDatabase('my-closet-'+uid);q.onsuccess=q.onerror=q.onblocked=()=>r()});
+    localStorage.setItem('closet-guest','1');location.hash='';location.reload()}
+  if(e.target.closest('#syncNow')){const b=e.target.closest('#syncNow');b.disabled=true;try{await syncDown(true);toast('מסונכרן')}catch(err){toast('אין חיבור. ננסה שוב אחר כך.')}b.disabled=false}
+});
+function welcome(){
+  openSheet(`<div class="sheethead"><h2>ברוכה הבאה לארון שלי</h2><button data-close data-guest>סגירה</button></div>
+  <p>מתחברים עם חשבון Google, והארון שלך נשמר בחשבון: הבגדים, הלוקים והיומן, מכל מכשיר.</p>
+  <div class="row"><button class="primary gbtn" data-login>התחברות עם Google</button></div>
+  <p class="small muted">מהחשבון נשמרים רק השם, האימייל ותמונת הפרופיל.</p>
+  <div class="row"><button data-guest>המשך בלי חשבון (נשמר רק במכשיר)</button></div>`);
+}
+async function copyGuest(){
+  const g=await idbNamed('my-closet');
+  const all=st=>new Promise((res,rej)=>{const t=g.transaction(st,'readonly'),o=t.objectStore(st),ks=o.getAllKeys(),vs=o.getAll();t.oncomplete=()=>res(ks.result.map((k,i)=>[k,vs.result[i]]));t.onerror=()=>rej(t.error)});
+  for(const st of STORES_DB)for(const[k,v]of await all(st))await rput(st,k,v);
+  g.close();
+}
+async function guestHasItems(){try{const g=await idbNamed('my-closet');const n=await new Promise(r=>{const q=g.transaction('items','readonly').objectStore('items').count();q.onsuccess=()=>r(q.result);q.onerror=()=>r(0)});g.close();return n}catch{return 0}}
+let lastSync=0;
+async function syncDown(force){
+  if(!CLOUD.uid)return;
+  if(!force&&Date.now()-lastSync<60000)return;lastSync=Date.now();
+  await CLOUD.flush();
+  const ok=await CLOUD.pull(RAW,(n,t)=>{if(t>3)banner(`מורידה תמונות מהחשבון… ${n}/${t}`)});
+  if(ok){await readAll();bannerOff()}
+}
+async function startCloud(){
+  if(!CLOUD.enabled)return;
+  CLOUD.init().then(renderAccount).catch(()=>{});
+  if(!CLOUD.uid){if(!localStorage.getItem('closet-guest'))welcome();return}
+  try{
+    await CLOUD.init();
+    const u=CLOUD.user();
+    if(!u||u.uid!==CLOUD.uid){localStorage.removeItem('closet-uid');location.reload();return}
+    if(CLOUD.isNew()){
+      CLOUD.clearNew();
+      const n=await guestHasItems();
+      if(n&&confirm(`יש במכשיר הזה ארון עם ${n} פריטים. להעביר אותו לחשבון שלך?`)){banner('מעבירה את הארון לחשבון…');await copyGuest();await readAll();await CLOUD.uploadAll(RAW);bannerOff();toast('הארון הועבר לחשבון');return}
+    }
+    banner('מסנכרנת עם החשבון…');await syncDown(true);bannerOff();
+  }catch(err){bannerOff();toast('אין חיבור לחשבון כרגע. עובדים מהמכשיר, והשינויים יישלחו אחר כך.')}
+  renderAccount();
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncDown().catch(()=>{});else CLOUD.flush().catch(()=>{})});
+addEventListener('online',()=>CLOUD.flush().catch(()=>{}));
+
 /* ======================= start ======================= */
+async function readAll(){
+  [S.items,S.boards,S.wear]=await Promise.all([dall('items'),dall('boards'),dall('wear')]);
+  S.items.sort((a,b)=>num(b.created)-num(a.created));
+  S.profile={...PROFILE0,...(await dget('kv','profile')||{})};
+  S.settings={...S.settings,...(await dget('kv','settings')||{})};
+  T.me=await dget('kv','me')||'';T.list=arr(await dget('kv','tryons'));
+  fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();
+}
 async function load(){
   [S.items,S.boards,S.wear]=await Promise.all([dall('items'),dall('boards'),dall('wear')]);
   S.items.sort((a,b)=>num(b.created)-num(a.created));
@@ -785,10 +867,10 @@ async function load(){
   if(S.settings.mText)$('#mText').innerHTML=`<option>${esc(S.settings.mText)}</option>`;
   T.me=await dget('kv','me')||'';T.list=arr(await dget('kv','tryons'));
   fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();
-  if(!S.settings.key){banner('ברוכה הבאה! כדי להתחיל, <a href="#settings">מדביקים את מפתח ה-API של Gemini בהגדרות</a>.');if(!location.hash)location.hash='settings'}
+  if(!S.settings.key){banner(KEYMSG);if(!location.hash)location.hash='settings'}
   else loadModels().catch(()=>{});
 }
 route();
-load().catch(err=>banner('לא הצלחתי לפתוח את האחסון בדפדפן: '+esc(err?.message||err)));
+load().then(startCloud).catch(err=>banner('לא הצלחתי לפתוח את האחסון בדפדפן: '+esc(err?.message||err)));
 navigator.storage?.persist?.().catch(()=>{});
 }
