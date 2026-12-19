@@ -524,20 +524,53 @@ $('#back').onclick=()=>{flushSave();cur=null;$('#editor').hidden=true;$('#boardL
 $('#delBoard').onclick=e=>confirmBtn(e.currentTarget,async()=>{const b=cur;clearTimeout(saveT);cur=null;await ddel('boards',b.id);S.boards=S.boards.filter(x=>x.id!==b.id);$('#editor').hidden=true;$('#boardList').hidden=false;renderBoards()});
 const stage=$('#stage');
 function drawStage(){stage.style.background=hex(cur.bg);stage.innerHTML=stageHTML(cur,sel);hydrate(stage);showSel()}
-function showSel(){const e=cur?.elements.find(x=>x.id===sel);$('#selbar').hidden=!e;const t=$('#selText');t.hidden=!(e&&e.kind==='text');if(e&&e.kind==='text'&&document.activeElement!==t)t.value=e.text;$$('#stage .el').forEach(x=>x.classList.toggle('sel',x.dataset.el===sel))}
+function showSel(){const e=cur?.elements.find(x=>x.id===sel);$('#selbar').hidden=!e;const t=$('#selText');t.hidden=!(e&&e.kind==='text');if(e&&e.kind==='text'&&document.activeElement!==t)t.value=e.text;$$('#stage .el').forEach(x=>{x.classList.toggle('sel',x.dataset.el===sel);x.querySelector('.handle')?.remove();if(x.dataset.el===sel)x.insertAdjacentHTML('beforeend','<span class="handle" aria-hidden="true"></span>')});syncSize()}
 let saveT,chain=Promise.resolve();
 function saveSoon(ms=500){clearTimeout(saveT);saveT=setTimeout(flushSave,ms)}
 function flushSave(){clearTimeout(saveT);if(!cur)return;cur.updated=Date.now();const b=structuredClone(cur);chain=chain.then(()=>saveBoard(b)).catch(e=>toast('השמירה נכשלה'))}
+// gestures: drag to move, pinch (two fingers) to resize and rotate, corner handle to resize
+const ptrs=new Map();let gest=null;
+const selIt=()=>cur?.elements.find(x=>x.id===sel);
+const selEl=()=>stage.querySelector(`[data-el="${CSS.escape(sel||'')}"]`);
+function applyEl(it,el=selEl()){if(!el)return;el.style.left=it.x+'%';el.style.top=it.y+'%';el.style.width=it.w+'%';el.style.transform=`rotate(${num(it.rot)}deg)`;if(it.kind==='text')el.style.fontSize=(num(it.size)||6)+'cqw';syncSize()}
+function setSize(it,w){w=Math.max(5,Math.min(150,w));const k=w/num(it.w||w);if(it.kind==='text')it.size=Math.max(1.5,num(it.size||6)*k);
+  const cx=num(it.x)+num(it.w)/2;it.w=Math.round(w*10)/10;it.x=Math.round((cx-it.w/2)*10)/10}
+function startGesture(mode){
+  const it=selIt(),r=stage.getBoundingClientRect(),P=[...ptrs.values()];
+  if(!it||!P.length){gest=null;return}
+  const base={it,r,x:num(it.x),y:num(it.y),w:num(it.w),size:num(it.size||6),rot:num(it.rot),moved:false};
+  if(P.length>=2){const[a,b]=P;gest={...base,mode:'pinch',d:Math.hypot(b.x-a.x,b.y-a.y)||1,ang:Math.atan2(b.y-a.y,b.x-a.x),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}}
+  else gest={...base,mode,sx:P[0].x,sy:P[0].y};
+  dragging=true;
+}
 stage.addEventListener('pointerdown',e=>{
-  const el=e.target.closest('.el');if(!el){sel=null;showSel();return}
-  const it=cur.elements.find(x=>x.id===el.dataset.el);if(!it)return;
-  sel=it.id;showSel();e.preventDefault();
-  const r=stage.getBoundingClientRect(),sx=e.clientX,sy=e.clientY,ox=num(it.x),oy=num(it.y);let moved=false;
-  el.setPointerCapture?.(e.pointerId);dragging=true;
-  const mv=ev=>{moved=true;it.x=Math.round((ox+(ev.clientX-sx)/r.width*100)*10)/10;it.y=Math.round((oy+(ev.clientY-sy)/r.height*100)*10)/10;el.style.left=it.x+'%';el.style.top=it.y+'%'};
-  const up=()=>{dragging=false;el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up);if(moved)saveSoon()};
-  el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+  const h=e.target.closest('.handle'),el=e.target.closest('.el');
+  if(!el&&!ptrs.size){sel=null;showSel();return}
+  if(el&&!ptrs.size&&el.dataset.el!==sel){sel=el.dataset.el;showSel()}
+  if(!selIt())return;
+  e.preventDefault();ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});try{stage.setPointerCapture(e.pointerId)}catch{}
+  startGesture(h?'resize':'move');
 });
+stage.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId)||!gest)return;
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const g=gest,it=g.it,W=g.r.width,H=g.r.height,P=[...ptrs.values()];g.moved=true;
+  if(g.mode==='pinch'&&P.length>=2){const[a,b]=P,d=Math.hypot(b.x-a.x,b.y-a.y),ang=Math.atan2(b.y-a.y,b.x-a.x);
+    it.w=g.w;it.x=g.x;it.size=g.size;setSize(it,g.w*d/g.d);
+    it.rot=Math.round(g.rot+(ang-g.ang)*180/Math.PI);
+    it.x=Math.round((it.x+((a.x+b.x)/2-g.cx)/W*100)*10)/10;it.y=Math.round((g.y+((a.y+b.y)/2-g.cy)/H*100)*10)/10}
+  else if(g.mode==='resize'){it.w=g.w;it.x=g.x;it.size=g.size;const dx=e.clientX-g.sx,dy=e.clientY-g.sy;setSize(it,g.w+(dx+dy)/W*100*.75);it.x=g.x}
+  else if(g.mode==='move'){it.x=Math.round((g.x+(e.clientX-g.sx)/W*100)*10)/10;it.y=Math.round((g.y+(e.clientY-g.sy)/H*100)*10)/10}
+  applyEl(it);
+});
+function endPtr(e){if(!ptrs.delete(e.pointerId))return;const moved=gest?.moved;
+  if(ptrs.size)startGesture('move');else{gest=null;dragging=false}
+  if(moved)saveSoon()}
+stage.addEventListener('pointerup',endPtr);stage.addEventListener('pointercancel',endPtr);
+// mouse wheel resizes on a computer
+stage.addEventListener('wheel',e=>{const it=selIt();if(!it||!e.target.closest('.el'))return;e.preventDefault();setSize(it,num(it.w)*(e.deltaY<0?1.06:1/1.06));applyEl(it);saveSoon(600)},{passive:false});
+function syncSize(){const it=selIt(),s=$('#selSize');if(it&&s&&document.activeElement!==s)s.value=Math.round(num(it.w))}
+$('#selSize').addEventListener('input',e=>{const it=selIt();if(!it)return;setSize(it,+e.target.value);applyEl(it);saveSoon(600)});
 $('#selbar').addEventListener('click',e=>{
   const a=e.target.closest('[data-act]')?.dataset.act;const it=cur?.elements.find(x=>x.id===sel);if(!a||!it)return;
   const zs=cur.elements.map(x=>num(x.z));
