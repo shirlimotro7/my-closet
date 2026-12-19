@@ -353,3 +353,16 @@ select option{background:var(--paper);color:var(--ink)}
 .ilres,.ilp{display:grid;gap:8px}.ilp:empty{display:none}
 .zlogo{background:#000!important;color:#fff!important;font-family:Didot,"Bodoni 72",Georgia,serif!important;letter-spacing:2px;font-size:17px!important}
 .xhide{display:none!important}.moreres{width:100%;margin:6px 0;color:var(--acc2);border-color:var(--acc)}.pmore .ilres{display:grid;gap:8px}
+
+/* fitting room: two choices that open their own panel */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:4px 0 6px}
+.mode{display:grid;justify-items:center;gap:2px;padding:14px 8px;min-height:104px;border-radius:20px;border:1.5px solid var(--line);background:var(--paper);text-align:center;white-space:normal}
+.mode .mi{font-size:28px;line-height:1}.mode b{font-size:15px}.mode small{font-size:12px;color:var(--mute);font-weight:400}
+.mode[aria-expanded=true]{border-color:transparent;background:var(--grad);color:#fff;box-shadow:0 8px 24px -10px rgba(255,61,154,.8)}.mode[aria-expanded=true] small{color:rgba(255,255,255,.85)}
+.modepanel{display:grid;gap:10px;padding:14px;margin-top:4px;border-radius:18px;background:var(--soft);animation:drop .22s ease-out}
+.modepanel[hidden]{display:none}
+@keyframes drop{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.tips summary{cursor:pointer;color:var(--mute);font-size:13px}
+.mebar{gap:8px;flex-wrap:wrap}.mebar button{min-height:36px;font-size:13px;padding:0 12px}
+
+img.noimg{background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9a7d8' stroke-width='1.6'%3E%3Crect x='3' y='5' width='18' height='14' rx='3'/%3E%3Ccircle cx='9' cy='10' r='2'/%3E%3Cpath d='M21 16l-5-5-8 8'/%3E%3C/svg%3E") center/34px no-repeat;min-height:90px}

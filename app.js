@@ -61,8 +61,9 @@ const urls=new Map();
 const RAW={get:(s,k)=>dget(s,k),put:rput,del:rdel,keys:s=>dkeys(s)};
 CLOUD.setLocal(RAW);
 async function putBlob(b){const id=newId();const plain=b instanceof File?new Blob([await b.arrayBuffer()],{type:b.type||'image/jpeg'}):b;await dput('blobs',id,plain);return id}
-async function blobUrl(id){if(!id)return'';if(urls.has(id))return urls.get(id);const b=await dget('blobs',id);if(!b)return'';const u=URL.createObjectURL(b);urls.set(id,u);return u}
-async function hydrate(root=document){for(const im of root.querySelectorAll('img[data-blob]')){const id=im.dataset.blob;im.removeAttribute('data-blob');im.src=await blobUrl(id)}}
+const fetching=new Map();
+async function blobUrl(id){if(!id)return'';if(urls.has(id))return urls.get(id);let b=await dget('blobs',id);if(!b&&CLOUD.uid){if(!fetching.has(id))fetching.set(id,CLOUD.getBlob(id).finally(()=>setTimeout(()=>fetching.delete(id),60000)));b=await fetching.get(id)}if(!b)return'';const u=URL.createObjectURL(b);urls.set(id,u);return u}
+async function hydrate(root=document){await Promise.all([...root.querySelectorAll('img[data-blob]')].map(async im=>{const id=im.dataset.blob;im.removeAttribute('data-blob');const u=await blobUrl(id);if(u)im.src=u;else im.classList.add('noimg')}))}
 
 /* ======================= state ======================= */
 const S={items:[],boards:[],wear:[],profile:{...PROFILE0},settings:{key:'',mImage:'',mText:'',images:0,textCalls:0},f:{cat:'',q:'',season:'',occ:'',sort:'new'},anchor:null};
@@ -913,7 +914,7 @@ function renderTry(){
   const cur=T.people.find(x=>x.img===T.me);
   $('#people').innerHTML=T.people.map(x=>`<button class="person" data-person="${esc(x.img)}" aria-pressed="${x.img===T.me}"><span class="arch"><img data-blob="${esc(x.img)}" alt=""></span><small>${esc(x.name)}</small></button>`).join('')
     +`<label class="person add"><span class="arch"><b>+</b></span><small>הוספת דמות</small><input id="meFile" type="file" accept="image/*" class="hidefile"></label>`;
-  $('#meBox').innerHTML=cur?`<div class="mirror"><img data-blob="${esc(cur.img)}" alt="${esc(cur.name)}"></div><div class="row center"><b>מודדים על: ${esc(cur.name)}</b><button data-prename>שינוי שם</button><button class="danger" data-pdel>מחיקה</button></div>`
+  $('#meBox').innerHTML=cur?`<div class="row center mebar"><b>מודדים על: ${esc(cur.name)}</b><button data-prename>שינוי שם</button><button class="danger" data-pdel>מחיקה</button></div>`
     :'<p class="muted small">עוד אין דמויות. מוסיפים תמונה של כל הגוף.</p>';
   T.sel=T.sel.filter(id=>S.items.some(i=>i.id===id));
   $('#trySel').innerHTML=T.sel.length?T.sel.map(id=>{const it=S.items.find(i=>i.id===id);return`<span class="card">${tile(it)}<small>${esc(it.name)}</small><button class="x" data-unsel="${esc(id)}" aria-label="הסרה">×</button></span>`}).join(''):'<p class="muted small">לא נבחרו בגדים.</p>';
@@ -986,7 +987,9 @@ async function runTry(ids,note){
   go.disabled=false;
 }
 // look from an inspiration photo (Pinterest, Instagram…)
-function setLook(blob,id=''){if(T.look)URL.revokeObjectURL(T.look.url);T.look={blob,id,url:URL.createObjectURL(blob)};renderTry()}
+function setLook(blob,id=''){if(T.look)URL.revokeObjectURL(T.look.url);T.look={blob,id,url:URL.createObjectURL(blob)};openMode('look');renderTry()}
+function openMode(m,toggle){['closet','look'].forEach(k=>{const on=k===m&&!(toggle&&!$('#mode-'+k).hidden);$('#mode-'+k).hidden=!on;document.querySelector(`[data-mode="${k}"]`).setAttribute('aria-expanded',on)})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)openMode(b.dataset.mode,true)});
 $('#lookFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const c=await blobCanvas(f,1600);setLook(await toBlob(c,'image/jpeg',.9))});
 function lookPrompt(note){
   return`You are a virtual fitting room. Image 1 is a photo of a real person. Image 2 is an inspiration photo of an outfit (for example from Pinterest), worn by someone else.
@@ -1020,7 +1023,7 @@ document.addEventListener('click',async e=>{
   if(tf){const r=T.list.find(x=>x.id===tf.dataset.tfind);const b=r&&await dget('blobs',r.look);if(!b){toast('תמונת הלוק כבר לא שמורה');return}findInto(tf.closest('.tryitem,.lookpage').querySelector('.tfound'),b,r.note||'',tf);return}
   const d=e.target.closest('[data-tdel]'),sh=e.target.closest('[data-tshare]'),ag=e.target.closest('[data-tagain]');
   if(d){const r=T.list.find(x=>x.id===d.dataset.tdel);if(!r||!confirm('למחוק את המדידה?'))return;T.list=T.list.filter(x=>x!==r);await dput('kv','tryons',T.list);if(T.finds[r.id]){delete T.finds[r.id];dput('kv','tryfinds',T.finds)}ddel('blobs',r.img);if(r.look&&!T.list.some(x=>x.look===r.look)&&T.look?.id!==r.look)ddel('blobs',r.look);if(e.target.closest('.lookpage'))closeSheet();renderTry()}
-  if(ag){if(e.target.closest('.lookpage')){closeSheet();location.hash='tryon'}const r=T.list.find(x=>x.id===ag.dataset.tagain);if(r&&r.me&&T.people.some(x=>x.img===r.me)&&r.me!==T.me)await choosePerson(r.me);if(r&&r.look){const b=await dget('blobs',r.look);if(b){setLook(b,r.look);$('#lookNote').value=r.note||'';runLook()}return}if(r){T.sel=arr(r.itemIds).filter(id=>S.items.some(i=>i.id===id));$('#tryNote').value=r.note||'';renderTry();runTry(T.sel,r.note||'')}}
+  if(ag){if(e.target.closest('.lookpage')){closeSheet();location.hash='tryon'}const r=T.list.find(x=>x.id===ag.dataset.tagain);if(r&&r.me&&T.people.some(x=>x.img===r.me)&&r.me!==T.me)await choosePerson(r.me);if(r&&r.look){const b=await dget('blobs',r.look);if(b){setLook(b,r.look);$('#lookNote').value=r.note||'';runLook()}return}if(r){T.sel=arr(r.itemIds).filter(id=>S.items.some(i=>i.id===id));openMode('closet');$('#tryNote').value=r.note||'';renderTry();runTry(T.sel,r.note||'')}}
   if(sh){const r=T.list.find(x=>x.id===sh.dataset.tshare);if(!r)return;const b=await dget('blobs',r.img);const file=new File([b],'try-on.'+(/png/.test(b.type)?'png':'jpg'),{type:b.type||'image/png'});
     if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]}).catch(()=>{});
     else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('התמונה ירדה למכשיר')}}
@@ -1207,7 +1210,7 @@ let lastSync=0;
 async function syncDown(force){
   if(!CLOUD.uid)return;
   if(!force&&Date.now()-lastSync<60000)return;lastSync=Date.now();
-  await CLOUD.flush();
+  await CLOUD.flush().catch(()=>{});
   const ok=await CLOUD.pull(RAW,(n,t)=>{if(t>3)banner(`מורידה תמונות מהחשבון… ${n}/${t}`)});
   if(ok){await readAll();bannerOff()}
 }

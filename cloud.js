@@ -65,12 +65,17 @@ window.CLOUD=(()=>{
     return flushing||=(async()=>{
       try{
         await init();if(!user||user.uid!==uid0||!LOCAL)return;
+        let err=null;
         for(const p of pendingList()){
-          const ref=fb.fs.doc(fb.db,'users',uid0,p.s,String(p.k));
-          if(p.op==='del')await fb.fs.deleteDoc(ref);
-          else{const v=await LOCAL.get(p.s,p.k);if(v===undefined){unmark(p.s,p.k,p.op);continue}await fb.fs.setDoc(ref,await encode(p.s,p.k,v))}
-          unmark(p.s,p.k,p.op);
+          // one failing doc must not hold back everything queued after it
+          try{
+            const ref=fb.fs.doc(fb.db,'users',uid0,p.s,String(p.k));
+            if(p.op==='del')await fb.fs.deleteDoc(ref);
+            else{const v=await LOCAL.get(p.s,p.k);if(v===undefined){unmark(p.s,p.k,p.op);continue}await fb.fs.setDoc(ref,await encode(p.s,p.k,v))}
+            unmark(p.s,p.k,p.op);
+          }catch(e){err=e;if(/unavailable|offline|network|unauthenticated|permission/i.test(String(e?.code||e?.message)))break}
         }
+        if(err)throw err;
       }finally{flushing=null}
     })();
   }
@@ -93,7 +98,11 @@ window.CLOUD=(()=>{
   async function encode(store,key,v){
     if(store==='blobs'){let b=v;if(b.size*1.37>=MAX)b=await shrink(b);return{type:b.type||'image/jpeg',data:await b64(b),at:Date.now()}}
     if(store==='kv'&&key==='settings'){v={...v};delete v.key}
-    return{json:JSON.stringify(v),at:Date.now()};
+    let json=JSON.stringify(v);
+    // saved searches can grow past the doc limit: keep the newest ones in the cloud copy
+    if(json.length>=MAX&&v&&typeof v==='object'&&!Array.isArray(v)){const o={...v},ks=Object.keys(o);while(json.length>=MAX&&ks.length){delete o[ks.shift()];json=JSON.stringify(o)}}
+    else if(json.length>=MAX&&Array.isArray(v)){let a=v.slice();while(json.length>=MAX&&a.length>1){a=a.slice(0,-1);json=JSON.stringify(a)}}
+    return{json,at:Date.now()};
   }
   const decode=(store,d)=>store==='blobs'?unb64(d.data,d.type):JSON.parse(d.json);
 
@@ -120,15 +129,24 @@ window.CLOUD=(()=>{
     }
     // fetch only the pictures this device does not have yet
     const have=new Set((await local.keys('blobs')).map(String));
-    const MK='closet-noblob-'+uid0;let miss;try{miss=new Set(JSON.parse(localStorage.getItem(MK)||'[]'))}catch{miss=new Set()}
-    const need=[...seen].filter(id=>!have.has(id)&&!docIds.has(id)&&!miss.has(id));let n=0;
+    // ids not found in the cloud are retried after a while (another device may still be uploading them)
+    const MK='closet-noblob2-'+uid0;let miss;try{miss=JSON.parse(localStorage.getItem(MK)||'{}')}catch{miss={}}
+    const now=Date.now(),fresh=id=>miss[id]&&now-miss[id]<30*60000;
+    const need=[...seen].filter(id=>!have.has(id)&&!docIds.has(id)&&!fresh(id));let n=0;
     for(const id of need){
-      const s=await fb.fs.getDoc(fb.fs.doc(fb.db,'users',uid0,'blobs',id));
-      if(s.exists())await local.put('blobs',id,decode('blobs',s.data()));else miss.add(id);
+      try{const s=await fb.fs.getDoc(fb.fs.doc(fb.db,'users',uid0,'blobs',id));
+        if(s.exists()){await local.put('blobs',id,decode('blobs',s.data()));delete miss[id]}else miss[id]=now}catch{}
       onProgress?.(++n,need.length);
     }
-    localStorage.setItem(MK,JSON.stringify([...miss].slice(-3000)));
+    localStorage.setItem(MK,JSON.stringify(Object.fromEntries(Object.entries(miss).slice(-3000))));
     return true;
+  }
+  // one picture on demand (when the screen shows an image this device doesn't have)
+  async function getBlob(id){
+    if(!CONFIG||!uid0)return null;
+    try{await init();if(!user||user.uid!==uid0)return null;
+      const s=await fb.fs.getDoc(fb.fs.doc(fb.db,'users',uid0,'blobs',String(id)));
+      if(!s.exists())return null;const b=decode('blobs',s.data());await LOCAL?.put?.('blobs',id,b);return b}catch{return null}
   }
   const ID=/^[0-9a-z]{8,16}$/;
   function collect(v,out){if(typeof v==='string'){if(ID.test(v))out.add(v)}else if(Array.isArray(v))v.forEach(x=>collect(x,out));else if(v&&typeof v==='object')Object.values(v).forEach(x=>collect(x,out))}
@@ -142,7 +160,7 @@ window.CLOUD=(()=>{
   return{
     enabled:!!CONFIG,uid:uid0,
     dbName:()=>uid0?'my-closet-'+uid0:'my-closet',
-    init,signIn,signOut,flush,pull,uploadAll,put,del,
+    init,signIn,signOut,flush,pull,uploadAll,put,del,getBlob,
     setLocal:l=>{LOCAL=l},
     user:()=>user,
     pending:()=>pendingList().length,

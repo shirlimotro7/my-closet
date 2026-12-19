@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700;800&family=Frank+Ruhl+Libre:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=52">
+<link rel="stylesheet" href="style.css?v=53">
 </head>
 <body>
 <header class="top">
@@ -214,26 +214,31 @@
       <h3>על מי מודדים?</h3>
       <div class="people" id="people"></div>
       <div class="me" id="meBox"></div>
-      <p class="note">אפשר לשמור כמה דמויות (את, חברה, אמא) ולבחור בכל פעם על מי למדוד. הכי טוב: כל הגוף, עמידה ישרה, תאורה טובה. רק תמונות שלך, או של מי שהסכימה.</p>
+      <details class="tips"><summary>טיפים לתמונה טובה</summary><p class="note">אפשר לשמור כמה דמויות (את, חברה, אמא) ולבחור בכל פעם על מי למדוד. הכי טוב: כל הגוף, עמידה ישרה, תאורה טובה. רק תמונות שלך, או של מי שהסכימה.</p></details>
     </div>
     <div class="box">
-      <h3>מה למדוד</h3>
-      <div class="trysel" id="trySel"></div>
-      <div class="row"><button id="tryPick">בחירת בגדים מהארון</button></div>
-      <label>הערה (לא חובה)<input id="tryNote" placeholder="למשל: החולצה בתוך המכנסיים, מעיל פתוח"></label>
-      <div class="row"><button class="primary" id="tryGo">מדידה</button></div>
+      <h3>מה למדוד?</h3>
+      <div class="modes">
+        <button class="mode" data-mode="closet" aria-expanded="false"><span class="mi">👗</span><b>בחירה מהארון</b><small>בגדים שכבר יש לך</small></button>
+        <button class="mode" data-mode="look" aria-expanded="false"><span class="mi">📸</span><b>בחירה מרפרנס</b><small>תמונה מפינטרסט או אינסטגרם</small></button>
+      </div>
+      <div class="modepanel" id="mode-closet" hidden>
+        <div class="trysel" id="trySel"></div>
+        <div class="row"><button id="tryPick">בחירת בגדים מהארון</button></div>
+        <label>הערה (לא חובה)<input id="tryNote" placeholder="למשל: החולצה בתוך המכנסיים, מעיל פתוח"></label>
+        <div class="row"><button class="primary" id="tryGo">מדידה</button></div>
+        <div id="tryStatus"></div>
+      </div>
+      <div class="modepanel" id="mode-look" hidden>
+        <div class="me" id="lookBox"></div>
+        <label class="btn">העלאת תמונת רפרנס<input id="lookFile" type="file" accept="image/*" class="hidefile"></label>
+        <label>מה לקחת מהתמונה? (לא חובה)<input id="lookNote" placeholder="למשל: רק המעיל והמכנסיים, בלי התיק"></label>
+        <div class="row"><button class="primary" id="lookGo">תלבישי אותי בלוק הזה</button></div>
+        <div class="row"><button id="lookFind">חיפוש הבגדים באינטרנט</button><button id="lookLens">חיפוש לפי תמונה</button></div>
+        <div id="lookFound" class="tfound"></div>
+        <div id="lookStatus"></div>
+      </div>
       <p class="note">כל מדידה היא יצירת תמונה אחת ב-Gemini (בערך 4 סנט).</p>
-      <div id="tryStatus"></div>
-    </div>
-    <div class="box">
-      <h3>לוק מתמונה (פינטרסט, אינסטגרם)</h3>
-      <p class="muted small">מעלים צילום מסך של לוק שאהבת, ו-Gemini מלביש אותך בבגדים שבתמונה.</p>
-      <div class="me" id="lookBox"></div>
-      <label class="btn">בחירת תמונת לוק<input id="lookFile" type="file" accept="image/*" class="hidefile"></label>
-      <label>מה לקחת מהתמונה? (לא חובה)<input id="lookNote" placeholder="למשל: רק המעיל והמכנסיים, בלי התיק"></label>
-      <div class="row"><button class="primary" id="lookGo">תלבישי אותי בלוק הזה</button><button id="lookFind">חיפוש הבגדים באינטרנט</button><button id="lookLens">חיפוש לפי תמונה</button></div>
-      <div id="lookFound" class="tfound"></div>
-      <div id="lookStatus"></div>
     </div>
   </div>
   <div class="tryres" id="tryRes"></div>
@@ -278,7 +283,7 @@
       <p id="keyMsg" class="small"></p>
       <label>מודל ליצירת צילומי קטלוג<select id="mImage"></select></label>
       <label>מודל לתגיות ולסטייליסטית<select id="mText"></select></label>
-      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 52</p>
+      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 53</p>
     </div>
     <div class="box">
       <h2>שימוש</h2>
@@ -297,8 +302,8 @@
 
 <div class="overlay" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <div class="toast"><span id="toast"></span></div>
-<script src="firebase-config.js?v=52"></script>
-<script src="cloud.js?v=52"></script>
-<script src="app.js?v=52"></script>
+<script src="firebase-config.js?v=53"></script>
+<script src="cloud.js?v=53"></script>
+<script src="app.js?v=53"></script>
 </body>
 </html>
