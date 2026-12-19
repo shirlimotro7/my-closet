@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700;800&family=Frank+Ruhl+Libre:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=32">
+<link rel="stylesheet" href="style.css?v=34">
 </head>
 <body>
 <header class="top">
@@ -31,6 +31,7 @@
     <a href="#stylist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span>סטייליסטית</span></a>
     <a href="#boards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="9" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.6"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.6"/><rect x="3.5" y="15.5" width="7" height="5" rx="1.6"/></svg><span>לוקים</span></a>
     <a href="#tryon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 21V9a6 6 0 0 1 12 0v12z"/><path d="M4 21h16"/><path d="M9.5 9.5l2-2M9.5 13l4.5-4.5"/></svg><span>מדידה</span></a>
+    <a href="#shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/><path d="M12 17.3s-2.6-1.6-2.6-3.3a1.3 1.3 0 0 1 2.6-.4 1.3 1.3 0 0 1 2.6.4c0 1.7-2.6 3.3-2.6 3.3z"/></svg><span>קניות</span></a>
   </nav>
   <div class="hangers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </header>
@@ -240,6 +241,12 @@
 </section>
 
 <!-- ===== settings ===== -->
+<section id="v-shop" hidden>
+  <div class="head"><div><h2>רשימת קניות</h2><p class="muted">פריטים ששמרת מתוצאות החיפוש. אפשר לסנן לפי רשת, לפתוח לקנייה ולמחוק.</p></div></div>
+  <div class="chips" id="wishStores" role="group" aria-label="סינון לפי רשת"></div>
+  <div class="row wishbar"><b id="wishTotal"></b><button id="wishClear" class="danger">מחיקת הכל</button></div>
+  <div id="wishList" class="wishlist"></div>
+</section>
 <section id="v-settings" hidden>
   <div class="settings">
     <div class="box" id="acct" hidden>
@@ -271,7 +278,7 @@
       <p id="keyMsg" class="small"></p>
       <label>מודל ליצירת צילומי קטלוג<select id="mImage"></select></label>
       <label>מודל לתגיות ולסטייליסטית<select id="mText"></select></label>
-      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 32</p>
+      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 34</p>
     </div>
     <div class="box">
       <h2>שימוש</h2>
@@ -290,8 +297,8 @@
 
 <div class="overlay" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <div class="toast"><span id="toast"></span></div>
-<script src="firebase-config.js?v=32"></script>
-<script src="cloud.js?v=32"></script>
-<script src="app.js?v=32"></script>
+<script src="firebase-config.js?v=34"></script>
+<script src="cloud.js?v=34"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>

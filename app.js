@@ -209,7 +209,7 @@ const tile=(it,extra='')=>`<span class="tile">${extra}<img data-blob="${esc(it.i
 function wearStats(){const m={};for(const w of S.wear)for(const e of arr(w.entries))for(const id of arr(e.itemIds)){const o=m[id]||={n:0,last:''};o.n++;if(w.id>o.last)o.last=w.id}return m}
 
 /* ======================= routing ======================= */
-const VIEWS=['closet','add','today','stylist','boards','tryon','settings'];
+const VIEWS=['closet','add','today','stylist','boards','tryon','shop','settings'];
 function route(){const h=location.hash.slice(1);let v=VIEWS.includes(h)?h:'closet';
   VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);
   $$('#tabs a,.gear').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));
@@ -417,10 +417,42 @@ function dropResult(e){const x=e.target.closest('.prod .px');if(!x)return;if(e.t
   if(list&&!list.querySelector('.prod'))list.innerHTML='<p class="small muted">הסרת את כל התוצאות כאן. אפשר ללחוץ "חיפוש שוב".</p>';
   keepFind(box)}
 // add the X to every result card, including results saved before the X existed
-const addPX=root=>root.querySelectorAll?.('.prod').forEach(a=>{if(!a.querySelector(':scope > .px'))a.insertAdjacentHTML('afterbegin',PX)});
-try{addPX(document);new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1){if(n.matches('.prod')&&!n.querySelector(':scope > .px'))n.insertAdjacentHTML('afterbegin',PX);else addPX(n)}}).observe(document.body,{childList:true,subtree:true})}catch{}
+const addPX=root=>{root.querySelectorAll?.('.prod').forEach(a=>{if(!a.querySelector(':scope > .px'))a.insertAdjacentHTML('afterbegin',PX);if(a.dataset.w&&!a.querySelector('[data-wish]'))a.querySelector('.ptxt')?.insertAdjacentHTML('beforeend',WB)});markWish(root)};
+try{addPX(document);new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1){addPX(n.matches('.prod')&&n.parentElement?n.parentElement:n)}}).observe(document.body,{childList:true,subtree:true})}catch{}
 document.addEventListener('click',dropResult,true);document.addEventListener('keydown',dropResult,true);
 const IL_BRANDS=/\b(zara|h&m|hm\.com|h and m|mango|pull ?& ?bear|pullandbear|bershka|stradivarius|massimo dutti|massimodutti|castro|fox|terminal ?x|renuar|golf)\b|זארה|מנגו|קסטרו|פוקס|ברשקה|טרמינל/i;
+/* ---- wishlist / shopping list ---- */
+const WB='<span class="pwish" role="button" tabindex="0" data-wish>♡ לרשימת הקניות</span>';
+let WL=[];
+const saveWL=()=>dput('kv','wishlist',WL);
+const inWL=d=>WL.find(w=>w.url&&w.url===d.url&&w.title===d.title);
+function markWish(root=document){root.querySelectorAll?.('[data-wish]').forEach(b=>{const a=b.closest('.prod');let d;try{d=JSON.parse(a?.dataset.w||'')}catch{return}const on=!!inWL(d);b.classList.toggle('on',on);b.textContent=on?'♥ ברשימת הקניות':'♡ לרשימת הקניות'})}
+function wishClick(e){const b=e.target.closest('.prod [data-wish]');if(!b)return;if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();e.stopPropagation();
+  const a=b.closest('.prod');let d;try{d=JSON.parse(a.dataset.w)}catch{return}
+  const had=inWL(d);
+  if(had){WL=WL.filter(w=>w!==had);toast('הוסר מרשימת הקניות')}
+  else{const im=a.querySelector('.pimg img');WL.unshift({id:newId(),...d,image:httpsOnly(im?.getAttribute('src')||''),at:Date.now()});toast('נוסף לרשימת הקניות 🛍️')}
+  saveWL();markWish();renderWish()}
+document.addEventListener('click',wishClick,true);document.addEventListener('keydown',wishClick,true);
+const WF={store:''};
+const priceNum=p=>{const m=String(p||'').replace(/,/g,'').match(/\d+(\.\d+)?/);return m?+m[0]:0};
+const curOf=p=>/\$|usd/i.test(p)?'$':/€|eur/i.test(p)?'€':/£|gbp/i.test(p)?'£':'₪';
+function renderWish(){
+  const box=$('#wishList');if(!box)return;
+  const stores=[...new Set(WL.map(w=>w.store||'אחר'))];
+  if(WF.store&&!stores.includes(WF.store))WF.store='';
+  $('#wishStores').innerHTML=WL.length?[['','הכל',WL.length],...stores.map(s=>[s,s,WL.filter(w=>(w.store||'אחר')===s).length])].map(([v,l,n])=>`<button class="chip" data-wstore="${esc(v)}" aria-pressed="${WF.store===v}">${esc(l)} (${n})</button>`).join(''):'';
+  const list=WL.filter(w=>!WF.store||(w.store||'אחר')===WF.store);
+  const tot={};list.forEach(w=>{const n=priceNum(w.price);if(n){const c=curOf(w.price);tot[c]=(tot[c]||0)+n}});
+  $('#wishTotal').textContent=Object.keys(tot).length?'סה״כ: '+Object.entries(tot).map(([c,n])=>c+Math.round(n).toLocaleString('he-IL')).join(' · '):'';
+  box.innerHTML=list.length?list.map(w=>`<div class="witem"><a class="wimg" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">${w.image?`<img src="${esc(w.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</a><div class="wtxt"><b>${w.region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(w.title)}</b><span>${esc([w.store,w.price].filter(Boolean).join(' · '))}</span><div class="row">${w.url?`<a class="btn primary" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">לקנייה</a>`:''}<button class="danger" data-wdel="${esc(w.id)}">מחיקה</button></div></div></div>`).join('')
+    :'<p class="muted">הרשימה ריקה. בתוצאות החיפוש לקנייה לוחצים "♡ לרשימת הקניות" והפריט יופיע כאן.</p>';
+}
+document.addEventListener('click',async e=>{
+  const f=e.target.closest('[data-wstore]');if(f){WF.store=f.dataset.wstore;renderWish();return}
+  const d=e.target.closest('[data-wdel]');if(d){WL=WL.filter(w=>w.id!==d.dataset.wdel);saveWL();renderWish();markWish();return}
+  if(e.target.closest('#wishClear')&&WL.length&&confirm(WF.store?`למחוק את כל הפריטים של ${WF.store}?`:'למחוק את כל רשימת הקניות?')){WL=WF.store?WL.filter(w=>(w.store||'אחר')!==WF.store):[];saveWL();renderWish();markWish()}
+});
 async function shop(target,q){
   const stores=storeList();const dept=q.dept||'women';const DW={women:'women',men:'men',kids:'kids'}[dept];
   const term=(q.query||q.name).toLowerCase().startsWith(DW)?(q.query||q.name):DW+' '+(q.query||q.name);
@@ -437,23 +469,28 @@ DEPARTMENT: ${{women:"women's clothing only. Never include products from the men
 `;
   const tail=`
 IN STOCK ONLY: skip any product whose page or search snippet says sold out, out of stock, unavailable, "אזל מהמלאי", "לא זמין" or "notify me when available", and skip old or archived listings. Prefer products whose result shows a current price or "add to cart". Set "stock" to "in" if the result shows it is available, "out" if sold out, "unknown" otherwise.
+LANGUAGE: write "title" in Hebrew or English only. Skip results whose page is in Arabic or on an Arabic/Middle-East store (for Shein never ar.shein.com, sa./ae./kw.shein.com or /ar/ pages; use il.shein.com or www.shein.com).
 Be quick: one or two searches are enough. Only include products you actually found. For "url" copy the product page link from the search results (or the store's search page for it); if none, "". Never invent a URL or a price; if unsure of the price use "".
 "why": one short Hebrew sentence on why it fits. Price with its currency (₪, $, €). "image": a direct product photo link if one appears in the results, else "".
 Reply with only JSON: {"products":[{"title":"","store":"","price":"","url":"","image":"","why":"","stock":"in"}]}`;
   const parts=[
     {el:target.querySelector('.pil'),region:'il',prompt:base+`Find up to 4 products from these stores on their Israeli websites: ${stores.map(s=>STORES[s]?`${s} (${STORES[s]})`:s).join(', ')}. If they have nothing suitable, other Israeli online stores are fine (including the Israeli websites of H&M, Mango, Stradivarius, Massimo Dutti, Renuar, Golf). Link to the Israeli site of the brand (e.g. hm.com/il, shop.mango.com/il), not the international one.`+tail},
-    {el:target.querySelector('.pintl'),region:'intl',prompt:base+`Find up to 3 products from Amazon (amazon.com) first, then international online stores that ship to Israel and have NO Israeli store or website, such as ASOS, Shein, Revolve, Nordstrom, Zalando or Net-a-Porter.
+    {el:target.querySelector('.pintl'),region:'intl',prompt:base+`Find up to 4 products. AMAZON FIRST: do a search limited to amazon.com (e.g. "site:amazon.com ${term}") and include 1-2 Amazon products (amazon.com/.../dp/... links) whenever any exist. Then add products from international online stores that ship to Israel and have NO Israeli store or website, such as ASOS, Shein, Revolve, Nordstrom, Zalando or Net-a-Porter.
 NEVER include brands that sell in Israel (Zara, H&M, Mango, Pull&Bear, Bershka, Stradivarius, Massimo Dutti, Castro, Fox, Terminal X, Renuar, Golf, American Eagle, Adidas, Nike): those belong to the Israel search, not abroad.`+tail}];
-  const fixUrl=(u,p)=>{u=String(u||'').trim();if(/^https?:\/\//i.test(u))return u.replace(/^http:/i,'https:');if(/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(u))return'https://'+u;return'https://www.google.com/search?q='+encodeURIComponent([p.title,p.store].filter(Boolean).join(' '))};
-  const card=(p,region)=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer" data-page="${/google\.com\/search/.test(p.url)?'':esc(httpsOnly(p.url))}">${PX}<span class="pimg">${httpsOnly(p.image)?`<img src="${esc(httpsOnly(p.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span><span class="ptxt"><b>${region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${esc(str(p.why,200))}</small></span></a>`;
+  const AR=/[\u0600-\u06FF]/;
+  const fixUrl=(u,p)=>{u=String(u||'').trim().replace(/^(https?:\/\/)(ar|sa|ae|kw|qa|om|bh|eg|ma|jo)\.shein\.com/i,'$1il.shein.com').replace(/(shein\.com)\/ar(\/|$)/i,'$1$2');if(/^https?:\/\//i.test(u))return u.replace(/^http:/i,'https:');if(/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(u))return'https://'+u;return'https://www.google.com/search?q='+encodeURIComponent([p.title,p.store].filter(Boolean).join(' '))};
+  const card=(p,region)=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer" data-page="${/google\.com\/search/.test(p.url)?'':esc(httpsOnly(p.url))}" data-w="${esc(JSON.stringify({title:str(p.title,120),store:str(p.store,40),price:str(p.price,30),url:httpsOnly(p.url),region}))}">${PX}<span class="pimg">${httpsOnly(p.image)?`<img src="${esc(httpsOnly(p.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span><span class="ptxt"><b>${region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${esc(str(p.why,200))}</small>${WB}</span></a>`;
+  const AMZ=`<a class="prod amz" href="${esc('https://www.amazon.com/s?k='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer"><span class="pimg amzlogo">amazon</span><span class="ptxt"><b><i class="reg">חו״ל</i>כל התוצאות באמזון</b><span>${esc(term)}</span><small>Gemini לא מצא מוצר ספציפי באמזון. כאן נפתח חיפוש באמזון עם המילים המדויקות.</small></span></a>`;
   const errs=[];let got=0;
   await Promise.all(parts.map(async x=>{
     try{
       const r=await askJSON(x.prompt,[],{search:true,fast:true});
-      const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)&&!(x.region==='intl'&&(IL_BRANDS.test(p.store||'')||IL_BRANDS.test(((p.url||'').match(/^https?:\/\/([^/]+)/i)||[])[1]||'')))&&!/^out/i.test(p.stock||'')&&!/sold ?out|out of stock|אזל/i.test((p.title||'')+' '+(p.why||'')+' '+(p.price||''))).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)}));
-      const src=arr(r.__sources).slice(0,4);got+=ps.length;
+      const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)&&!AR.test((p.title||'')+(p.store||''))&&!(x.region==='intl'&&(IL_BRANDS.test(p.store||'')||IL_BRANDS.test(((p.url||'').match(/^https?:\/\/([^/]+)/i)||[])[1]||'')))&&!/^out/i.test(p.stock||'')&&!/sold ?out|out of stock|אזל/i.test((p.title||'')+' '+(p.why||'')+' '+(p.price||''))).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)}));
+      const src=arr(r.__sources).filter(x=>!AR.test(x.title||'')).slice(0,4);got+=ps.length;
       x.el.innerHTML=ps.length?ps.map(p=>card(p,x.region)).join(''):src.map(s=>`<a class="prod" href="${esc(httpsOnly(s.url))}" target="_blank" rel="noopener noreferrer">${PX}<span class="ptxt"><b>${esc(str(s.title,80))}</b><small>דף שנמצא בחיפוש</small></span></a>`).join('');
-      got+=ps.length?0:src.length;prodImages(x.el);
+      got+=ps.length?0:src.length;
+      if(x.region==='intl'&&!ps.some(p=>/amazon\./i.test(p.url)))x.el.insertAdjacentHTML('beforeend',AMZ);
+      prodImages(x.el);
     }catch(err){errs.push(err);x.el.innerHTML=''}
     keepFind(target.closest('.tfound'));
   }));
@@ -467,7 +504,7 @@ async function ogImage(page){
   ogCache.set(page,p);return p;
 }
 async function prodImages(root){
-  for(const a of root.querySelectorAll('.prod')){
+  for(const a of root.querySelectorAll('.prod:not(.amz)')){
     const box=a.querySelector('.pimg');if(!box)continue;
     const fill=async()=>{const page=a.dataset.page;const u=page?await ogImage(page):'';if(u){box.innerHTML=`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;keepFind(a.closest('.tfound'));box.querySelector('img').onerror=()=>box.classList.add('none')}else box.classList.add('none')};
     const img=box.querySelector('img');
@@ -915,7 +952,7 @@ function renderUsage(){const n=S.settings.images|0;$('#usage').innerHTML=`<div><
 $('#backup').onclick=async()=>{
   $('#bkMsg').textContent='מכינה גיבוי…';
   const blobs={};for(const k of await dkeys('blobs')){const b=await dget('blobs',k);blobs[k]={type:b.type,data:await b64Of(b)}}
-  const data={app:'my-closet',v:1,at:new Date().toISOString(),items:S.items,boards:S.boards,wear:S.wear,profile:S.profile,me:T.me,people:T.people,tryons:T.list,blobs};
+  const data={app:'my-closet',v:1,at:new Date().toISOString(),items:S.items,boards:S.boards,wear:S.wear,profile:S.profile,me:T.me,people:T.people,tryons:T.list,wishlist:WL,blobs};
   const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
   const name=`closet-backup-${today()}.json`,file=new File([blob],name,{type:'application/json'});
   if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]}).catch(()=>{});
@@ -933,6 +970,7 @@ $('#restore').addEventListener('change',async e=>{
     if(d.me)await dput('kv','me',d.me);
     if(Array.isArray(d.people))await dput('kv','people',d.people);
     if(Array.isArray(d.tryons))await dput('kv','tryons',d.tryons);
+    if(Array.isArray(d.wishlist))await dput('kv','wishlist',d.wishlist);
     await load();$('#bkMsg').textContent='השחזור הושלם.';}
   catch{$('#bkMsg').textContent='הקובץ הזה לא גיבוי של הארון.'}
 });
@@ -1013,7 +1051,8 @@ async function readAll(){
   S.profile={...PROFILE0,...(await dget('kv','profile')||{})};
   S.settings={...S.settings,...(await dget('kv','settings')||{})};
   await loadPeople();T.list=arr(await dget('kv','tryons'));T.finds=await dget('kv','tryfinds')||{};
-  fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();
+  WL=arr(await dget('kv','wishlist'));
+  fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();renderWish();markWish();
 }
 async function load(){
   [S.items,S.boards,S.wear]=await Promise.all([dall('items'),dall('boards'),dall('wear')]);
@@ -1025,7 +1064,8 @@ async function load(){
   if(S.settings.mImage)$('#mImage').innerHTML=`<option>${esc(S.settings.mImage)}</option>`;
   if(S.settings.mText)$('#mText').innerHTML=`<option>${esc(S.settings.mText)}</option>`;
   await loadPeople();T.list=arr(await dget('kv','tryons'));T.finds=await dget('kv','tryfinds')||{};
-  fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();
+  WL=arr(await dget('kv','wishlist'));
+  fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();renderWish();markWish();
   if(!S.settings.key){banner(KEYMSG);if(!location.hash)location.hash='settings'}
   else loadModels().catch(()=>{});
 }
