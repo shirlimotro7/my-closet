@@ -829,7 +829,9 @@ $('#restore').addEventListener('change',async e=>{
 
 /* ======================= account ======================= */
 function renderAccount(){
-  const u=CLOUD.user(),box=$('#acct');if(!box)return;
+  const u=CLOUD.user(),box=$('#acct');
+  // open Google AI Studio with the same Google account that is signed in here
+  $$('a[href^="https://aistudio.google.com/"]').forEach(l=>{const url=new URL(l.href);if(u?.email)url.searchParams.set('authuser',u.email);else url.searchParams.delete('authuser');l.href=url.toString()});if(!box)return;
   if(!CLOUD.enabled){box.hidden=true;return}
   box.hidden=false;
   $('#acctBody').innerHTML=u&&CLOUD.uid?`<div class="who">${u.photoURL?`<img src="${esc(u.photoURL)}" alt="" referrerpolicy="no-referrer">`:''}<div><b>${esc(u.displayName||'')}</b><span class="small muted">${esc(u.email||'')}</span></div></div>
