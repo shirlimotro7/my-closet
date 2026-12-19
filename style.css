@@ -264,3 +264,5 @@ select option{background:var(--paper);color:var(--ink)}
 ::selection{background:var(--acc);color:#fff}
 .tile{border:1px solid var(--line)}
 .weather{background:linear-gradient(135deg,#fff0f8,#eef9ff)}
+#lookBox:empty{display:none}
+#lookBox img{display:block;width:auto;max-width:100%;max-height:min(340px,45vh);object-fit:contain;margin:0 auto;border-radius:18px;box-shadow:var(--shadow);background:var(--soft)}
