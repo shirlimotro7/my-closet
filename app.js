@@ -425,7 +425,7 @@ function dropResult(e){const x=e.target.closest('.prod .px');if(!x)return;if(e.t
   if(list&&!list.querySelector('.prod'))list.innerHTML='<p class="small muted">הסרת את כל התוצאות כאן. אפשר ללחוץ "חיפוש שוב".</p>';
   keepFind(box)}
 // add the X to every result card, including results saved before the X existed
-const addPX=root=>{addAmzApp(root);root.querySelectorAll?.('.prod').forEach(a=>{if(!a.querySelector(':scope > .px'))a.insertAdjacentHTML('afterbegin',PX);if(a.dataset.w&&!a.querySelector('[data-wish]'))a.querySelector('.ptxt')?.insertAdjacentHTML('beforeend',WB)});markWish(root)};
+const addPX=root=>{addSiteLink(root);addAmzApp(root);root.querySelectorAll?.('.prod').forEach(a=>{if(!a.querySelector(':scope > .px'))a.insertAdjacentHTML('afterbegin',PX);if(a.dataset.w&&!a.querySelector('[data-wish]'))a.querySelector('.ptxt')?.insertAdjacentHTML('beforeend',WB)});markWish(root)};
 setTimeout(()=>{try{addPX(document)}catch(e){console.error(e)}},0);
 try{new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1){addPX(n.matches('.prod')&&n.parentElement?n.parentElement:n)}}).observe(document.body,{childList:true,subtree:true})}catch{}
 document.addEventListener('click',dropResult,true);document.addEventListener('keydown',dropResult,true);
@@ -440,6 +440,13 @@ function amzAppUrl(u,title){let path;const m=String(u||'').match(AMZHOST);
   if(m)path=m[1]||'/';else if(title)path='/s?k='+encodeURIComponent(title).replace(/%20/g,'+');else return'';
   return ANDROID?`intent://www.amazon.com${path}#Intent;scheme=https;package=com.amazon.mShop.android.shopping;S.browser_fallback_url=${encodeURIComponent('https://www.amazon.com'+path)};end`:'com.amazon.mobile.shopping.web://www.amazon.com'+path}
 const isAmzCard=a=>{if(AMZHOST.test(a.href)||/^https:\/\/(a\.co|amzn\.to|amzn\.eu)\//i.test(a.href))return true;try{return/amazon|אמזון/i.test(JSON.parse(a.dataset.w||'{}').store||'')}catch{return false}};
+// a product link from the AI can be wrong (page not found): offer the same product through a search limited to that store's site
+const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}};
+const siteSearch=(u,title,store)=>{const h=hostOf(u);return'https://www.google.com/search?q='+encodeURIComponent(h&&!/google\./.test(h)?`site:${h} ${title||''}`:[title,store].filter(Boolean).join(' '))};
+const canSite=u=>/^https:\/\//.test(u||'')&&!/google\.com\/search|amazon\./i.test(u);
+function addSiteLink(root){root.querySelectorAll?.('a.prod[data-w]').forEach(a=>{if(a.querySelector('[data-site]')||a.classList.contains('amz'))return;let w;try{w=JSON.parse(a.dataset.w)}catch{return}if(!canSite(w.url))return;
+  a.querySelector('.ptxt')?.insertAdjacentHTML('beforeend',`<span class="psite" role="link" data-site="${esc(siteSearch(w.url,w.title,w.store))}">הקישור לא עובד? חיפוש ב-${esc(hostOf(w.url))}</span>`)})}
+document.addEventListener('click',e=>{const s=e.target.closest('[data-site]');if(!s)return;e.preventDefault();e.stopPropagation();window.open(s.dataset.site,'_blank','noopener')},true);
 function addAmzApp(root){if(!MOBILE)return;root.querySelectorAll?.('a.prod').forEach(a=>{if(!a.querySelector('[data-amzapp]')&&isAmzCard(a))a.querySelector('.ptxt')?.insertAdjacentHTML('beforeend',AMZAPP)})}
 function amzAppClick(e){const b=e.target.closest('.prod [data-amzapp]');if(!b)return;if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();e.stopPropagation();
   const a=b.closest('a.prod');let title='';try{title=JSON.parse(a.dataset.w||'{}').title||''}catch{}const app=amzAppUrl(a.href,title||a.querySelector('.ptxt span')?.textContent||'');if(!app)return;
@@ -478,7 +485,7 @@ function renderWish(){
   const list=WL.filter(w=>(!WF.store||(w.store||'אחר')===WF.store)&&(!WF.look||lookOfWish(w)?.id===WF.look));
   const tot={};list.forEach(w=>{const n=priceNum(w.price);if(n){const c=curOf(w.price);tot[c]=(tot[c]||0)+n}});
   $('#wishTotal').textContent=Object.keys(tot).length?'סה״כ: '+Object.entries(tot).map(([c,n])=>c+Math.round(n).toLocaleString('he-IL')).join(' · '):'';
-  box.innerHTML=list.length?list.map(w=>`<div class="witem"><a class="wimg" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">${w.image?`<img src="${esc(w.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</a><div class="wtxt"><b>${w.region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(w.title)}</b><span>${esc([w.store,w.price].filter(Boolean).join(' · '))}</span>${lookOfWish(w)?`<button class="forlook" data-topen="${esc(lookOfWish(w).id)}"><img data-blob="${esc(lookOfWish(w).img)}" alt="">ללוק: ${esc(lookOfWish(w).cat||'לוק')}</button>`:''}<div class="row">${w.url?`<a class="btn primary" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">לקנייה</a>`:''}${MOBILE&&amzAppUrl(w.url,/amazon|אמזון/i.test(w.store||'')?w.title:'')?`<a class="btn" href="${esc(amzAppUrl(w.url,/amazon|אמזון/i.test(w.store||'')?w.title:''))}">באפליקציית אמזון</a>`:''}<button class="danger" data-wdel="${esc(w.id)}">מחיקה</button></div></div></div>`).join('')
+  box.innerHTML=list.length?list.map(w=>`<div class="witem"><a class="wimg" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">${w.image?`<img src="${esc(w.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</a><div class="wtxt"><b>${w.region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(w.title)}</b><span>${esc([w.store,w.price].filter(Boolean).join(' · '))}</span>${lookOfWish(w)?`<button class="forlook" data-topen="${esc(lookOfWish(w).id)}"><img data-blob="${esc(lookOfWish(w).img)}" alt="">ללוק: ${esc(lookOfWish(w).cat||'לוק')}</button>`:''}<div class="row">${w.url?`<a class="btn primary" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">לקנייה</a>`:''}${canSite(w.url)?`<a class="btn" href="${esc(siteSearch(w.url,w.title,w.store))}" target="_blank" rel="noopener noreferrer" title="אם הקישור מוביל לדף שלא נמצא">חיפוש באתר ${esc(hostOf(w.url))}</a>`:''}${MOBILE&&amzAppUrl(w.url,/amazon|אמזון/i.test(w.store||'')?w.title:'')?`<a class="btn" href="${esc(amzAppUrl(w.url,/amazon|אמזון/i.test(w.store||'')?w.title:''))}">באפליקציית אמזון</a>`:''}<button class="danger" data-wdel="${esc(w.id)}">מחיקה</button></div></div></div>`).join('')
     :'<p class="muted">הרשימה ריקה. בתוצאות החיפוש לקנייה לוחצים "♡ לרשימת הקניות" והפריט יופיע כאן.</p>';
   hydrate(box);
 }
@@ -511,7 +518,7 @@ ${q.color?`COLOR: the item is ${q.color}. Only include products in this same col
 IN STOCK ONLY: skip any product whose page or search snippet says sold out, out of stock, unavailable, "אזל מהמלאי", "לא זמין" or "notify me when available", and skip old or archived listings. Prefer products whose result shows a current price or "add to cart". Set "stock" to "in" if the result shows it is available, "out" if sold out, "unknown" otherwise.
 LANGUAGE: write "title" in Hebrew or English only. Skip results whose page is in Arabic or on an Arabic/Middle-East store (for Shein never ar.shein.com, sa./ae./kw.shein.com or /ar/ pages; use il.shein.com or www.shein.com).
 Always reply with the JSON below, even if you found only close matches; never reply with plain text.
-Be quick: one or two searches are enough. Only include products you actually found. For "url" copy the product page link from the search results (or the store's search page for it); if none, "". Never invent a URL or a price; if unsure of the price use "".
+Be quick: one or two searches are enough. Only include products you actually found. For "url" copy the product page link character-for-character from a search result you actually saw. NEVER build or guess a product URL (no made-up slugs, ids or paths): such links lead to "page not found". If you did not see the exact product page URL, give the store's search or category page for it instead; if none, "". Never invent a price; if unsure of the price use "".
 "why": one short Hebrew sentence on why it fits. Price with its currency (₪, $, €). "image": a direct product photo link if one appears in the results, else "".
 Reply with only JSON: {"products":[{"title":"","store":"","price":"","url":"","image":"","why":"","stock":"in","color":"","same_color":true}]}`;
   const ILRULES=`ISRAELI SITES ONLY: every "url" must be on the brand's Israeli website (e.g. zara.com/il, stradivarius.com/il, bershka.com/il, pullandbear.com/il, massimodutti.com/il, shop.mango.com/il, hm.com/il, il.shein.com, the site of an Israeli chain like STORY, or a .co.il store). Never a French, US, UK or other country site: if the search shows another country's page, find the Israeli one or skip the product. Prices must be in shekels (₪) as shown on the Israeli site; if you don't have the shekel price, use "".`;
@@ -598,16 +605,16 @@ The page could not be opened: instead search Google limited to amazon.com ("site
   if(!got)target.insertAdjacentHTML('afterbegin',`<p class="small">${errs.length?esc(friendly(errs[0])):'לא נמצאו מוצרים מתאימים. נסי את כפתורי החיפוש הישיר למטה, או לחצי "חיפוש שוב".'}</p>`);
 }
 // product photos: use the image Gemini gave; otherwise read the page's preview image (og:image) through Microlink
-const ogCache=new Map();
+const ogCache=new Map(),DEAD=new Set();
 async function ogImage(page){
   if(ogCache.has(page))return ogCache.get(page);
-  const p=fetch('https://api.microlink.io/?url='+encodeURIComponent(page)).then(r=>r.json()).then(j=>httpsOnly(j?.data?.image?.url)||'').catch(()=>'');
+  const p=fetch('https://api.microlink.io/?url='+encodeURIComponent(page)).then(r=>r.json()).then(j=>{if(j?.statusCode>=400||/\b404\b|not found|לא נמצא|הדף אינו קיים|הדף שחיפשת/i.test(j?.data?.title||''))DEAD.add(page);return httpsOnly(j?.data?.image?.url)||''}).catch(()=>'');
   ogCache.set(page,p);return p;
 }
 async function prodImages(root){
   for(const a of root.querySelectorAll('.prod:not(.amz)')){
     const box=a.querySelector('.pimg');if(!box)continue;
-    const fill=async()=>{const page=a.dataset.page;const u=page?await ogImage(page):'';if(u){box.innerHTML=`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;keepFind(a.closest('.tfound'));box.querySelector('img').onerror=()=>box.classList.add('none')}else box.classList.add('none')};
+    const fill=async()=>{const page=a.dataset.page;const u=page?await ogImage(page):'';if(page&&DEAD.has(page)){let w={};try{w=JSON.parse(a.dataset.w||'{}')}catch{}a.href=siteSearch(page,w.title,w.store);a.dataset.page='';a.querySelector('.psite')?.remove();a.querySelector('.ptxt')?.insertAdjacentHTML('beforeend','<small class="muted">דף המוצר לא נמצא, הקישור מחפש אותו באתר החנות.</small>');keepFind(a.closest('.tfound'))}if(u){box.innerHTML=`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;keepFind(a.closest('.tfound'));box.querySelector('img').onerror=()=>box.classList.add('none')}else box.classList.add('none')};
     const img=box.querySelector('img');
     if(img){img.onerror=()=>{box.innerHTML='';fill()}}else fill();
   }
@@ -1072,7 +1079,7 @@ const allTags=()=>[...new Set(T.list.flatMap(r=>arr(r.tags)))];
 function tagsHTML(r){const mine=arr(r.tags),others=allTags().filter(t=>!mine.includes(t)).slice(0,12);
   return mine.map(t=>`<button class="chip" data-ltag="${esc(t)}" aria-pressed="true">#${esc(t)} ✕</button>`).join('')+others.map(t=>`<button class="chip sug" data-ltag="${esc(t)}" aria-pressed="false">+ #${esc(t)}</button>`).join('')||'<span class="muted small">עוד אין תגיות.</span>'}
 function lookItemsHTML(r){const it=lookItems(r);
-  return it.length?`<div class="wishlist">${it.map(w=>`<div class="witem"><a class="wimg" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">${w.image?`<img src="${esc(w.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</a><div class="wtxt"><b>${esc(w.title)}</b><span>${esc([w.store,w.price].filter(Boolean).join(' · '))}</span><div class="row">${w.url?`<a class="btn primary" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">לקנייה</a>`:''}${MOBILE&&amzAppUrl(w.url,/amazon|אמזון/i.test(w.store||'')?w.title:'')?`<a class="btn" href="${esc(amzAppUrl(w.url,/amazon|אמזון/i.test(w.store||'')?w.title:''))}">באפליקציית אמזון</a>`:''}<button class="danger" data-wdel="${esc(w.id)}">הסרה</button></div></div></div>`).join('')}</div>${sumText(it)?`<p><b>סה״כ ללוק: ${esc(sumText(it))}</b></p>`:''}`
+  return it.length?`<div class="wishlist">${it.map(w=>`<div class="witem"><a class="wimg" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">${w.image?`<img src="${esc(w.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}</a><div class="wtxt"><b>${esc(w.title)}</b><span>${esc([w.store,w.price].filter(Boolean).join(' · '))}</span><div class="row">${w.url?`<a class="btn primary" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">לקנייה</a>`:''}${canSite(w.url)?`<a class="btn" href="${esc(siteSearch(w.url,w.title,w.store))}" target="_blank" rel="noopener noreferrer" title="אם הקישור מוביל לדף שלא נמצא">חיפוש באתר ${esc(hostOf(w.url))}</a>`:''}${MOBILE&&amzAppUrl(w.url,/amazon|אמזון/i.test(w.store||'')?w.title:'')?`<a class="btn" href="${esc(amzAppUrl(w.url,/amazon|אמזון/i.test(w.store||'')?w.title:''))}">באפליקציית אמזון</a>`:''}<button class="danger" data-wdel="${esc(w.id)}">הסרה</button></div></div></div>`).join('')}</div>${sumText(it)?`<p><b>סה״כ ללוק: ${esc(sumText(it))}</b></p>`:''}`
     :`<p class="muted small">${r.look?'עוד לא שמרת פריטים ללוק הזה. בחיפוש למטה לוחצים "♡ לרשימת הקניות" ליד פריט, והוא יופיע כאן.':'עוד לא שמרת פריטים ללוק הזה.'}</p>`}
 async function openLook(rid,fresh){
   const r=T.list.find(x=>x.id===rid);if(!r)return;openRid=rid;
