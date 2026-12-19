@@ -622,7 +622,7 @@ function renderAnchor(){
 const needItems=()=>{if(!S.items.length){toast('קודם צריך להוסיף בגדים לארון.');return false}if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return false}return true};
 async function showOut(btn,msg,fn,anyCloset){if(!anyCloset&&!needItems())return;btn.disabled=true;$('#out').innerHTML=busy(msg);$('#out').scrollIntoView({behavior:'smooth',block:'start'});
   try{$('#out').innerHTML=await fn();hydrate($('#out'))}catch(err){$('#out').innerHTML=`<div class="box"><p>${esc(friendly(err))}</p></div>`}btn.disabled=false}
-$('#go').onclick=e=>showOut(e.currentTarget,'הסטייליסטית בוחרת בגדים מהארון…',async()=>looksHTML('ev',cleanLooks(await askJSON(looksPrompt({occ:$('#sOcc').value,season:$('#sSeason').value,notes:$('#sNotes').value.trim(),anchor:S.anchor}),[],{temperature:.8}))));
+$('#go').onclick=e=>showOut(e.currentTarget,'הסטייליסטית בוחרת בגדים מהארון…',async()=>looksHTML('ev',cleanLooks(await askJSON(looksPrompt({occ:$('#sOcc').value,season:$('#sSeason').value,notes:$('#sNotes').value.trim(),anchor:S.anchor}),[],{temperature:.8,fast:true}))));
 let gaps=[];
 $('#gapBtn').onclick=e=>showOut(e.currentTarget,'Gemini מנתח את הארון…',async()=>{
   const r=await askJSON(`You are a personal stylist. Analyse this wardrobe and find the 3-5 purchases that would unlock the most new outfits for this client.
@@ -761,7 +761,7 @@ $('#daily').onclick=async e=>{
     $('#weather').innerHTML=`<b>${w.hi}°</b><div><strong>${esc(w.place)}</strong><br><span class="small muted">${esc(desc)} · בין ${w.lo}° ל-${w.hi}° · סיכוי לגשם ${num(w.rain)}%</span></div>`;
     $('#dailyLooks').innerHTML=busy('הסטייליסטית בוחרת לוק להיום…');
     const ws=wearStats();
-    const r=await askJSON(looksPrompt({occ:$('#dOcc').value,weather:`${desc}, low ${w.lo}°C, high ${w.hi}°C, ${w.rain}% chance of rain, wind ${w.wind} km/h`,notes:`today is ${today()}. Prefer items not worn in the last few days; recently worn: ${S.items.filter(i=>daysSince(ws[i.id]?.last)<=3).map(i=>i.id).join(', ')||'none'}.`}),[],{temperature:.8});
+    const r=await askJSON(looksPrompt({occ:$('#dOcc').value,weather:`${desc}, low ${w.lo}°C, high ${w.hi}°C, ${w.rain}% chance of rain, wind ${w.wind} km/h`,notes:`today is ${today()}. Prefer items not worn in the last few days; recently worn: ${S.items.filter(i=>daysSince(ws[i.id]?.last)<=3).map(i=>i.id).join(', ')||'none'}.`}),[],{temperature:.8,fast:true});
     $('#dailyLooks').innerHTML=looksHTML('day',cleanLooks(r));hydrate($('#dailyLooks'));
   }catch(err){$('#dailyLooks').innerHTML=`<div class="box"><p>${esc(err instanceof ApiErr&&!/NO_KEY/.test(err.message)&&/[א-ת]/.test(err.message)?err.message:friendly(err))}</p></div>`}
   b.disabled=false;
