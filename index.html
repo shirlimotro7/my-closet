@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <header class="top">
@@ -197,7 +197,7 @@
 
 <!-- ===== try-on ===== -->
 <section id="v-tryon" hidden>
-  <div class="head"><div><h2>מדידה וירטואלית</h2><p class="muted">מעלים תמונה של עצמך, בוחרים בגדים מהארון, ו-Gemini מלביש אותך בהם.</p></div></div>
+  <div class="head"><div><h2>מדידה וירטואלית</h2><p class="muted">מעלים תמונה של עצמך, בוחרים בגדים מהארון או תמונת לוק, ו-Gemini מלביש אותך בהם, עם הפנים ומבנה הגוף שלך.</p></div></div>
   <div class="tryon">
     <div class="box">
       <h3>התמונה שלי</h3>
@@ -213,6 +213,15 @@
       <div class="row"><button class="primary" id="tryGo">מדידה</button></div>
       <p class="note">כל מדידה היא יצירת תמונה אחת ב-Gemini (בערך 4 סנט).</p>
       <div id="tryStatus"></div>
+    </div>
+    <div class="box">
+      <h3>לוק מתמונה (פינטרסט, אינסטגרם)</h3>
+      <p class="muted small">מעלים צילום מסך של לוק שאהבת, ו-Gemini מלביש אותך בבגדים שבתמונה.</p>
+      <div class="me" id="lookBox"></div>
+      <label class="btn">בחירת תמונת לוק<input id="lookFile" type="file" accept="image/*" class="hidefile"></label>
+      <label>מה לקחת מהתמונה? (לא חובה)<input id="lookNote" placeholder="למשל: רק המעיל והמכנסיים, בלי התיק"></label>
+      <div class="row"><button class="primary" id="lookGo">תלבישי אותי בלוק הזה</button></div>
+      <div id="lookStatus"></div>
     </div>
   </div>
   <h3>מדידות</h3>
@@ -231,7 +240,7 @@
       <p id="keyMsg" class="small"></p>
       <label>מודל ליצירת צילומי קטלוג<select id="mImage"></select></label>
       <label>מודל לתגיות ולסטייליסטית<select id="mText"></select></label>
-      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 8</p>
+      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 9</p>
     </div>
     <div class="box">
       <h2>שימוש</h2>
@@ -250,6 +259,6 @@
 
 <div class="overlay" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <div class="toast"><span id="toast"></span></div>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
