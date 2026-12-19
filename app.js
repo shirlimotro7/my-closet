@@ -432,9 +432,10 @@ Budget per item: ${P().budget}.`:''}
 DEPARTMENT: ${{women:"women's clothing only. Never include products from the men's department or menswear, even if similar",men:"men's clothing only. Never include women's products",kids:"children's clothing only"}[dept]}. Check the product page/title belongs to this department.
 `;
   const tail=`
+IN STOCK ONLY: skip any product whose page or search snippet says sold out, out of stock, unavailable, "אזל מהמלאי", "לא זמין" or "notify me when available", and skip old or archived listings. Prefer products whose result shows a current price or "add to cart". Set "stock" to "in" if the result shows it is available, "out" if sold out, "unknown" otherwise.
 Be quick: one or two searches are enough. Only include products you actually found. For "url" copy the product page link from the search results (or the store's search page for it); if none, "". Never invent a URL or a price; if unsure of the price use "".
 "why": one short Hebrew sentence on why it fits. Price with its currency (₪, $, €). "image": a direct product photo link if one appears in the results, else "".
-Reply with only JSON: {"products":[{"title":"","store":"","price":"","url":"","image":"","why":""}]}`;
+Reply with only JSON: {"products":[{"title":"","store":"","price":"","url":"","image":"","why":"","stock":"in"}]}`;
   const parts=[
     {el:target.querySelector('.pil'),region:'il',prompt:base+`Find up to 4 products from these stores on their Israeli websites: ${stores.map(s=>STORES[s]?`${s} (${STORES[s]})`:s).join(', ')}. If they have nothing suitable, other Israeli online stores are fine.`+tail},
     {el:target.querySelector('.pintl'),region:'intl',prompt:base+`Find up to 3 products from Amazon (amazon.com) first, then international online stores that ship to Israel, such as ASOS, Shein, Revolve, Nordstrom, H&M or Mango.`+tail}];
@@ -444,7 +445,7 @@ Reply with only JSON: {"products":[{"title":"","store":"","price":"","url":"","i
   await Promise.all(parts.map(async x=>{
     try{
       const r=await askJSON(x.prompt,[],{search:true,fast:true});
-      const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)}));
+      const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)&&!/^out/i.test(p.stock||'')&&!/sold ?out|out of stock|אזל/i.test((p.title||'')+' '+(p.why||'')+' '+(p.price||''))).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)}));
       const src=arr(r.__sources).slice(0,4);got+=ps.length;
       x.el.innerHTML=ps.length?ps.map(p=>card(p,x.region)).join(''):src.map(s=>`<a class="prod" href="${esc(httpsOnly(s.url))}" target="_blank" rel="noopener noreferrer">${PX}<span class="ptxt"><b>${esc(str(s.title,80))}</b><small>דף שנמצא בחיפוש</small></span></a>`).join('');
       got+=ps.length?0:src.length;prodImages(x.el);
