@@ -426,15 +426,32 @@ Only include products you actually found in the search results. For "url" copy t
 Always return the JSON, even if you found only similar items.
 Write "why" in Hebrew: one short sentence on why it fits.
 Write the price with its currency (₪, $, €).
-Reply with only JSON: {"products":[{"region":"il","title":"","store":"","price":"","url":"","why":""}]}`,[],{search:true});
+"image": a direct link to the product photo if one appears in the search results, else "".
+Reply with only JSON: {"products":[{"region":"il","title":"","store":"","price":"","url":"","image":"","why":""}]}`,[],{search:true});
     // keep every product: fix links without https, and link products without a URL to a Google search
     const fixUrl=(u,p)=>{u=String(u||'').trim();if(/^https?:\/\//i.test(u))return u.replace(/^http:/i,'https:');if(/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(u))return'https://'+u;return'https://www.google.com/search?q='+encodeURIComponent([p.title,p.store].filter(Boolean).join(' '))};
     const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)}));
     const src=arr(r.__sources).slice(0,8);
     ps.sort((a,b)=>(a.region==='intl')-(b.region==='intl'));
-    target.innerHTML=(ps.length?ps.map(p=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer"><b>${p.region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${esc(str(p.why,200))}</small></a>`).join(''):(src.length?'<p class="small">לא קיבלתי רשימת מוצרים מסודרת, אבל אלה הדפים שנמצאו בחיפוש:</p>'+src.map(x=>`<a class="prod" href="${esc(httpsOnly(x.url))}" target="_blank" rel="noopener noreferrer"><b>${esc(str(x.title,80))}</b><small>פתיחת הדף</small></a>`).join(''):'<p class="small">לא נמצאו מוצרים מתאימים. נסי את כפתורי החיפוש הישיר למטה, או לחצי "חיפוש שוב".</p>'))
+    target.innerHTML=(ps.length?ps.map(p=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer" data-page="${/google\.com\/search/.test(p.url)?'':esc(httpsOnly(p.url))}"><span class="pimg">${httpsOnly(p.image)?`<img src="${esc(httpsOnly(p.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span><span class="ptxt"><b>${p.region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${esc(str(p.why,200))}</small></span></a>`).join(''):(src.length?'<p class="small">לא קיבלתי רשימת מוצרים מסודרת, אבל אלה הדפים שנמצאו בחיפוש:</p>'+src.map(x=>`<a class="prod" href="${esc(httpsOnly(x.url))}" target="_blank" rel="noopener noreferrer"><b>${esc(str(x.title,80))}</b><small>פתיחת הדף</small></a>`).join(''):'<p class="small">לא נמצאו מוצרים מתאימים. נסי את כפתורי החיפוש הישיר למטה, או לחצי "חיפוש שוב".</p>'))
       +(src.length&&ps.length?`<p class="note">מקורות: ${src.map(x=>`<a href="${esc(httpsOnly(x.url))}" target="_blank" rel="noopener noreferrer">${esc(str(x.title,40))}</a>`).join(' · ')}</p>`:'')+links;
+    prodImages(target);
   }catch(err){target.innerHTML=`<p class="small">${esc(friendly(err))}</p>`+links}
+}
+// product photos: use the image Gemini gave; otherwise read the page's preview image (og:image) through Microlink
+const ogCache=new Map();
+async function ogImage(page){
+  if(ogCache.has(page))return ogCache.get(page);
+  const p=fetch('https://api.microlink.io/?url='+encodeURIComponent(page)).then(r=>r.json()).then(j=>httpsOnly(j?.data?.image?.url)||'').catch(()=>'');
+  ogCache.set(page,p);return p;
+}
+async function prodImages(root){
+  for(const a of root.querySelectorAll('.prod')){
+    const box=a.querySelector('.pimg');if(!box)continue;
+    const fill=async()=>{const page=a.dataset.page;const u=page?await ogImage(page):'';if(u){box.innerHTML=`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;keepFind(a.closest('.tfound'));box.querySelector('img').onerror=()=>box.classList.add('none')}else box.classList.add('none')};
+    const img=box.querySelector('img');
+    if(img){img.onerror=()=>{box.innerHTML='';fill()}}else await fill();
+  }
 }
 
 /* ======================= stylist ======================= */
@@ -476,13 +493,22 @@ function foundHTML(key,list){
 }
 const autoFirst=(root,key)=>setTimeout(()=>root.querySelector(`[data-fs="${key}:0"]`)?.click(),0);
 document.addEventListener('click',async e=>{const s=e.target.closest('[data-fs]');if(!s)return;const[k,i]=s.dataset.fs.split(':');const q=foundStore[k]?.[+i];if(!q)return;
-  s.disabled=true;s.textContent='מחפשת…';await shop(s.closest('.missing').querySelector('.prods'),q);s.textContent='חיפוש שוב';s.disabled=false});
+  s.disabled=true;s.textContent='מחפשת…';const box=s.closest('.tfound');await shop(s.closest('.missing').querySelector('.prods'),q);s.textContent='חיפוש שוב';s.disabled=false;
+  if(box){const done=()=>keepFind(box);done();setTimeout(done,4000)}});
+function keepFind(box){
+  if(!box)return;
+  const store={};box.querySelectorAll('[data-fs]').forEach(b=>{const k=b.dataset.fs.split(':')[0];if(foundStore[k])store[k]=foundStore[k]});
+  const clone=box.cloneNode(true);clone.querySelectorAll('.bar').forEach(x=>x.parentElement?.remove());
+  const rec={html:clone.innerHTML,store};
+  if(box.id==='lookFound'){T.lookFound=rec;return}
+  const rid=box.dataset.rid;if(!rid)return;T.finds[rid]=rec;dput('kv','tryfinds',T.finds);
+}
 // in the fitting room: find the clothes of a look photo, right where you are
 async function findInto(target,blob,note,btn){
   if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}
   if(btn)btn.disabled=true;
   target.innerHTML='<p class="small">מזהה את הבגדים בתמונה…</p><div class="bar"><i></i></div>';
-  try{const key='f'+newId();target.innerHTML=`<h3 class="small">איפה קונים את זה</h3>`+foundHTML(key,await detectItems(blob,note));autoFirst(target,key)}
+  try{const key='f'+newId();target.innerHTML=`<h3 class="small">איפה קונים את זה</h3>`+foundHTML(key,await detectItems(blob,note));keepFind(target);autoFirst(target,key)}
   catch(err){target.innerHTML=`<p class="small">${esc(friendly(err))}</p>`}
   if(btn)btn.disabled=false;
 }
@@ -681,7 +707,7 @@ $('#share').onclick=async e=>{
 };
 
 /* ======================= try-on ======================= */
-const T={me:'',people:[],list:[],sel:[],look:null};
+const T={me:'',people:[],list:[],sel:[],look:null,finds:{}};
 const RATIOS=['1:1','2:3','3:2','3:4','4:3','4:5','5:4','9:16','16:9'];
 const nearRatio=(w,h)=>RATIOS.reduce((b,r)=>{const[a,c]=r.split(':').map(Number);return Math.abs(Math.log(a/c)-Math.log(w/h))<Math.abs(Math.log(b[0]/b[1])-Math.log(w/h))?[a,c]:b},[3,4]).join(':');
 const PICK_GROUPS=[['חלק עליון',['חולצה','טופ','סוודר']],['חלק תחתון',['חצאית','מכנסיים','ג׳ינס']],['ג׳קטים, מעילים וקרדיגנים',['ז׳קט','מעיל']],['שמלות ואוברולים',['שמלה','אוברול','בגד ים']],['נעליים',['נעליים']],['אקססוריז',['תיק','כובע','צעיף','חגורה','תכשיט','משקפיים']]];
@@ -695,8 +721,10 @@ function renderTry(){
     :'<p class="muted small">עוד אין דמויות. מוסיפים תמונה של כל הגוף.</p>';
   T.sel=T.sel.filter(id=>S.items.some(i=>i.id===id));
   $('#trySel').innerHTML=T.sel.length?T.sel.map(id=>{const it=S.items.find(i=>i.id===id);return`<span class="card">${tile(it)}<small>${esc(it.name)}</small><button class="x" data-unsel="${esc(id)}" aria-label="הסרה">×</button></span>`}).join(''):'<p class="muted small">לא נבחרו בגדים.</p>';
-  $('#tryRes').innerHTML=T.list.length?T.list.map(r=>`<article class="tryitem"><img data-blob="${esc(r.img)}" alt="מדידה"><p class="small muted">${(T.people.find(x=>x.img===r.me)?.name||'')?`<b>${esc(T.people.find(x=>x.img===r.me).name)}</b> · `:''}${r.look?'לוק מתמונה'+(r.note?': '+esc(r.note):''):esc(arr(r.itemIds).map(id=>S.items.find(i=>i.id===id)?.name).filter(Boolean).join(' · '))}</p><div class="row"><button data-tshare="${esc(r.id)}">שיתוף</button><button data-tagain="${esc(r.id)}">שוב</button><button class="danger" data-tdel="${esc(r.id)}">מחיקה</button></div>${r.look?`<button class="primary" data-tfind="${esc(r.id)}">אהבתי! מצאי לי את זה לקנייה</button><div class="tfound"></div>`:''}</article>`).join(''):'<p class="muted small">עוד אין מדידות.</p>';
+  $('#tryRes').innerHTML=T.list.length?T.list.map(r=>`<article class="tryitem"><img data-blob="${esc(r.img)}" alt="מדידה"><p class="small muted">${(T.people.find(x=>x.img===r.me)?.name||'')?`<b>${esc(T.people.find(x=>x.img===r.me).name)}</b> · `:''}${r.look?'לוק מתמונה'+(r.note?': '+esc(r.note):''):esc(arr(r.itemIds).map(id=>S.items.find(i=>i.id===id)?.name).filter(Boolean).join(' · '))}</p><div class="row"><button data-tshare="${esc(r.id)}">שיתוף</button><button data-tagain="${esc(r.id)}">שוב</button><button class="danger" data-tdel="${esc(r.id)}">מחיקה</button></div>${r.look?`<button class="primary" data-tfind="${esc(r.id)}">אהבתי! מצאי לי את זה לקנייה</button><div class="tfound" data-rid="${esc(r.id)}">${T.finds[r.id]?.html||''}</div>`:''}</article>`).join(''):'<p class="muted small">עוד אין מדידות.</p>';
   $('#lookBox').innerHTML=T.look?`<img src="${T.look.url}" alt="תמונת הלוק">`:'';
+  for(const f of Object.values(T.finds))Object.assign(foundStore,f.store||{});
+  if(T.lookFound){$('#lookFound').innerHTML=T.lookFound.html;Object.assign(foundStore,T.lookFound.store)}
   hydrate($('#v-tryon'));
 }
 async function loadPeople(){
@@ -795,7 +823,7 @@ $('#tryRes').addEventListener('click',async e=>{
   const tf=e.target.closest('[data-tfind]');
   if(tf){const r=T.list.find(x=>x.id===tf.dataset.tfind);const b=r&&await dget('blobs',r.look);if(!b){toast('תמונת הלוק כבר לא שמורה');return}findInto(tf.nextElementSibling,b,r.note||'',tf);return}
   const d=e.target.closest('[data-tdel]'),sh=e.target.closest('[data-tshare]'),ag=e.target.closest('[data-tagain]');
-  if(d){const r=T.list.find(x=>x.id===d.dataset.tdel);if(!r||!confirm('למחוק את המדידה?'))return;T.list=T.list.filter(x=>x!==r);await dput('kv','tryons',T.list);ddel('blobs',r.img);if(r.look&&!T.list.some(x=>x.look===r.look)&&T.look?.id!==r.look)ddel('blobs',r.look);renderTry()}
+  if(d){const r=T.list.find(x=>x.id===d.dataset.tdel);if(!r||!confirm('למחוק את המדידה?'))return;T.list=T.list.filter(x=>x!==r);await dput('kv','tryons',T.list);if(T.finds[r.id]){delete T.finds[r.id];dput('kv','tryfinds',T.finds)}ddel('blobs',r.img);if(r.look&&!T.list.some(x=>x.look===r.look)&&T.look?.id!==r.look)ddel('blobs',r.look);renderTry()}
   if(ag){const r=T.list.find(x=>x.id===ag.dataset.tagain);if(r&&r.me&&T.people.some(x=>x.img===r.me)&&r.me!==T.me)await choosePerson(r.me);if(r&&r.look){const b=await dget('blobs',r.look);if(b){setLook(b,r.look);$('#lookNote').value=r.note||'';runLook()}return}if(r){T.sel=arr(r.itemIds).filter(id=>S.items.some(i=>i.id===id));$('#tryNote').value=r.note||'';renderTry();runTry(T.sel,r.note||'')}}
   if(sh){const r=T.list.find(x=>x.id===sh.dataset.tshare);if(!r)return;const b=await dget('blobs',r.img);const file=new File([b],'try-on.'+(/png/.test(b.type)?'png':'jpg'),{type:b.type||'image/png'});
     if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]}).catch(()=>{});
@@ -932,7 +960,7 @@ async function readAll(){
   S.items.sort((a,b)=>num(b.created)-num(a.created));
   S.profile={...PROFILE0,...(await dget('kv','profile')||{})};
   S.settings={...S.settings,...(await dget('kv','settings')||{})};
-  await loadPeople();T.list=arr(await dget('kv','tryons'));
+  await loadPeople();T.list=arr(await dget('kv','tryons'));T.finds=await dget('kv','tryfinds')||{};
   fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();
 }
 async function load(){
@@ -944,7 +972,7 @@ async function load(){
   $('#keyGuide').open=!S.settings.key;
   if(S.settings.mImage)$('#mImage').innerHTML=`<option>${esc(S.settings.mImage)}</option>`;
   if(S.settings.mText)$('#mText').innerHTML=`<option>${esc(S.settings.mText)}</option>`;
-  await loadPeople();T.list=arr(await dget('kv','tryons'));
+  await loadPeople();T.list=arr(await dget('kv','tryons'));T.finds=await dget('kv','tryfinds')||{};
   fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();
   if(!S.settings.key){banner(KEYMSG);if(!location.hash)location.hash='settings'}
   else loadModels().catch(()=>{});
