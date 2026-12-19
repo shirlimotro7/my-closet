@@ -418,8 +418,9 @@ function dropResult(e){const x=e.target.closest('.prod .px');if(!x)return;if(e.t
   keepFind(box)}
 document.addEventListener('click',dropResult,true);document.addEventListener('keydown',dropResult,true);
 async function shop(target,q){
-  const stores=storeList();const term=q.query||q.name;
-  const links=`<div class="links">${stores.map(s=>`<a href="${esc('https://www.google.com/search?q='+encodeURIComponent(q.name+(STORES[s]?` site:${STORES[s]}`:` ${s}`)))}" target="_blank" rel="noopener noreferrer">חיפוש ב${esc(s)}</a>`).join('')}<a href="${esc('https://www.google.com/search?tbm=shop&q='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">גוגל שופינג</a><a href="${esc('https://www.amazon.com/s?k='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">אמזון</a><a href="${esc('https://www.asos.com/search/?q='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">ASOS</a><a href="${esc('https://il.shein.com/pdsearch/'+encodeURIComponent(term)+'/')}" target="_blank" rel="noopener noreferrer">שיין</a></div>`;
+  const stores=storeList();const dept=q.dept||'women';const DW={women:'women',men:'men',kids:'kids'}[dept];
+  const term=(q.query||q.name).toLowerCase().startsWith(DW)?(q.query||q.name):DW+' '+(q.query||q.name);
+  const links=`<div class="links">${stores.map(s=>`<a href="${esc('https://www.google.com/search?q='+encodeURIComponent(q.name+({women:' נשים',men:' גברים',kids:' ילדים'}[dept])+(STORES[s]?` site:${STORES[s]}`:` ${s}`)))}" target="_blank" rel="noopener noreferrer">חיפוש ב${esc(s)}</a>`).join('')}<a href="${esc('https://www.google.com/search?tbm=shop&q='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">גוגל שופינג</a><a href="${esc('https://www.amazon.com/s?k='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">אמזון</a><a href="${esc('https://www.asos.com/search/?q='+encodeURIComponent(term))}" target="_blank" rel="noopener noreferrer">ASOS</a><a href="${esc('https://il.shein.com/pdsearch/'+encodeURIComponent(term)+'/')}" target="_blank" rel="noopener noreferrer">שיין</a></div>`;
   const wait=t=>`<p class="small">${t}</p><div class="bar"><i></i></div>`;
   target.innerHTML=`<div class="pil">${wait('מחפשת בחנויות בארץ…')}</div><div class="pintl">${wait('מחפשת בחו״ל…')}</div>`+links;
   const base=`Use Google Search to find real clothing products currently sold online that match:
@@ -428,6 +429,7 @@ English search terms: ${q.query}.`:''}${q.brand?`
 It may be by ${q.brand}: if you find that exact product, list it first.`:''}${q.inspo?`
 The client wants the same item if it can be found, otherwise the closest similar items (same color, cut and style).`:''}${P().budget?`
 Budget per item: ${P().budget}.`:''}
+DEPARTMENT: ${{women:"women's clothing only. Never include products from the men's department or menswear, even if similar",men:"men's clothing only. Never include women's products",kids:"children's clothing only"}[dept]}. Check the product page/title belongs to this department.
 `;
   const tail=`
 Be quick: one or two searches are enough. Only include products you actually found. For "url" copy the product page link from the search results (or the store's search page for it); if none, "". Never invent a URL or a price; if unsure of the price use "".
@@ -484,8 +486,10 @@ ${skill()}
 WARDROBE (id | name | category | colors | style | seasons | occasions):
 ${wardrobeText()}
 Write in Hebrew. summary: 2-3 sentences on the wardrobe's character and what it lacks. For each gap: name (a specific item), description (cut, color, material), category, why (which existing items it pairs with).
-Reply with only JSON: {"summary":"","gaps":[{"name":"","description":"","category":"","why":""}]}`);
-  gaps=arr(r?.gaps).filter(g=>g?.name).map(g=>({name:str(g.name),description:str(g.description,300),category:str(g.category,30),why:str(g.why,300)}));
+dept: "women" or "men", judged from the wardrobe (whose wardrobe is it).
+Reply with only JSON: {"dept":"women","summary":"","gaps":[{"name":"","description":"","category":"","why":""}]}`);
+  const gdept=r?.dept==='men'?'men':'women';
+  gaps=arr(r?.gaps).filter(g=>g?.name).map(g=>({name:str(g.name),description:str(g.description,300),category:str(g.category,30),why:str(g.why,300),dept:gdept}));
   return`<div class="box"><h2>ניתוח הארון</h2><p>${esc(str(r?.summary,800))}</p>${gaps.map((g,k)=>`<div class="missing"><b>${esc(g.name)}</b><p class="small">${esc(g.description)}</p><p class="small muted">${esc(g.why)}</p><div class="row"><button data-gshop="${k}">חיפוש לקנייה</button></div><div class="prods"></div></div>`).join('')}</div>`});
 $('#out').addEventListener('click',async e=>{const s=e.target.closest('[data-gshop]');if(!s)return;s.disabled=true;await shop(s.closest('.missing').querySelector('.prods'),gaps[+s.dataset.gshop]);s.disabled=false});
 // seen it, loved it: find an item from a screenshot online (stylist tab and fitting room)
@@ -494,9 +498,12 @@ async function detectItems(blob,note){
   const img=await forApi(blob,1024);
   const r=await askJSON(`The image is a screenshot from Pinterest, Instagram or a website, showing clothing the client loved and wants to buy.
 ${note?`The client wants only: "${note}". Return only that item.`:'Identify the main clothing items and accessories that are clearly visible (at most 5), most prominent first.'}
+First decide the department from the image: "women" if the person wearing it is a woman or the item is clearly womenswear, "men" for a man or menswear, "kids" for a child. When there is no person, judge by the cut and style; if unsure, use "women".
 For each item: name in Hebrew (short and specific, e.g. "מעיל צמר ארוך אפור"), description in Hebrew (color, cut, material, details), category in Hebrew, query: precise English shopping search terms (e.g. "long grey wool coat oversized double breasted"), brand: only if a logo or tag is visible, else "".
-Reply with only JSON: {"items":[{"name":"","description":"","category":"","query":"","brand":""}]}`,[img],{temperature:.3,fast:true});
-  return arr(r?.items).filter(x=>x?.name).slice(0,5).map(x=>({name:str(x.name,80),description:str(x.description,300),category:str(x.category,30),query:str(x.query,150),brand:str(x.brand,40),inspo:true}));
+Make "query" start with the department word (e.g. "women long grey wool coat").
+Reply with only JSON: {"dept":"women","items":[{"name":"","description":"","category":"","query":"","brand":""}]}`,[img],{temperature:.3,fast:true});
+  const dept=['women','men','kids'].includes(r?.dept)?r.dept:'women';
+  return arr(r?.items).filter(x=>x?.name).slice(0,5).map(x=>({name:str(x.name,80),description:str(x.description,300),category:str(x.category,30),query:str(x.query,150),brand:str(x.brand,40),inspo:true,dept}));
 }
 function foundHTML(key,list){
   foundStore[key]=list;
