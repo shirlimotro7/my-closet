@@ -628,6 +628,8 @@ $('#share').onclick=async e=>{
 const T={me:'',list:[],sel:[],look:null};
 const RATIOS=['1:1','2:3','3:2','3:4','4:3','4:5','5:4','9:16','16:9'];
 const nearRatio=(w,h)=>RATIOS.reduce((b,r)=>{const[a,c]=r.split(':').map(Number);return Math.abs(Math.log(a/c)-Math.log(w/h))<Math.abs(Math.log(b[0]/b[1])-Math.log(w/h))?[a,c]:b},[3,4]).join(':');
+const PICK_GROUPS=[['חלק עליון',['חולצה','טופ','סוודר']],['חלק תחתון',['חצאית','מכנסיים','ג׳ינס']],['ג׳קטים, מעילים וקרדיגנים',['ז׳קט','מעיל']],['שמלות ואוברולים',['שמלה','אוברול','בגד ים']],['נעליים',['נעליים']],['אקססוריז',['תיק','כובע','צעיף','חגורה','תכשיט','משקפיים']]];
+function groupOf(it){const c=it.category||'',t=[it.name,it.visual,...arr(it.styles)].join(' ');if(/קרדיגן|cardigan|blazer|בלייזר/i.test(t)&&!['שמלה','אוברול'].includes(c))return'ג׳קטים, מעילים וקרדיגנים';return(PICK_GROUPS.find(g=>g[1].includes(c))||['אחר'])[0]}
 function goTry(ids){T.sel=[...new Set(ids)].filter(id=>S.items.some(i=>i.id===id));location.hash='tryon';renderTry()}
 function renderTry(){
   $('#meBox').innerHTML=T.me?`<img data-blob="${esc(T.me)}" alt="התמונה שלי">`:'<p class="muted small">עוד לא נבחרה תמונה.</p>';
@@ -645,8 +647,10 @@ $('#meFile').addEventListener('change',async e=>{
 $('#tryPick').onclick=()=>{
   if(!S.items.length){toast('הארון ריק. קודם מוסיפים בגדים.');return}
   openSheet(`<div class="sheethead"><h2>מה למדוד?</h2><button data-close>סגירה</button></div>
-  <div class="pick">${S.items.map(i=>`<label class="card">${tile(i)}<input type="checkbox" value="${esc(i.id)}"${T.sel.includes(i.id)?' checked':''}><small>${esc(i.name)}</small></label>`).join('')}</div>
+  <div class="chips" id="pickTabs" role="group" aria-label="סוג פריט">${[['','הכול'],...PICK_GROUPS.map(g=>[g[0],g[0]]),['אחר','אחר']].filter(([g])=>!g||S.items.some(i=>groupOf(i)===g)).map(([g,l])=>`<button class="chip" data-g="${esc(g)}" aria-pressed="${!g}">${esc(l)}</button>`).join('')}</div>
+  <div class="pick">${S.items.map(i=>`<label class="card" data-g="${esc(groupOf(i))}">${tile(i)}<input type="checkbox" value="${esc(i.id)}"${T.sel.includes(i.id)?' checked':''}><small>${esc(i.name)}</small></label>`).join('')}</div>
   <div class="row" style="margin-top:14px"><button class="primary" id="pickSave">אישור</button></div>`);
+  $('#pickTabs').onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;$$('#pickTabs .chip').forEach(c=>c.setAttribute('aria-pressed',c===b));$$('.pick .card').forEach(c=>c.hidden=!!b.dataset.g&&c.dataset.g!==b.dataset.g)};
   $('#pickSave').onclick=()=>{T.sel=$$('.pick input:checked').map(x=>x.value);closeSheet();renderTry()};
 };
 $('#trySel').addEventListener('click',e=>{const b=e.target.closest('[data-unsel]');if(b){T.sel=T.sel.filter(x=>x!==b.dataset.unsel);renderTry()}});
