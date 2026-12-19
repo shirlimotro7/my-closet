@@ -341,3 +341,11 @@ select option{background:var(--paper);color:var(--ink)}
 .lchip{gap:6px;padding-inline-start:4px}.lchip img{width:28px;height:28px;border-radius:50%;object-fit:cover}
 .forlook{min-height:30px;padding:0 10px 0 4px;font-size:12.5px;gap:6px;width:max-content;color:var(--acc2)}.forlook img{width:24px;height:24px;border-radius:50%;object-fit:cover}
 #tryRes{display:block}
+
+.tagadd{gap:8px;flex-wrap:nowrap}.tagadd input{flex:1;min-width:0}
+.lookpage textarea{width:100%;box-sizing:border-box}
+.chip.sug{color:var(--mute);border-style:dashed}
+.savebar{position:sticky;bottom:calc(-28px - env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--paper) 30%);padding:14px 0 calc(28px + env(safe-area-inset-bottom));margin-top:6px;z-index:3}
+.asearch{width:100%;box-sizing:border-box;margin:4px 0 8px}
+.ltags{position:absolute;inset-inline:8px;bottom:40px;color:#fff;font-size:12px;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.6);text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lthumb:not(:has(.lsum)) .ltags{bottom:10px}
