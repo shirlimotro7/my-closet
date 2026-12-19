@@ -5,7 +5,7 @@ const CATS=['חולצה','טופ','סוודר','ז׳קט','מעיל','שמלה',
 const SEASONS=['אביב','קיץ','סתיו','חורף'];
 const OCC=['יומיומי','עבודה','ערב','אירוע חגיגי','דייט','ספורט','חופשה וחוף','בית'];
 const STYLES=['קלאסי','מינימליסטי','קז׳ואל','רומנטי','בוהו','ספורטיבי','אדג׳י','אלגנטי','וינטג׳','טרנדי','סטריט'];
-const STORES={'זארה':'zara.com/il','פול אנד בר':'pullandbear.com/il','טרמינל איקס':'terminalx.com','ברשקה':'bershka.com/il','מנגו':'mango.com/il','H&M':'hm.com/il','קסטרו':'castro.com','פוקס':'fox.co.il','סטרדיווריוס':'stradivarius.com/il','מאסימו דוטי':'massimodutti.com/il','סטורי':'','ASOS':'asos.com','אמזון':'amazon.com','Amazon':'amazon.com','שיין':'shein.com','Shein':'shein.com','Revolve':'revolve.com','Nordstrom':'nordstrom.com'};
+const STORES={'זארה':'zara.com/il','פול אנד בר':'pullandbear.com/il','טרמינל איקס':'terminalx.com','ברשקה':'bershka.com/il','מנגו':'mango.com/il','H&M':'hm.com/il','קסטרו':'castro.com','פוקס':'fox.co.il','סטרדיווריוס':'stradivarius.com/il','מאסימו דוטי':'massimodutti.com/il','סטורי':'','פלאן בי':'','רונן חן':'','רנואר':'renuar.co.il','ASOS':'asos.com','אמזון':'amazon.com','Amazon':'amazon.com','שיין':'shein.com','Shein':'shein.com','Revolve':'revolve.com','Nordstrom':'nordstrom.com'};
 const DEFAULT_RULES=`1. לוק שלם הוא שמלה או אוברול, או חלק עליון וחלק תחתון. מוסיפים נעליים אם יש בארון, ושכבה עליונה כשקריר.
 2. פלטה: עד שלושה צבעים עיקריים, בסיס ניטרלי אחד, ולכל היותר צבע מודגש אחד. חזרה על צבע (למשל בתיק ובנעליים) מחברת את הלוק.
 3. פרופורציות: פריט רחב לצד פריט צמוד. מכנסיים או חצאית בגזרה גבוהה הולכים עם חלק עליון קצר או מוכנס.
@@ -494,7 +494,7 @@ async function shop(target,q){
   const AMZURL='https://www.amazon.com/s?k='+encodeURIComponent(term).replace(/%20/g,'+');
   const wait=t=>`<p class="small">${t}</p><div class="bar"><i></i></div>`;
   const cx=cancelable();
-  target.innerHTML=cx.btn+`<div class="pil">${wait('מחפשת בחנויות המועדפות שלך…')}</div><div class="pil2">${wait('מחפשת בעוד חנויות בארץ…')}</div><div class="pamz">${wait('מחפשת באמזון…')}</div><div class="pintl">${wait('מחפשת בחנויות נוספות בחו״ל…')}</div>`+links;
+  target.innerHTML=cx.btn+`<div class="pil"><div class="ilwait">${wait('מחפשת בחנויות בארץ…')}</div><div class="ilres"></div></div><div class="pamz">${wait('מחפשת באמזון…')}</div><div class="pintl">${wait('מחפשת בחנויות נוספות בחו״ל…')}</div>`+links;
   const base=`Use Google Search to find real clothing products currently sold online that match:
 "${q.name}" - ${q.description||''} (category: ${q.category||''}).${q.query?`
 English search terms: ${q.query}.`:''}${q.brand?`
@@ -512,9 +512,17 @@ Always reply with the JSON below, even if you found only close matches; never re
 Be quick: one or two searches are enough. Only include products you actually found. For "url" copy the product page link from the search results (or the store's search page for it); if none, "". Never invent a URL or a price; if unsure of the price use "".
 "why": one short Hebrew sentence on why it fits. Price with its currency (₪, $, €). "image": a direct product photo link if one appears in the results, else "".
 Reply with only JSON: {"products":[{"title":"","store":"","price":"","url":"","image":"","why":"","stock":"in","color":"","same_color":true}]}`;
+  const ILRULES=`ISRAELI SITES ONLY: every "url" must be on the brand's Israeli website (e.g. zara.com/il, stradivarius.com/il, bershka.com/il, pullandbear.com/il, massimodutti.com/il, shop.mango.com/il, hm.com/il, il.shein.com, the site of an Israeli chain like STORY, or a .co.il store). Never a French, US, UK or other country site: if the search shows another country's page, find the Israeli one or skip the product. Prices must be in shekels (₪) as shown on the Israeli site; if you don't have the shekel price, use "".`;
+  // one small search per favourite store + the big Israeli stores in small groups: each shows the moment it is ready
+  const MULTI=[['STORY (סטורי, Israeli fashion chain)','Factory 54','Terminal X'],['Plan B (פלאן בי, Israeli fashion chain)','Ronen Chen (רונן חן, Israeli designer brand)','Renuar (רנואר, renuar.co.il)'],['Castro (קסטרו, castro.com)','Golf (גולף)','other Israeli fashion sites (Israeli websites of H&M, Mango, Stradivarius, Massimo Dutti)']];
+  const favLow=stores.map(x=>x.toLowerCase());
+  const ilParts=[...stores.map(st=>({prompt:`Search ONLY ${st}${STORES[st]?` (${STORES[st]})`:''} on its Israeli website. Up to 3 products, best matches first. `})),
+    ...MULTI.map(g=>g.filter(x=>!favLow.some(f=>x.toLowerCase().includes(f)))).filter(g=>g.length).map(g=>({prompt:`Search ONLY these Israeli online stores: ${g.join(', ')}. Up to 3 products in total, best matches first. `}))];
+  const ilBox=target.querySelector('.pil');
+  ilParts.forEach(x=>{x.el=document.createElement('div');x.el.className='ilp';ilBox.querySelector('.ilres').append(x.el)});
+  let ilDone=0;const ilTick=()=>{ilDone++;const w=ilBox.querySelector('.ilwait');if(!w)return;if(ilDone>=ilParts.length)w.remove();else w.querySelector('p').textContent=`מחפשת בחנויות בארץ… (${ilDone} מתוך ${ilParts.length} חיפושים הסתיימו)`};
   const parts=[
-    {el:target.querySelector('.pil'),region:'il',prompt:base+`Search ONLY these stores, on their Israeli websites: ${stores.map(s=>STORES[s]?`${s} (${STORES[s]})`:s).join(', ')}. Up to 4 products (up to 3 from the same store if it has several good matches), best matches first. ISRAELI SITES ONLY: every "url" must be on the brand's Israeli website (e.g. zara.com/il, stradivarius.com/il, bershka.com/il, pullandbear.com/il, massimodutti.com/il, shop.mango.com/il, hm.com/il, il.shein.com, the site of an Israeli chain like STORY, or a .co.il store). Never a French, US, UK or other country site: if the search shows another country's page, find the Israeli one or skip the product. Prices must be in shekels (₪) as shown on the Israeli site; if you don't have the shekel price, use "".`+tail},
-    {el:target.querySelector('.pil2'),region:'il',prompt:base+`Search the big Israeli multi-brand online stores, which carry many international brands: STORY (סטורי, Israeli fashion chain), Factory 54, Terminal X, Shoshi Tamam (שושי תמם), and other Israeli fashion sites (Israeli websites of H&M, Mango, Stradivarius, Massimo Dutti, Renuar, Golf). Do not use ${stores.join(', ')||'-'} (searched separately). Up to 4 products (up to 3 from the same store), best matches first. ISRAELI SITES ONLY: every "url" must be on the brand's Israeli website (e.g. zara.com/il, stradivarius.com/il, bershka.com/il, pullandbear.com/il, massimodutti.com/il, shop.mango.com/il, hm.com/il, il.shein.com, the site of an Israeli chain like STORY, or a .co.il store). Never a French, US, UK or other country site: if the search shows another country's page, find the Israeli one or skip the product. Prices must be in shekels (₪) as shown on the Israeli site; if you don't have the shekel price, use "".`+tail},
+    ...ilParts.map(x=>({...x,region:'il',quiet:true,prompt:base+x.prompt+ILRULES+tail})),
     {el:target.querySelector('.pintl'),region:'intl',prompt:base+`Find up to 5 products (up to 3 from the same store if it has several good matches) from international online stores (not Amazon: it is searched separately) that ship to Israel and have NO Israeli store or website, such as ASOS, Shein, Revolve, Nordstrom, Zalando or Net-a-Porter.
 NEVER include brands that sell in Israel (Zara, H&M, Mango, Pull&Bear, Bershka, Stradivarius, Massimo Dutti, Castro, Fox, Terminal X, Renuar, Golf, American Eagle, Adidas, Nike): those belong to the Israel search, not abroad.`+tail},
     {el:target.querySelector('.pamz'),region:'intl',amazon:true,prompt:base+`Read this Amazon search results page with the URL context tool: ${AMZURL}
@@ -524,7 +532,7 @@ Prefer products that show international shipping / AmazonGlobal or "ships to Isr
 If the page cannot be read, return {"products":[]}.`+tail.replace('Be quick: one or two searches are enough. ','')}];
   const AR=/[\u0600-\u06FF]/;
   // "Israel" results: make sure the link really is the Israeli site and the price is in shekels
-  const isILurl=u=>/^https:\/\/([^/]+\.)?[^/]+\.co\.il\b|^https:\/\/[^/]+\.il(\/|$)|^https:\/\/il\.|^https:\/\/[^/]+\/(il|he_il|il_he|il-he|he-il)([\/?#_-]|$)|terminalx\.com|castro\.com|^https:\/\/[^/]*(story|factory54|shoshitamam)[^/]*\/|[?&](country|lang)=(il|he)\b/i.test(u);
+  const isILurl=u=>/^https:\/\/([^/]+\.)?[^/]+\.co\.il\b|^https:\/\/[^/]+\.il(\/|$)|^https:\/\/il\.|^https:\/\/[^/]+\/(il|he_il|il_he|il-he|he-il)([\/?#_-]|$)|terminalx\.com|castro\.com|^https:\/\/[^/]*(story|factory54|planb|plan-b|ronenchen|ronen-chen)[^/]*\/|[?&](country|lang)=(il|he)\b/i.test(u);
   const toIL=p=>{let u=p.url;if(/google\.com\/search/.test(u)||isILurl(u))return u;
     const inditex=u.match(/^(https:\/\/(?:www\.)?(?:zara|stradivarius|pullandbear|bershka|massimodutti|oysho)\.com)\/[a-z]{2}(\/(?:[a-z]{2})(?=\/))?(\/.*)?$/i);
     if(inditex)return inditex[1]+'/il'+(inditex[2]?'/he':'')+(inditex[3]||'/');
@@ -549,15 +557,18 @@ The page could not be opened: instead search Google limited to amazon.com ("site
       if(x.amazon&&r)r.products=arr(r.products).filter(p=>/amazon\.com/i.test(p?.url||'')||/amazon/i.test(p?.store||''));
       const raw=arr(r?.products).length;
       const ps=arr(r?.products).filter(p=>p&&(p.title||p.url)&&p.same_color!==false&&String(p.same_color)!=='false'&&!AR.test((p.title||'')+(p.store||''))&&!(x.region==='intl'&&(IL_BRANDS.test(p.store||'')||IL_BRANDS.test(((p.url||'').match(/^https?:\/\/([^/]+)/i)||[])[1]||'')))&&!/^out/i.test(p.stock||'')&&!/sold ?out|out of stock|אזל/i.test((p.title||'')+' '+(p.why||'')+' '+(p.price||''))).map(p=>({...p,title:p.title||p.store||'מוצר',url:fixUrl(p.url,p)})).map(p=>x.region==='il'?{...p,url:toIL(p),price:ilPrice(p.price)}:p).filter((p,i,a)=>a.slice(0,i).filter(o=>(o.store||'').trim().toLowerCase()===(p.store||'').trim().toLowerCase()).length<3).slice(0,8);
-      const src=x.amazon?[]:arr(r.__sources).filter(x=>!AR.test(x.title||'')).slice(0,4);got+=ps.length;
+      const src=x.amazon||x.quiet?[]:arr(r.__sources).filter(x=>!AR.test(x.title||'')).slice(0,4);got+=ps.length;
       x.el.innerHTML=ps.length?ps.map(p=>card(p,x.region)).join(''):src.map(s=>`<a class="prod" href="${esc(httpsOnly(s.url))}" target="_blank" rel="noopener noreferrer">${PX}<span class="ptxt"><b>${esc(str(s.title,80))}</b><small>דף שנמצא בחיפוש</small></span></a>`).join('');
       got+=ps.length?0:src.length;
-      if(!ps.length&&!src.length&&!x.amazon)x.el.innerHTML=`<p class="small muted">${x.amazon?'באמזון':x.region==='intl'?'בחנויות בחו״ל':x.el.classList.contains('pil2')?'בעוד חנויות בארץ':'בחנויות המועדפות'}: ${raw?`נמצאו ${raw} מוצרים אבל הם לא התאימו (צבע, מחלקה, מלאי או אתר), אז הסתרתי אותם.`:'לא נמצאו מוצרים מתאימים.'}</p>`;
+      if(x.quiet&&!ps.length)x.el.remove();
+      if(!ps.length&&!src.length&&!x.amazon&&!x.quiet)x.el.innerHTML=`<p class="small muted">${x.amazon?'באמזון':x.region==='intl'?'בחנויות בחו״ל':'בארץ'}: ${raw?`נמצאו ${raw} מוצרים אבל הם לא התאימו (צבע, מחלקה, מלאי או אתר), אז הסתרתי אותם.`:'לא נמצאו מוצרים מתאימים.'}</p>`;
       if(x.amazon)x.el.insertAdjacentHTML('beforeend',AMZ);
       prodImages(x.el);
-    }catch(err){errs.push(err);x.el.innerHTML=cx.signal.aborted?'':x.amazon?AMZ:`<p class="small muted">${x.region==='intl'?'החיפוש בחו״ל':'החיפוש בארץ'} לא הצליח: ${esc(friendly(err))}</p>`}
+    }catch(err){errs.push(err);if(x.quiet)x.el.remove();else x.el.innerHTML=cx.signal.aborted?'':x.amazon?AMZ:`<p class="small muted">${x.region==='intl'?'החיפוש בחו״ל':'החיפוש בארץ'} לא הצליח: ${esc(friendly(err))}</p>`}
+    if(x.quiet)ilTick();
     if(!cx.signal.aborted)keepFind(target.closest('.tfound'));
   }));
+  if(!cx.signal.aborted&&ilBox&&!ilBox.querySelector('.prod'))ilBox.innerHTML='<p class="small muted">בארץ: לא נמצאו מוצרים מתאימים בחנויות.</p>';
   cx.done();
   if(cx.signal.aborted&&!got){target.innerHTML=`<p class="small">החיפוש בוטל. אפשר ללחוץ "חיפוש שוב" או להשתמש בכפתורי החיפוש הישיר:</p>`+links;keepFind(target.closest('.tfound'));return}
   if(!got)target.insertAdjacentHTML('afterbegin',`<p class="small">${errs.length?esc(friendly(errs[0])):'לא נמצאו מוצרים מתאימים. נסי את כפתורי החיפוש הישיר למטה, או לחצי "חיפוש שוב".'}</p>`);

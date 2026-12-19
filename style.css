@@ -350,3 +350,4 @@ select option{background:var(--paper);color:var(--ink)}
 .ltags{position:absolute;inset-inline:8px;bottom:40px;color:#fff;font-size:12px;font-weight:700;text-shadow:0 1px 4px rgba(0,0,0,.6);text-align:start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lthumb:not(:has(.lsum)) .ltags{bottom:10px}
 .pil2{display:grid;gap:8px}.pil2:empty{display:none}
+.ilres,.ilp{display:grid;gap:8px}.ilp:empty{display:none}
