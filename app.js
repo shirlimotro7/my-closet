@@ -650,12 +650,20 @@ Reply with only JSON: {"dept":"women","items":[{"name":"","description":"","cate
   const dept=['women','men','kids'].includes(r?.dept)?r.dept:'women';
   return arr(r?.items).filter(x=>x?.name).slice(0,5).map(x=>({name:str(x.name,80),description:str(x.description,300),category:str(x.category,30),query:str(x.query,150),brand:str(x.brand,40),color:str(x.color,40),inspo:true,dept}));
 }
-function foundHTML(key,list){
+function foundHTML(key,list,pick){
   foundStore[key]=list;
   if(!list.length)return'<p class="small">לא הצלחתי לזהות בגד בתמונה. נסי צילום שבו הבגד גדול וברור, או כתבי מה לחפש.</p>';
+  if(pick)return`<p class="small muted">מצאתי ${list.length} פריטים. סמני מה לחפש ולחצי על חיפוש.</p>`
+    +list.map((g,k)=>`<div class="missing"><label class="fpick"><input type="checkbox" data-fpick="${key}:${k}"${list.length===1?' checked':''}><b>${esc(g.name)}</b></label><p class="small">${esc(g.description)}</p>${g.brand?`<p class="small muted">מותג: ${esc(g.brand)}</p>`:''}<div class="row"><button class="small" data-fs="${key}:${k}">חיפוש רק את זה</button></div><div class="prods"></div></div>`).join('')
+    +`<div class="row fselbar"><button class="primary" data-fsel="${key}">חיפוש הפריטים שסימנתי באינטרנט</button></div>`;
   return`<p class="small muted">${list.length>1?'מחפשת את הפריט הראשון. לחצי "חיפוש" ליד כל פריט אחר.':'מחפשת אותו עכשיו בחנויות.'}</p>`
     +list.map((g,k)=>`<div class="missing"><b>${esc(g.name)}</b><p class="small">${esc(g.description)}</p>${g.brand?`<p class="small muted">מותג: ${esc(g.brand)}</p>`:''}<div class="row"><button data-fs="${key}:${k}">חיפוש</button></div><div class="prods"></div></div>`).join('');
 }
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fsel]');if(!b)return;const key=b.dataset.fsel,root=b.closest('.tfound')||document;
+  const ks=[...root.querySelectorAll(`[data-fpick^="${key}:"]:checked`)].map(x=>x.dataset.fpick);
+  if(!ks.length){toast('סמני לפחות פריט אחד');return}
+  ks.forEach((k,i)=>setTimeout(()=>root.querySelector(`[data-fs="${k}"]`)?.click(),i*150));
+  b.closest('.fselbar').remove()});
 const autoFirst=(root,key)=>setTimeout(()=>root.querySelector(`[data-fs="${key}:0"]`)?.click(),0);
 document.addEventListener('click',async e=>{const s=e.target.closest('[data-fs]');if(!s)return;const[k,i]=s.dataset.fs.split(':');const q=foundStore[k]?.[+i];if(!q)return;
   s.disabled=true;s.textContent='מחפשת…';const box=s.closest('.tfound');await shop(s.closest('.missing').querySelector('.prods'),q);s.textContent='חיפוש שוב';s.disabled=false;
@@ -691,14 +699,14 @@ async function openLens(blob){
   <li>באייפון אפשר גם: לפתוח את התמונה באפליקציית "תמונות", ללחוץ לחיצה ארוכה על הבגד ולבחור "חיפוש".</li></ol></details>`);
   $('#lensShare')?.addEventListener('click',()=>navigator.share({files:[lensFile]}).catch(()=>{}));
 }
-document.addEventListener('click',async e=>{const l=e.target.closest('[data-tlens]');if(!l)return;const r=T.list.find(x=>x.id===l.dataset.tlens);openLens(r&&await dget('blobs',r.look))});
+document.addEventListener('click',async e=>{const l=e.target.closest('[data-tlens]');if(!l)return;const r=T.list.find(x=>x.id===l.dataset.tlens);openLens(r&&(r.look&&await dget('blobs',r.look)||await dget('blobs',r.img)))});
 // in the fitting room: find the clothes of a look photo, right where you are
 async function findInto(target,blob,note,btn){
   if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}
   if(btn)btn.disabled=true;
   const cx=cancelable();
   target.innerHTML=cx.btn+'<p class="small">מזהה את הבגדים בתמונה…</p><div class="bar"><i></i></div>';
-  try{const key='f'+newId();const list=await detectItems(blob,note,cx.signal);target.innerHTML=`<h3 class="small">איפה קונים את זה</h3>`+foundHTML(key,list);keepFind(target);autoFirst(target,key)}
+  try{const key='f'+newId();const list=await detectItems(blob,note,cx.signal);target.innerHTML=`<h3 class="small">איפה קונים את זה</h3>`+foundHTML(key,list,list.length>1);keepFind(target);if(list.length===1)autoFirst(target,key)}
   catch(err){target.innerHTML=`<p class="small">${esc(friendly(err))}</p>`}
   cx.done();
   if(btn)btn.disabled=false;
@@ -909,7 +917,7 @@ const PICK_GROUPS=[['חלק עליון',['חולצה','טופ','סוודר']],['
 const pickTabs=()=>`<div class="chips pktabs" role="group" aria-label="סוג פריט">${[['','הכול'],...PICK_GROUPS.map(g=>[g[0],g[0]]),['אחר','אחר']].filter(([g])=>!g||S.items.some(i=>groupOf(i)===g)).map(([g,l])=>`<button class="chip" data-ptab="${esc(g)}" aria-pressed="${!g}">${esc(l)}</button>`).join('')}</div>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ptab]');if(!b)return;const root=b.closest('.panel')||document;root.querySelectorAll('[data-ptab]').forEach(c=>c.setAttribute('aria-pressed',c===b));root.querySelectorAll('.pick .card').forEach(c=>{const it=S.items.find(i=>i.id===(c.dataset.pick||c.querySelector('input')?.value));c.hidden=!!b.dataset.ptab&&(!it||groupOf(it)!==b.dataset.ptab)})});
 function groupOf(it){const c=it.category||'',t=[it.name,it.visual,...arr(it.styles)].join(' ');if(/קרדיגן|cardigan|blazer|בלייזר/i.test(t)&&!['שמלה','אוברול'].includes(c))return'מעיל, ג׳קט או קרדיגן';return(PICK_GROUPS.find(g=>g[1].includes(c))||['אחר'])[0]}
-function goTry(ids){T.sel=[...new Set(ids)].filter(id=>S.items.some(i=>i.id===id));location.hash='tryon';renderTry()}
+function goTry(ids){T.sel=[...new Set(ids)].filter(id=>S.items.some(i=>i.id===id));location.hash='tryon';openMode('closet');$('#tryNote').value='';renderTry();setTimeout(()=>{$('#mode-closet').scrollIntoView({behavior:'smooth',block:'start'});if(T.me&&S.settings.key&&T.sel.length)runTry(T.sel,'');else if(!T.me)toast('קודם מוסיפים ובוחרים דמות, ואז לוחצים על הלבשה')},250)}
 function renderTry(){
   const cur=T.people.find(x=>x.img===T.me);
   $('#people').innerHTML=T.people.map(x=>`<button class="person" data-person="${esc(x.img)}" aria-pressed="${x.img===T.me}"><span class="arch"><img data-blob="${esc(x.img)}" alt=""></span><small>${esc(x.name)}</small></button>`).join('')
@@ -1020,7 +1028,7 @@ $('#tryGo').onclick=()=>runTry(T.sel,str($('#tryNote').value,300));
 document.addEventListener('click',async e=>{
   if(!e.target.closest('#tryRes,.lookpage'))return;
   const tf=e.target.closest('[data-tfind]');
-  if(tf){const r=T.list.find(x=>x.id===tf.dataset.tfind);const b=r&&await dget('blobs',r.look);if(!b){toast('תמונת הלוק כבר לא שמורה');return}findInto(tf.closest('.tryitem,.lookpage').querySelector('.tfound'),b,r.note||'',tf);return}
+  if(tf){const r=T.list.find(x=>x.id===tf.dataset.tfind);const b=r&&(r.look&&await dget('blobs',r.look)||await dget('blobs',r.img));if(!b){toast('תמונת הלוק כבר לא שמורה');return}findInto(tf.closest('.tryitem,.lookpage').querySelector('.tfound'),b,r.note||'',tf);return}
   const d=e.target.closest('[data-tdel]'),sh=e.target.closest('[data-tshare]'),ag=e.target.closest('[data-tagain]');
   if(d){const r=T.list.find(x=>x.id===d.dataset.tdel);if(!r||!confirm('למחוק את המדידה?'))return;T.list=T.list.filter(x=>x!==r);await dput('kv','tryons',T.list);if(T.finds[r.id]){delete T.finds[r.id];dput('kv','tryfinds',T.finds)}ddel('blobs',r.img);if(r.look&&!T.list.some(x=>x.look===r.look)&&T.look?.id!==r.look)ddel('blobs',r.look);if(e.target.closest('.lookpage'))closeSheet();renderTry()}
   if(ag){if(e.target.closest('.lookpage')){closeSheet();location.hash='tryon'}const r=T.list.find(x=>x.id===ag.dataset.tagain);if(r&&r.me&&T.people.some(x=>x.img===r.me)&&r.me!==T.me)await choosePerson(r.me);if(r&&r.look){const b=await dget('blobs',r.look);if(b){setLook(b,r.look);$('#lookNote').value=r.note||'';runLook()}return}if(r){T.sel=arr(r.itemIds).filter(id=>S.items.some(i=>i.id===id));openMode('closet');$('#tryNote').value=r.note||'';renderTry();runTry(T.sel,r.note||'')}}
@@ -1079,7 +1087,7 @@ async function openLook(rid,fresh){
    <h3 class="small">מידע</h3><textarea data-linfo rows="3" maxlength="600" placeholder="למשל: לחתונה של נועה, עם העקבים השחורים והתיק הקטן">${esc(r.info||'')}</textarea>
    <div class="savebar"><button class="primary wide" data-tsaveconfirm="${esc(r.id)}">${isSaved(r)?'שמירה':'שמירה לאלבום'}</button></div>
    <h3>הפריטים שלי ללוק הזה</h3><div data-litems>${lookItemsHTML(r)}</div>
-   ${r.look?`<h3>הצעות לפריטים דומים</h3><div class="row"><button class="primary" data-tfind="${esc(r.id)}">${T.finds[r.id]?'חיפוש מחדש':'מצאי לי את הפריטים לקנייה'}</button><button data-tlens="${esc(r.id)}">חיפוש לפי תמונה</button></div><div class="tfound" data-rid="${esc(r.id)}">${T.finds[r.id]?.html||''}</div>`:''}
+   <h3>חיפוש הפריטים באינטרנט</h3><p class="small muted">מזהה את הבגדים ${r.look?'בתמונת הרפרנס':'בלוק'}, ואת בוחרת אילו לחפש.</p><div class="row"><button class="primary" data-tfind="${esc(r.id)}">${T.finds[r.id]?'בחירת פריטים מחדש':'בחירת פריטים לחיפוש'}</button><button data-tlens="${esc(r.id)}">חיפוש לפי תמונה</button></div><div class="tfound" data-rid="${esc(r.id)}">${T.finds[r.id]?.html||''}</div>
    <div class="row lpactions"><button data-tshare="${esc(r.id)}">שיתוף</button><button data-tagain="${esc(r.id)}">מדידה שוב</button><button class="danger" data-tdel="${esc(r.id)}">מחיקה</button></div>
   </div>`);
 }
