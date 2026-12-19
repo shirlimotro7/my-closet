@@ -409,11 +409,14 @@ document.addEventListener('click',async e=>{
 /* ======================= shopping ======================= */
 async function shop(target,q){
   const stores=storeList();
-  const links=`<div class="links">${stores.map(s=>`<a href="${esc('https://www.google.com/search?q='+encodeURIComponent(q.name+(STORES[s]?` site:${STORES[s]}`:` ${s}`)))}" target="_blank" rel="noopener noreferrer">חיפוש ב${esc(s)}</a>`).join('')}<a href="${esc('https://www.google.com/search?tbm=shop&q='+encodeURIComponent(q.name))}" target="_blank" rel="noopener noreferrer">גוגל שופינג</a></div>`;
+  const links=`<div class="links">${stores.map(s=>`<a href="${esc('https://www.google.com/search?q='+encodeURIComponent(q.name+(STORES[s]?` site:${STORES[s]}`:` ${s}`)))}" target="_blank" rel="noopener noreferrer">חיפוש ב${esc(s)}</a>`).join('')}<a href="${esc('https://www.google.com/search?tbm=shop&q='+encodeURIComponent(q.query||q.name))}" target="_blank" rel="noopener noreferrer">גוגל שופינג</a></div>`;
   target.innerHTML='<p class="small">מחפשת בחנויות…</p><div class="bar"><i></i></div>';
   try{
     const r=await askJSON(`Use Google Search to find 3 to 5 real clothing products currently sold online that match:
-"${q.name}" - ${q.description||''} (category: ${q.category||''}).
+"${q.name}" - ${q.description||''} (category: ${q.category||''}).${q.query?`
+English search terms: ${q.query}.`:''}${q.brand?`
+It may be by ${q.brand}: if you find that exact product, list it first.`:''}${q.inspo?`
+The client saw this item on social media and wants the same item if it can be found, otherwise the closest similar items (same color, cut and style).`:''}
 Search these stores first, on their Israeli websites: ${stores.map(s=>STORES[s]?`${s} (${STORES[s]})`:s).join(', ')}. If they have nothing suitable, other stores that ship to Israel are fine.${P().budget?` Budget per item: ${P().budget}.`:''}
 Only include products you actually found in the search results. Never invent a URL or a price; if unsure of the price use "".
 Write "why" in Hebrew: one short sentence on why it fits.
@@ -432,7 +435,7 @@ function renderAnchor(){
   if(it){$('#clearAnchor').onclick=()=>{S.anchor=null;renderAnchor()};hydrate($('#anchorBox'))}
 }
 const needItems=()=>{if(!S.items.length){toast('קודם צריך להוסיף בגדים לארון.');return false}if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return false}return true};
-async function showOut(btn,msg,fn){if(!needItems())return;btn.disabled=true;$('#out').innerHTML=busy(msg);$('#out').scrollIntoView({behavior:'smooth',block:'start'});
+async function showOut(btn,msg,fn,anyCloset){if(!anyCloset&&!needItems())return;btn.disabled=true;$('#out').innerHTML=busy(msg);$('#out').scrollIntoView({behavior:'smooth',block:'start'});
   try{$('#out').innerHTML=await fn();hydrate($('#out'))}catch(err){$('#out').innerHTML=`<div class="box"><p>${esc(friendly(err))}</p></div>`}btn.disabled=false}
 $('#go').onclick=e=>showOut(e.currentTarget,'הסטייליסטית בוחרת בגדים מהארון…',async()=>looksHTML('ev',cleanLooks(await askJSON(looksPrompt({occ:$('#sOcc').value,season:$('#sSeason').value,notes:$('#sNotes').value.trim(),anchor:S.anchor}),[],{temperature:.8}))));
 let gaps=[];
@@ -446,6 +449,24 @@ Reply with only JSON: {"summary":"","gaps":[{"name":"","description":"","categor
   gaps=arr(r?.gaps).filter(g=>g?.name).map(g=>({name:str(g.name),description:str(g.description,300),category:str(g.category,30),why:str(g.why,300)}));
   return`<div class="box"><h2>ניתוח הארון</h2><p>${esc(str(r?.summary,800))}</p>${gaps.map((g,k)=>`<div class="missing"><b>${esc(g.name)}</b><p class="small">${esc(g.description)}</p><p class="small muted">${esc(g.why)}</p><div class="row"><button data-gshop="${k}">חיפוש לקנייה</button></div><div class="prods"></div></div>`).join('')}</div>`});
 $('#out').addEventListener('click',async e=>{const s=e.target.closest('[data-gshop]');if(!s)return;s.disabled=true;await shop(s.closest('.missing').querySelector('.prods'),gaps[+s.dataset.gshop]);s.disabled=false});
+// seen it, loved it: find an item from a screenshot online
+let findBlob=null,findUrl='',found=[];
+function setFind(blob){findBlob=blob;if(findUrl)URL.revokeObjectURL(findUrl);findUrl=URL.createObjectURL(blob);$('#findPrev').innerHTML=`<div class="findprev"><img src="${esc(findUrl)}" alt=""></div>`;$('#findGo').disabled=false}
+$('#findFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)setFind(f)});
+$('#findGo').onclick=e=>{if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}showOut(e.currentTarget,'מזהה את הבגדים בתמונה…',async()=>{
+  const note=str($('#findNote').value,200);
+  const img=await forApi(findBlob,1280);
+  const r=await askJSON(`The image is a screenshot from Pinterest, Instagram or a website, showing clothing the client loved and wants to buy.
+${note?`The client wants only: "${note}". Return only that item.`:'Identify the main clothing items and accessories that are clearly visible (at most 5), most prominent first.'}
+For each item: name in Hebrew (short and specific, e.g. "מעיל צמר ארוך אפור"), description in Hebrew (color, cut, material, details), category in Hebrew, query: precise English shopping search terms (e.g. "long grey wool coat oversized double breasted"), brand: only if a logo or tag is visible, else "".
+Reply with only JSON: {"items":[{"name":"","description":"","category":"","query":"","brand":""}]}`,[img],{temperature:.3});
+  found=arr(r?.items).filter(x=>x?.name).slice(0,5).map(x=>({name:str(x.name,80),description:str(x.description,300),category:str(x.category,30),query:str(x.query,150),brand:str(x.brand,40),inspo:true}));
+  if(!found.length)return'<div class="box"><p>לא הצלחתי לזהות בגד בתמונה. נסי צילום מסך שבו הבגד גדול וברור, או כתבי מה לחפש.</p></div>';
+  setTimeout(()=>{const b=$('#out [data-fshop="0"]');if(b)b.click()},0);
+  return`<div class="box"><div class="row"><div class="findprev small"><img src="${esc(findUrl)}" alt=""></div><div style="flex:1;display:grid;gap:4px"><h2>מה מצאתי בתמונה</h2><p class="small muted">${found.length>1?'מחפשת את הפריט הראשון. לחצי "חיפוש" ליד כל פריט אחר.':'מחפשת אותו עכשיו בחנויות.'}</p></div></div>
+  ${found.map((g,k)=>`<div class="missing"><b>${esc(g.name)}</b><p class="small">${esc(g.description)}</p>${g.brand?`<p class="small muted">מותג: ${esc(g.brand)}</p>`:''}<div class="row"><button data-fshop="${k}">חיפוש</button></div><div class="prods"></div></div>`).join('')}</div>`},true)};
+$('#out').addEventListener('click',async e=>{const s=e.target.closest('[data-fshop]');if(!s)return;s.disabled=true;s.textContent='מחפשת…';await shop(s.closest('.missing').querySelector('.prods'),found[+s.dataset.fshop]);s.textContent='חיפוש שוב';s.disabled=false});
+$('#lookFind').onclick=()=>{if(!T.look){toast('בחרי תמונה של לוק');return}setFind(T.look.blob);$('#findNote').value=$('#lookNote').value;location.hash='stylist';setTimeout(()=>{$('#findBoxWrap').scrollIntoView({behavior:'smooth'});$('#findGo').click()},150)};
 // before buying
 let buyBlob=null,buyUrl='';
 $('#buyFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;buyBlob=f;if(buyUrl)URL.revokeObjectURL(buyUrl);buyUrl=URL.createObjectURL(f);$('#buyPrev').innerHTML=`<span class="tile" style="max-width:160px"><img src="${esc(buyUrl)}" alt=""></span>`;$('#buyGo').disabled=false});
