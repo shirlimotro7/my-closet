@@ -416,6 +416,9 @@ function dropResult(e){const x=e.target.closest('.prod .px');if(!x)return;if(e.t
   const card=x.closest('.prod'),box=card.closest('.tfound'),list=card.parentElement;card.remove();
   if(list&&!list.querySelector('.prod'))list.innerHTML='<p class="small muted">הסרת את כל התוצאות כאן. אפשר ללחוץ "חיפוש שוב".</p>';
   keepFind(box)}
+// add the X to every result card, including results saved before the X existed
+const addPX=root=>root.querySelectorAll?.('.prod').forEach(a=>{if(!a.querySelector(':scope > .px'))a.insertAdjacentHTML('afterbegin',PX)});
+try{addPX(document);new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1){if(n.matches('.prod')&&!n.querySelector(':scope > .px'))n.insertAdjacentHTML('afterbegin',PX);else addPX(n)}}).observe(document.body,{childList:true,subtree:true})}catch{}
 document.addEventListener('click',dropResult,true);document.addEventListener('keydown',dropResult,true);
 async function shop(target,q){
   const stores=storeList();const dept=q.dept||'women';const DW={women:'women',men:'men',kids:'kids'}[dept];
@@ -531,26 +534,20 @@ async function openLens(blob){
   const c=await blobCanvas(blob,1600);const b=await toBlob(c,'image/jpeg',.9);
   lensFile=new File([b],'look.jpg',{type:'image/jpeg'});
   const url=URL.createObjectURL(lensFile);
-  let canForm=false;try{const dt=new DataTransfer();dt.items.add(lensFile);canForm=dt.files.length===1}catch{}
   const canShare=!!(navigator.canShare&&navigator.canShare({files:[lensFile]}));
   openSheet(`<div class="sheethead"><h2>חיפוש לפי תמונה</h2><button data-close>סגירה</button></div>
   <div class="lensprev"><img src="${esc(url)}" alt=""></div>
-  <p class="small">Google Lens מחפש לפי התמונה עצמה ולא לפי תיאור, ולכן לפעמים מוצא את אותו פריט בדיוק. בדף שייפתח אפשר לסמן באצבע רק את הבגד שמעניין אותך.</p>
+  <p class="small">Google Lens מחפש לפי התמונה עצמה ולא לפי תיאור, ולכן לפעמים מוצא את אותו פריט בדיוק.</p>
   <div class="lensbtns">
-  ${canForm?'<button class="primary" id="lensGo">פתיחה ב-Google Lens</button>':''}
-  ${canShare?`<button id="lensShare">${canForm?'או: שליחה לאפליקציית Google / שמירה בתמונות':'שליחה לאפליקציית Google / שמירה בתמונות'}</button>`:''}
-  <a class="btnlink" href="${esc(url)}" download="look.jpg">הורדת התמונה</a>
+  ${canShare?'<button class="primary" id="lensShare">שליחה לאפליקציית Google</button><p class="small muted">בחלון שנפתח בוחרים <b>Google</b> (אם לא רואים, גוללים ימינה ← "עוד"). אפליקציית Google תחפש לפי התמונה, ואפשר לסמן באצבע רק את הבגד.</p>':''}
+  <a class="btnlink" href="${esc(url)}" download="look.jpg">שמירת התמונה</a>
+  <a class="btnlink" href="https://lens.google.com/" target="_blank" rel="noopener noreferrer">פתיחת Google Lens (ושם מעלים את התמונה)</a>
   </div>
-  <details class="guide"><summary>לא נפתח? ככה עושים את זה ידנית</summary><ol class="steps">
+  <details class="guide"${canShare?'':' open'}><summary>ככה עושים את זה ידנית</summary><ol class="steps">
   <li>שומרים את התמונה (בכפתור למעלה, או לחיצה ארוכה על התמונה ← "שמירה בתמונות").</li>
   <li>פותחים את אפליקציית Google ולוחצים על סמל המצלמה בשורת החיפוש.</li>
   <li>בוחרים את התמונה מהגלריה ומסמנים את הבגד. למטה יופיעו חנויות שמוכרות אותו.</li>
   <li>באייפון אפשר גם: לפתוח את התמונה באפליקציית "תמונות", ללחוץ לחיצה ארוכה על הבגד ולבחור "חיפוש".</li></ol></details>`);
-  $('#lensGo')?.addEventListener('click',()=>{
-    const f=document.createElement('form');f.method='POST';f.enctype='multipart/form-data';f.target='_blank';
-    f.action='https://lens.google.com/v3/upload?hl=he&re=df&st='+Date.now()+'&ep=gsbubb';
-    const i=document.createElement('input');i.type='file';i.name='encoded_image';const dt=new DataTransfer();dt.items.add(lensFile);i.files=dt.files;
-    f.append(i);f.style.display='none';document.body.append(f);f.submit();setTimeout(()=>f.remove(),1000)});
   $('#lensShare')?.addEventListener('click',()=>navigator.share({files:[lensFile]}).catch(()=>{}));
 }
 document.addEventListener('click',async e=>{const l=e.target.closest('[data-tlens]');if(!l)return;const r=T.list.find(x=>x.id===l.dataset.tlens);openLens(r&&await dget('blobs',r.look))});
