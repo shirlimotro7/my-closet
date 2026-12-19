@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700;800&family=Frank+Ruhl+Libre:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
 <header class="top">
@@ -131,7 +131,7 @@
         <label class="btn">בחירת צילום מסך<input id="findFile" type="file" accept="image/*" class="hidefile"></label>
         <div id="findPrev"></div>
         <input id="findNote" placeholder="מה לחפש? למשל: רק התיק, או: המעיל הארוך (לא חובה)">
-        <button class="primary" id="findGo" disabled>חיפוש באינטרנט</button>
+        <button class="primary" id="findGo" disabled>חיפוש באינטרנט</button><button id="findLens" disabled>חיפוש לפי תמונה (Google Lens)</button>
       </div>
       <div class="box">
         <h2>לפני שקונים</h2>
@@ -230,7 +230,7 @@
       <div class="me" id="lookBox"></div>
       <label class="btn">בחירת תמונת לוק<input id="lookFile" type="file" accept="image/*" class="hidefile"></label>
       <label>מה לקחת מהתמונה? (לא חובה)<input id="lookNote" placeholder="למשל: רק המעיל והמכנסיים, בלי התיק"></label>
-      <div class="row"><button class="primary" id="lookGo">תלבישי אותי בלוק הזה</button><button id="lookFind">חיפוש הבגדים באינטרנט</button></div>
+      <div class="row"><button class="primary" id="lookGo">תלבישי אותי בלוק הזה</button><button id="lookFind">חיפוש הבגדים באינטרנט</button><button id="lookLens">חיפוש לפי תמונה</button></div>
       <div id="lookFound" class="tfound"></div>
       <div id="lookStatus"></div>
     </div>
@@ -271,7 +271,7 @@
       <p id="keyMsg" class="small"></p>
       <label>מודל ליצירת צילומי קטלוג<select id="mImage"></select></label>
       <label>מודל לתגיות ולסטייליסטית<select id="mText"></select></label>
-      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 27</p>
+      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 28</p>
     </div>
     <div class="box">
       <h2>שימוש</h2>
@@ -290,8 +290,8 @@
 
 <div class="overlay" id="sheet" hidden><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <div class="toast"><span id="toast"></span></div>
-<script src="firebase-config.js?v=27"></script>
-<script src="cloud.js?v=27"></script>
-<script src="app.js?v=27"></script>
+<script src="firebase-config.js?v=28"></script>
+<script src="cloud.js?v=28"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>
