@@ -43,6 +43,7 @@ async function openLook(rid,fresh){
   openSheet(`<div class="sheethead"><h2>${fresh?'המדידה מוכנה ✨':esc(r.cat||'לוק')}</h2><button data-close>סגירה</button></div>
   <div class="lookpage" data-rid="${esc(r.id)}">
    <div class="lpimgs"><figure class="main"><img data-blob="${esc(r.img)}" alt=""><figcaption>${esc(lookLabel(r))}</figcaption></figure>${ref}</div>
+   <div class="lpfind"><h3>🔍 מציאת הפריטים ברשת</h3><p class="small muted">מזהה את הבגדים ${r.look?'בתמונת הרפרנס':'בלוק'}, ואת בוחרת אילו לחפש.</p><div class="row"><button class="primary" data-tfind="${esc(r.id)}">${T.finds[r.id]?'בחירת פריטים מחדש':'מציאת הפריטים ברשת'}</button><button data-tlens="${esc(r.id)}">חיפוש לפי תמונה</button></div><div class="tfound" data-rid="${esc(r.id)}">${T.finds[r.id]?.html||''}</div></div>
    <h3 class="small">קטגוריה</h3><div class="chips wrapchips" data-lc>${chipsCat(r)}</div>
    <h3 class="small">עונות</h3><div class="chips wrapchips">${chipsSeason(r)}</div>
    <h3 class="small">תגיות</h3><div class="chips wrapchips" data-ltags>${tagsHTML(r)}</div>
@@ -50,7 +51,6 @@ async function openLook(rid,fresh){
    <h3 class="small">מידע</h3><textarea data-linfo rows="3" maxlength="600" placeholder="למשל: לחתונה של נועה, עם העקבים השחורים והתיק הקטן">${esc(r.info||'')}</textarea>
    <div class="savebar"><button class="primary wide" data-tsaveconfirm="${esc(r.id)}">${isSaved(r)?'שמירה':'שמירה לאלבום'}</button></div>
    <h3>הפריטים שלי ללוק הזה</h3><div data-litems>${lookItemsHTML(r)}</div>
-   <h3>חיפוש הפריטים באינטרנט</h3><p class="small muted">מזהה את הבגדים ${r.look?'בתמונת הרפרנס':'בלוק'}, ואת בוחרת אילו לחפש.</p><div class="row"><button class="primary" data-tfind="${esc(r.id)}">${T.finds[r.id]?'בחירת פריטים מחדש':'בחירת פריטים לחיפוש'}</button><button data-tlens="${esc(r.id)}">חיפוש לפי תמונה</button></div><div class="tfound" data-rid="${esc(r.id)}">${T.finds[r.id]?.html||''}</div>
    <div class="row lpactions"><button data-tshare="${esc(r.id)}">שיתוף</button><button data-tagain="${esc(r.id)}">מדידה שוב</button><button class="danger" data-tdel="${esc(r.id)}">מחיקה</button></div>
   </div>`);
 }

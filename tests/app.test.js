@@ -214,3 +214,25 @@ test('shopping list: "check links" replaces saved links that no longer work', as
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('every look page shows "find the items online" near the top, for any kind of try-on', async () => {
+  const a = await app();
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY, ['blobs', 'res00001x', blob(img.resultB64, 'image/png')], ['blobs', 'ref00001x', blob(img.lookB64, 'image/jpeg')],
+    ['kv', 'tryons', [
+      { id: 'fromref', img: 'res00001x', look: 'ref00001x', saved: true, at: 3 },
+      { id: 'fromcloset', img: 'res00001x', itemIds: ['x'], saved: true, at: 2 },
+      { id: 'oldone', img: 'res00001x', at: 1 }]]]);
+  await a.open('tryon');
+  for (const id of ['fromref', 'fromcloset', 'oldone']) {
+    await a.page.click(`.lthumb[data-topen="${id}"]`);
+    await a.page.waitForSelector('.lookpage');
+    const btn = a.page.locator(`.lookpage [data-tfind="${id}"]`);
+    assert.equal(await btn.count(), 1, id + ': button present');
+    const box = await btn.boundingBox();
+    assert.ok(box && box.y < 844 * 1.6, id + ': button near the top');
+    await a.page.click('[data-close]');
+  }
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});
