@@ -189,6 +189,8 @@ If the page cannot be read, return {"products":[]}.`+tail.replace('Be quick: one
   const ZARA=`<a class="prod amz zcard" href="${esc('https://www.zara.com/il/he/search?searchTerm='+encodeURIComponent(q.name))}" target="_blank" rel="noopener noreferrer"><span class="pimg amzlogo zlogo">ZARA</span><span class="ptxt"><b><i class="reg il">ישראל</i>כל התוצאות בזארה</b><span>${esc(q.name)}</span><small>פותח את החיפוש באתר זארה ישראל.</small></span></a>`;
   const AMZ=`<a class="prod amz" href="${esc(AMZURL)}" target="_blank" rel="noopener noreferrer"><span class="pimg amzlogo">amazon</span><span class="ptxt"><b><i class="reg">חו״ל</i>כל הדגמים באמזון</b><span>${esc(term)}</span><small>פותח את החיפוש באמזון עם המילים והצבע המדויקים. כדאי לבחור למעלה "Deliver to: Israel" כדי לראות מה נשלח לארץ.</small></span></a>`;
   // Gemini opens every product link (url_context); a link that is not a live product page becomes a search on that store's site
+  // one Zara result only: a confirmed Zara product replaces the "all results at Zara" card
+  const oneZara=()=>{const hasProd=[...target.querySelectorAll('a.prod[data-w]:not(.zpend)')].some(a=>/zara\.com/i.test(a.getAttribute('href')||''));if(hasProd)target.querySelectorAll('.zcard').forEach(z=>z.remove())};
   const verifyLinks=async(el,signal)=>{
     const cards=[...el.querySelectorAll('a.prod[data-w]:not(.amz)')].filter(a=>{try{return canSite(JSON.parse(a.dataset.w).url)}catch{return false}});
     if(!cards.length)return;
@@ -201,7 +203,7 @@ If the page cannot be read, return {"products":[]}.`+tail.replace('Be quick: one
       const nu=storeSearch(w.url,w.title,w.store);w.url=nu;a.dataset.w=JSON.stringify(w);a.href=nu;a.dataset.page='';
       a.querySelector('.psite')?.remove();
       if(!a.querySelector('.pfixed'))a.querySelector('.ptxt')?.insertAdjacentHTML('beforeend','<small class="pfixed muted">דף המוצר לא נמצא, הקישור פותח חיפוש שלו באתר החנות.</small>');}
-    keepFind(el.closest('.tfound'));
+    oneZara();keepFind(el.closest('.tfound'));
   };
   const errs=[];let got=0;const seen=new Set(),perStore={};
   const storeKey=p=>/zara|זארה/i.test((p.store||'')+' '+(p.url||''))?'zara':String(p.store||'').trim().toLowerCase();
@@ -221,7 +223,7 @@ The page could not be opened: instead search Google limited to amazon.com ("site
       const src=x.amazon||x.quiet?[]:arr(r.__sources).filter(x=>!AR.test(x.title||'')).slice(0,4);got+=ps.length;
       x.el.innerHTML=ps.length?ps.map(p=>card(p,x.region)).join(''):src.map(s=>`<a class="prod" href="${esc(httpsOnly(s.url))}" target="_blank" rel="noopener noreferrer">${PX}<span class="ptxt"><b>${esc(str(s.title,80))}</b><small>דף שנמצא בחיפוש</small></span></a>`).join('');
       got+=ps.length?0:src.length;
-      if(x.zara)x.el.insertAdjacentHTML('beforeend',ZARA);
+      if(x.zara){x.el.insertAdjacentHTML('beforeend',ZARA);oneZara()}
       else if(x.quiet&&!ps.length)x.el.remove();
       if(!ps.length&&!src.length&&!x.amazon&&!x.quiet)x.el.innerHTML=`<p class="small muted">${x.amazon?'באמזון':x.region==='intl'?'בחנויות בחו״ל':'בארץ'}: ${raw?`נמצאו ${raw} מוצרים אבל הם לא התאימו (צבע, מחלקה, מלאי או אתר), אז הסתרתי אותם.`:'לא נמצאו מוצרים מתאימים.'}</p>`;
       if(x.amazon)x.el.insertAdjacentHTML('beforeend',AMZ);

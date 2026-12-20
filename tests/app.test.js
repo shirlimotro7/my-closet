@@ -191,6 +191,7 @@ test('search: at most one Zara product, and broken product links become a store 
   await searchFromScreenshot(a);
   const cards = await a.page.$$eval('#out .prod[data-w]', x => x.map(e => ({ ...JSON.parse(e.dataset.w), href: e.href })));
   assert.equal(cards.filter(c => /zara/i.test(c.store + c.url) && !/search/.test(c.url)).length, 1, 'one Zara product');
+  assert.equal(await a.page.locator('#out .zcard').count(), 0, 'no second Zara card when a product is shown');
   const golf = cards.find(c => c.store === 'גולף');
   assert.ok(golf, 'golf card shown');
   assert.match(golf.href, /google\.com\/search\?q=site%3Agolf-il\.co\.il/, 'broken link replaced with a site search');
