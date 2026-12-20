@@ -52,14 +52,17 @@ const storeSearch=(u,title,store)=>/zara\.com/i.test(u)||/zara|זארה/i.test(s
 const normU=u=>String(u||'').replace(/[?#].*$/,'').replace(/\/$/,'');
 // Gemini opens the links (url_context tool) and reports which are not live product pages
 async function badLinks(urls,signal){
-  const bad=new Set();
+  const bad=new Set(),good=new Set();
   for(let i=0;i<urls.length;i+=20){const part=urls.slice(i,i+20);
     let r;try{r=await askJSON(`Open each of these URLs and say whether it is a live product page that sells the item (not "page not found", 404, an error, a home page, an empty search or a removed / sold-out product).
 ${part.map((u,k)=>(k+1)+'. '+u).join('\n')}
 Reply with only JSON: {"pages":[{"url":"","ok":true}]}`,[],{tools:[{url_context:{}}],fast:true,signal})}catch{continue}
     for(const m of arr(r?.__urls))if(!m.ok&&m.url)bad.add(normU(m.url));
-    for(const g of arr(r?.pages))if(g&&g.ok===false&&g.url)bad.add(normU(g.url));}
-  return bad;
+    for(const g of arr(r?.pages))if(g&&g.ok===false&&g.url)bad.add(normU(g.url));
+    // confirmed live: the page was opened and judged a product page
+    const opened=new Set(arr(r?.__urls).filter(m=>m.ok).map(m=>normU(m.url)));
+    for(const g of arr(r?.pages))if(g&&g.ok===true&&g.url&&(opened.has(normU(g.url))||!arr(r?.__urls).length))good.add(normU(g.url));}
+  bad.good=good;return bad;
 }
 function addSiteLink(root){root.querySelectorAll?.('a.prod[data-w]').forEach(a=>{if(a.querySelector('[data-site]')||a.classList.contains('amz'))return;let w;try{w=JSON.parse(a.dataset.w)}catch{return}if(!canSite(w.url))return;
   a.querySelector('.ptxt')?.insertAdjacentHTML('beforeend',`<span class="psite" role="link" data-site="${esc(siteSearch(w.url,w.title,w.store))}">הקישור לא עובד? חיפוש ב-${esc(hostOf(w.url))}</span>`)})}
@@ -182,7 +185,7 @@ If the page cannot be read, return {"products":[]}.`+tail.replace('Be quick: one
   let SRC=[];
   const ilPrice=pr=>/₪|ש["״']?ח|nis|ils|שקל/i.test(pr||'')?pr:'';
   const fixUrl=(u,p)=>{u=String(u||'').trim().replace(/^(https?:\/\/)(ar|sa|ae|kw|qa|om|bh|eg|ma|jo)\.shein\.com/i,'$1il.shein.com').replace(/(shein\.com)\/ar(\/|$)/i,'$1$2');if(/^https?:\/\//i.test(u))return u.replace(/^http:/i,'https:');if(/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(u))return'https://'+u;const st=String(p.store||'').toLowerCase().replace(/[^a-z0-9א-ת]/g,'');const hit=st&&SRC.find(x=>String(x.title||'').toLowerCase().replace(/[^a-z0-9א-ת]/g,'').includes(st));if(hit)return hit.url;return'https://www.google.com/search?q='+encodeURIComponent([p.title,p.store].filter(Boolean).join(' '))};
-  const card=(p,region)=>`<a class="prod" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer" data-page="${/google\.com\/search/.test(p.url)?'':esc(httpsOnly(p.url))}" data-w="${esc(JSON.stringify({title:str(p.title,120),store:str(p.store,40),price:str(p.price,30),url:httpsOnly(p.url),region}))}">${PX}<span class="pimg">${httpsOnly(p.image)?`<img src="${esc(httpsOnly(p.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span><span class="ptxt"><b>${region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${p.color?esc('צבע: '+str(p.color,30)+' · '):''}${esc(str(p.why,200))}</small>${WB}</span></a>`;
+  const card=(p,region)=>`<a class="prod${/zara\.com\/il\/[a-z]{2}\/(?!search)/i.test(p.url||'')?' zpend':''}" href="${esc(httpsOnly(p.url))}" target="_blank" rel="noopener noreferrer" data-page="${/google\.com\/search/.test(p.url)?'':esc(httpsOnly(p.url))}" data-w="${esc(JSON.stringify({title:str(p.title,120),store:str(p.store,40),price:str(p.price,30),url:httpsOnly(p.url),region}))}">${PX}<span class="pimg">${httpsOnly(p.image)?`<img src="${esc(httpsOnly(p.image))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span><span class="ptxt"><b>${region==='intl'?'<i class="reg">חו״ל</i>':'<i class="reg il">ישראל</i>'}${esc(str(p.title,120))}</b><span>${esc([p.store,p.price].filter(Boolean).join(' · '))}</span><small>${p.color?esc('צבע: '+str(p.color,30)+' · '):''}${esc(str(p.why,200))}</small>${WB}</span></a>`;
   const ZARA=`<a class="prod amz zcard" href="${esc('https://www.zara.com/il/he/search?searchTerm='+encodeURIComponent(q.name))}" target="_blank" rel="noopener noreferrer"><span class="pimg amzlogo zlogo">ZARA</span><span class="ptxt"><b><i class="reg il">ישראל</i>כל התוצאות בזארה</b><span>${esc(q.name)}</span><small>פותח את החיפוש באתר זארה ישראל.</small></span></a>`;
   const AMZ=`<a class="prod amz" href="${esc(AMZURL)}" target="_blank" rel="noopener noreferrer"><span class="pimg amzlogo">amazon</span><span class="ptxt"><b><i class="reg">חו״ל</i>כל הדגמים באמזון</b><span>${esc(term)}</span><small>פותח את החיפוש באמזון עם המילים והצבע המדויקים. כדאי לבחור למעלה "Deliver to: Israel" כדי לראות מה נשלח לארץ.</small></span></a>`;
   // Gemini opens every product link (url_context); a link that is not a live product page becomes a search on that store's site
@@ -190,8 +193,10 @@ If the page cannot be read, return {"products":[]}.`+tail.replace('Be quick: one
     const cards=[...el.querySelectorAll('a.prod[data-w]:not(.amz)')].filter(a=>{try{return canSite(JSON.parse(a.dataset.w).url)}catch{return false}});
     if(!cards.length)return;
     const bad=await badLinks(cards.map(a=>JSON.parse(a.dataset.w).url),signal);
-    if(!bad.size)return;
+    if(signal?.aborted)return;
     for(const a of cards){let w;try{w=JSON.parse(a.dataset.w)}catch{continue}
+      // Zara product pages can't be trusted unless the check really opened them: otherwise only the Zara search card stays
+      if(a.classList.contains('zpend')){if(bad.good.has(normU(w.url)))a.classList.remove('zpend');else a.remove();continue}
       if(!bad.has(normU(w.url)))continue;
       const nu=storeSearch(w.url,w.title,w.store);w.url=nu;a.dataset.w=JSON.stringify(w);a.href=nu;a.dataset.page='';
       a.querySelector('.psite')?.remove();

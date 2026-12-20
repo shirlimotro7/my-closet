@@ -236,3 +236,21 @@ test('every look page shows "find the items online" near the top, for any kind o
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('a Zara product that the check could not open is hidden; the Zara search card stays', async () => {
+  const products = t => /Search ONLY Zara/.test(t)
+    ? { products: [{ title: 'מכנסי זארה', store: 'Zara', price: '₪149', url: 'https://www.zara.com/il/he/broken-pants-p01234567.html', image: '' }] }
+    : { products: [] };
+  const a = await app({ gemini: { products, detect: { dept: 'women', items: [{ name: 'מכנסיים', description: '', category: '', query: 'blue pants', brand: '', color: 'blue' }] } } });
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY]);
+  await a.open('stylist');
+  await a.page.setInputFiles('#findFile', img.look);
+  await a.page.click('#findGo');
+  await a.page.waitForSelector('#out .zcard', { timeout: 8000 });
+  await a.page.waitForTimeout(1500);
+  assert.equal(await a.page.locator('#out a.prod[href*="broken-pants"]').count(), 0, 'unconfirmed Zara product removed');
+  assert.match(await a.page.getAttribute('#out .zcard', 'href'), /^https:\/\/www\.zara\.com\/il\/he\/search\?searchTerm=/);
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});
