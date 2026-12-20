@@ -175,6 +175,9 @@ async function searchFromScreenshot(a) {
   await a.open('stylist');
   await a.page.setInputFiles('#findFile', img.look);
   await a.page.click('#findGo');
+  await a.page.waitForSelector('#out [data-fsel]', { timeout: 8000 });
+  await a.page.check('#out [data-fpick] >> nth=0');
+  await a.page.click('#out [data-fsel]');
   await a.page.waitForSelector('#out .prod[data-w]', { timeout: 8000 });
   await a.page.waitForTimeout(1500);
 }
@@ -248,10 +251,38 @@ test('a Zara product that the check could not open is hidden; the Zara search ca
   await a.open('stylist');
   await a.page.setInputFiles('#findFile', img.look);
   await a.page.click('#findGo');
+  await a.page.waitForSelector('#out [data-fsel]', { timeout: 8000 });
+  await a.page.check('#out [data-fpick] >> nth=0');
+  await a.page.click('#out [data-fsel]');
   await a.page.waitForSelector('#out .zcard', { timeout: 8000 });
   await a.page.waitForTimeout(1500);
   assert.equal(await a.page.locator('#out a.prod[href*="broken-pants"]').count(), 0, 'unconfirmed Zara product removed');
   assert.match(await a.page.getAttribute('#out .zcard', 'href'), /^https:\/\/www\.zara\.com\/il\/he\/search\?searchTerm=/);
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});
+
+test('screenshot search: items are picked first, and more can be searched afterwards', async () => {
+  const a = await app();
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY]);
+  await a.open('stylist');
+  await a.page.setInputFiles('#findFile', img.look);
+  await a.page.click('#findGo');
+  await a.page.waitForSelector('#out [data-fsel]', { timeout: 8000 });
+  await a.page.waitForTimeout(300);
+  assert.equal(await a.page.locator('#out [data-fpick]').count(), 2);
+  assert.equal(a.gemini.searches.length, 0, 'nothing searched before choosing');
+  await a.page.check('#out [data-fpick] >> nth=0');
+  await a.page.click('#out [data-fsel]');
+  await a.page.waitForSelector('#out .prod[data-w]', { timeout: 8000 });
+  await a.page.waitForTimeout(800);
+  assert.ok(a.gemini.searches.some(t => t.includes('white shirt')) && !a.gemini.searches.some(t => t.includes('blue pants')));
+  assert.equal(await a.page.locator('#out [data-fsel]').count(), 1, 'the pick bar stays');
+  await a.page.check('#out [data-fpick] >> nth=1');
+  await a.page.click('#out [data-fsel]');
+  await a.page.waitForTimeout(1500);
+  assert.ok(a.gemini.searches.some(t => t.includes('blue pants')), 'second item searched later');
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });

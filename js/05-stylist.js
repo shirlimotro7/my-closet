@@ -40,17 +40,18 @@ Reply with only JSON: {"dept":"women","items":[{"name":"","description":"","cate
 function foundHTML(key,list,pick){
   foundStore[key]=list;
   if(!list.length)return'<p class="small">לא הצלחתי לזהות בגד בתמונה. נסי צילום שבו הבגד גדול וברור, או כתבי מה לחפש.</p>';
-  if(pick)return`<p class="small muted">מצאתי ${list.length} פריטים. סמני מה לחפש ולחצי על חיפוש.</p>`
+  if(pick)return`<p class="small muted">${list.length>1?`מצאתי ${list.length} פריטים. סמני מה לחפש ולחצי על חיפוש.`:'מצאתי פריט אחד. לחצי על חיפוש כדי למצוא אותו בחנויות.'}</p>`
     +list.map((g,k)=>`<div class="missing"><label class="fpick"><input type="checkbox" data-fpick="${key}:${k}"${list.length===1?' checked':''}><b>${esc(g.name)}</b></label><p class="small">${esc(g.description)}</p>${g.brand?`<p class="small muted">מותג: ${esc(g.brand)}</p>`:''}<div class="row"><button class="small" data-fs="${key}:${k}">חיפוש רק את זה</button></div><div class="prods"></div></div>`).join('')
     +`<div class="row fselbar"><button class="primary" data-fsel="${key}">חיפוש הפריטים שסימנתי באינטרנט</button></div>`;
   return`<p class="small muted">${list.length>1?'מחפשת את הפריט הראשון. לחצי "חיפוש" ליד כל פריט אחר.':'מחפשת אותו עכשיו בחנויות.'}</p>`
     +list.map((g,k)=>`<div class="missing"><b>${esc(g.name)}</b><p class="small">${esc(g.description)}</p>${g.brand?`<p class="small muted">מותג: ${esc(g.brand)}</p>`:''}<div class="row"><button data-fs="${key}:${k}">חיפוש</button></div><div class="prods"></div></div>`).join('');
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-fsel]');if(!b)return;const key=b.dataset.fsel,root=b.closest('.tfound')||document;
-  const ks=[...root.querySelectorAll(`[data-fpick^="${key}:"]:checked`)].map(x=>x.dataset.fpick);
-  if(!ks.length){toast('סמני לפחות פריט אחד');return}
-  ks.forEach((k,i)=>setTimeout(()=>root.querySelector(`[data-fs="${k}"]`)?.click(),i*150));
-  b.closest('.fselbar').remove()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fsel]');if(!b)return;const key=b.dataset.fsel,root=b.closest('.tfound,.box')||document;
+  const ks=[...root.querySelectorAll(`[data-fpick^="${key}:"]:checked`)].map(x=>x.dataset.fpick)
+    .filter(k=>!root.querySelector(`[data-fs="${k}"]`)?.closest('.missing')?.querySelector('.prods .prod'));
+  if(!ks.length){toast('סמני פריט שעוד לא חיפשת');return}
+  // the bar stays, so more items can be picked and searched later
+  ks.forEach((k,i)=>setTimeout(()=>root.querySelector(`[data-fs="${k}"]`)?.click(),i*150))});
 const autoFirst=(root,key)=>setTimeout(()=>root.querySelector(`[data-fs="${key}:0"]`)?.click(),0);
 document.addEventListener('click',async e=>{const s=e.target.closest('[data-fs]');if(!s)return;const[k,i]=s.dataset.fs.split(':');const q=foundStore[k]?.[+i];if(!q)return;
   s.disabled=true;s.textContent='מחפשת…';const box=s.closest('.tfound');await shop(s.closest('.missing').querySelector('.prods'),q);s.textContent='חיפוש שוב';s.disabled=false;
@@ -93,7 +94,7 @@ async function findInto(target,blob,note,btn){
   if(btn)btn.disabled=true;
   const cx=cancelable();
   target.innerHTML=cx.btn+'<p class="small">מזהה את הבגדים בתמונה…</p><div class="bar"><i></i></div>';
-  try{const key='f'+newId();const list=await detectItems(blob,note,cx.signal);target.innerHTML=`<h3 class="small">איפה קונים את זה</h3>`+foundHTML(key,list,list.length>1);keepFind(target);if(list.length===1)autoFirst(target,key)}
+  try{const key='f'+newId();const list=await detectItems(blob,note,cx.signal);target.innerHTML=`<h3 class="small">איפה קונים את זה</h3>`+foundHTML(key,list,true);keepFind(target)}
   catch(err){target.innerHTML=`<p class="small">${esc(friendly(err))}</p>`}
   cx.done();
   if(btn)btn.disabled=false;
@@ -106,8 +107,7 @@ $('#findGo').onclick=e=>{if(!S.settings.key){toast('צריך מפתח API בהג
   $('#out .box')?.insertAdjacentHTML('afterbegin',cx.btn);
   let list;try{list=await detectItems(findBlob,str($('#findNote').value,200),cx.signal)}finally{cx.done()}
   const key='s'+newId();
-  setTimeout(()=>autoFirst($('#out'),key),0);
-  return`<div class="box"><div class="row"><div class="findprev small"><img src="${esc(findUrl)}" alt=""></div><div style="flex:1"><h2>מה מצאתי בתמונה</h2></div></div>${foundHTML(key,list)}</div>`},true)};
+  return`<div class="box"><div class="row"><div class="findprev small"><img src="${esc(findUrl)}" alt=""></div><div style="flex:1"><h2>מה מצאתי בתמונה</h2></div></div>${foundHTML(key,list,true)}</div>`},true)};
 $('#findLens').onclick=()=>openLens(findBlob);
 $('#lookLens').onclick=()=>{if(!T.look){toast('בחרי תמונה של לוק');return}openLens(T.look.blob)};
 $('#lookFind').onclick=async e=>{if(!T.look){toast('בחרי תמונה של לוק');return}if(!T.look.id)T.look.id=await putBlob(T.look.blob);findInto($('#lookFound'),T.look.blob,str($('#lookNote').value,200),e.currentTarget)};
