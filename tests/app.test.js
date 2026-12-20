@@ -286,3 +286,46 @@ test('screenshot search: items are picked first, and more can be searched afterw
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('coming back from a store link returns to the same page and results, even after a reload', async () => {
+  const a = await app();
+  const p = a.page;
+  await a.open('closet');
+  await seed(p, a.dbName, [KEY, ['blobs', 'res00001x', blob(img.resultB64, 'image/png')], ['kv', 'tryons', [{ id: 'look1', img: 'res00001x', saved: true, at: 1 }]]]);
+  // look page with results
+  await a.open('tryon');
+  await p.click('.lthumb[data-topen="look1"]');
+  await p.click('.lookpage [data-tfind]');
+  await p.waitForSelector('.lookpage [data-fsel]', { timeout: 8000 });
+  await p.check('.lookpage [data-fpick] >> nth=0');
+  await p.click('.lookpage [data-fsel]');
+  await p.waitForSelector('.lookpage .prod[data-w]', { timeout: 8000 });
+  await a.ctx.route('https://www.zara.com/**', r => r.fulfill({ body: 'zara' }));
+  const [tab] = await Promise.all([a.ctx.waitForEvent('page'), p.click('.lookpage .prod[data-w] .ptxt b >> nth=0')]);
+  await tab.close();
+  // iOS reopens the app at its start address (no #tryon)
+  await a.open('');
+  await p.waitForSelector('.lookpage', { timeout: 5000 });
+  assert.equal(await p.evaluate(() => location.hash), '#tryon');
+  assert.ok(await p.locator('.lookpage .prod[data-w]').count() > 0, 'results still there');
+  await p.click('[data-close]');
+  // stylist screenshot search results
+  await a.open('stylist');
+  await p.setInputFiles('#findFile', img.look);
+  await p.click('#findGo');
+  await p.waitForSelector('#out [data-fsel]', { timeout: 8000 });
+  await p.check('#out [data-fpick] >> nth=0');
+  await p.click('#out [data-fsel]');
+  await p.waitForSelector('#out .prod[data-w]', { timeout: 8000 });
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await a.open('');
+  assert.equal(await p.evaluate(() => location.hash), '#stylist');
+  assert.ok(await p.locator('#out .prod[data-w]').count() > 0, 'stylist results restored');
+  await p.check('#out [data-fpick] >> nth=1');
+  await p.click('#out [data-fsel]');
+  await p.waitForTimeout(1200);
+  assert.ok(a.gemini.searches.some(t => t.includes('blue pants')), 'restored results still work');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});
