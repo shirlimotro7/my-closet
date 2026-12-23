@@ -85,7 +85,7 @@ document.addEventListener('click',async e=>{
   if(e.target.closest('#syncNow')){const b=e.target.closest('#syncNow');b.disabled=true;try{await syncDown(true);toast('מסונכרן')}catch(err){toast('אין חיבור. ננסה שוב אחר כך.')}b.disabled=false}
 });
 function welcome(){
-  openSheet(`<div class="sheethead"><h2>ברוכה הבאה לארון שלי</h2><button data-close data-guest>סגירה</button></div>
+  openSheet(`<div class="sheethead"><h2>ברוכה הבאה ללוקלי</h2><button data-close data-guest>סגירה</button></div>
   <p>מתחברים עם חשבון Google, והארון שלך נשמר בחשבון: הבגדים, הלוקים והיומן, מכל מכשיר.</p>
   <div class="row"><button class="primary gbtn" data-login>התחברות עם Google</button></div>
   <p class="small muted">מהחשבון נשמרים רק השם, האימייל ותמונת הפרופיל. בהמשך השימוש את מאשרת את <a href="legal/terms.html">תנאי השימוש</a> ואת <a href="legal/privacy.html">מדיניות הפרטיות</a>.</p>

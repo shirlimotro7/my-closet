@@ -424,3 +424,24 @@ test('pictures from the account: the closet shows at once and pictures download 
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('the Gemini key follows the account to a new device, and a device-only key is uploaded', async () => {
+  // new device: the key is in the account
+  const a = await app({ cloud: { kv: { settings: { json: JSON.stringify({ key: 'account-key' }) } } } });
+  await a.open('settings');
+  await a.page.waitForFunction(() => document.querySelector('#key').value === 'account-key', null, { timeout: 5000 });
+  assert.equal((await read(a.page, a.dbName, 'kv', 'settings')).key, 'account-key');
+  await a.ctx.close();
+  // the phone has the key, the account does not yet
+  const b = await app({ cloud: { kv: { settings: { json: JSON.stringify({ images: 1 }) } } } });
+  await b.page.route('**/firebase-config.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.FIREBASE_CONFIG=null' }));
+  await b.open('closet');
+  await seed(b.page, b.dbName, [['kv', 'settings', { key: 'phone-key' }]]);
+  await b.page.unroute('**/firebase-config.js*');
+  await b.open('settings');
+  await b.page.waitForTimeout(1500);
+  const cloudKey = await b.page.evaluate(() => JSON.parse(window.__FS.kv.settings.json).key);
+  assert.equal(cloudKey, 'phone-key');
+  assert.deepEqual([...a.errors, ...b.errors], []);
+  await b.ctx.close();
+});

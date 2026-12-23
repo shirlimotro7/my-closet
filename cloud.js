@@ -97,7 +97,6 @@ window.CLOUD=(()=>{
   }
   async function encode(store,key,v){
     if(store==='blobs'){let b=v;if(b.size*1.37>=MAX)b=await shrink(b);return{type:b.type||'image/jpeg',data:await b64(b),at:Date.now()}}
-    if(store==='kv'&&key==='settings'){v={...v};delete v.key}
     let json=JSON.stringify(v);
     // saved searches can grow past the doc limit: keep the newest ones in the cloud copy
     if(json.length>=MAX&&v&&typeof v==='object'&&!Array.isArray(v)){const o={...v},ks=Object.keys(o);while(json.length>=MAX&&ks.length){delete o[ks.shift()];json=JSON.stringify(o)}}
@@ -119,7 +118,8 @@ window.CLOUD=(()=>{
         remote.add(d.id);docIds.add(d.id);if(pend.has(store+'/'+d.id))continue;
         let v=decode(store,d.data());
         const cur=await local.get(store,d.id);
-        if(store==='kv'&&d.id==='settings')v={...v,key:cur?.key||''};
+        // the Gemini key follows the account: the cloud copy wins, a key only on this device is uploaded
+        if(store==='kv'&&d.id==='settings'){if(!v.key&&cur?.key){v={...v,key:cur.key};mark('put',store,d.id)}}
         // never lose what is on this device: lists and maps are merged with the cloud copy
         else if(store==='kv'&&cur!==undefined){const m=merge(cur,v);if(m.changed){v=m.v;mark('put',store,d.id)}}
         await local.put(store,d.id,v);collect(v,seen);

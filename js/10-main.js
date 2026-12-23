@@ -9,6 +9,8 @@ async function readAll(){
   await loadPeople();T.list=arr(await dget('kv','tryons'));T.finds=await dget('kv','tryfinds')||{};
   WL=arr(await dget('kv','wishlist'));LCATS=arr(await dget('kv','lookcats'));
   fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();renderWish();markWish();
+  // a key that arrived from the account
+  if(S.settings.key&&$('#key').value!==S.settings.key){$('#key').value=S.settings.key;$('#keyGuide').open=false;loadModels().catch(()=>{})}
 }
 async function load(){
   [S.items,S.boards,S.wear]=await Promise.all([dall('items'),dall('boards'),dall('wear')]);
