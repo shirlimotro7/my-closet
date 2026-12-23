@@ -8,6 +8,8 @@ const LIMITS = {
   failsPerDay: 10,     // picture requests that made no picture (refunded) per account per day
   minGapMs: 3000,      // at least this long between two picture requests of one account
   maxBytes: 9e6,       // biggest request accepted
+  maxImages: 8,        // photos in one request
+  maxChars: 60000,     // text in one request
 };
 const day = t => new Date(t).toISOString().slice(0, 10);
 
@@ -44,16 +46,33 @@ function cleanRequest(data, L = LIMITS) {
   if (!b || !Array.isArray(b.contents) || !b.contents.length) throw new Error('bad request');
   const size = JSON.stringify(b).length;
   if (size > L.maxBytes) throw new Error('request too big');
-  const body = { contents: b.contents };
+  // only text and photos: no links to videos or files (a long video would cost a lot), nothing else
+  let images = 0, chars = 0;
+  const contents = b.contents.slice(0, 20).map(c => ({
+    role: c?.role === 'model' ? 'model' : 'user',
+    parts: (Array.isArray(c?.parts) ? c.parts : []).map(p => {
+      if (typeof p?.text === 'string') { chars += p.text.length; return { text: p.text }; }
+      const d = p?.inlineData || p?.inline_data;
+      if (d && typeof d.data === 'string' && /^image\/(png|jpeg|webp|heic|heif)$/.test(d.mimeType || d.mime_type || '')) { images++; return { inlineData: { mimeType: d.mimeType || d.mime_type, data: d.data } }; }
+      return null;
+    }).filter(Boolean),
+  })).filter(c => c.parts.length);
+  if (!contents.length) throw new Error('bad request');
+  if (images > L.maxImages || chars > L.maxChars) throw new Error('request too big');
+  const body = { contents };
   // only the settings the app uses; never more than one answer (one answer = one picture = one credit)
   const g = b.generationConfig && typeof b.generationConfig === 'object' ? b.generationConfig : {};
   const gc = {};
-  for (const k of ['responseModalities', 'imageConfig', 'temperature', 'topP', 'responseMimeType', 'responseSchema', 'thinkingConfig']) if (g[k] !== undefined) gc[k] = g[k];
+  for (const k of ['responseModalities', 'imageConfig', 'temperature', 'topP', 'responseMimeType', 'responseSchema']) if (g[k] !== undefined) gc[k] = g[k];
+  // the app only ever asks for less thinking; never allow more (thinking is paid like output)
+  const th = g.thinkingConfig;
+  if (th && (th.thinkingLevel === 'low' || th.thinkingLevel === 'minimal')) gc.thinkingConfig = { thinkingLevel: th.thinkingLevel };
+  else if (th && Number(th.thinkingBudget) >= 0 && Number(th.thinkingBudget) <= 1024) gc.thinkingConfig = { thinkingBudget: Number(th.thinkingBudget) };
   gc.candidateCount = 1;
   if (kind === 'text') gc.maxOutputTokens = Math.min(Number(g.maxOutputTokens) || 8192, 8192);
   body.generationConfig = gc;
   if (kind === 'text' && Array.isArray(b.tools)) body.tools = b.tools.slice(0, 2).filter(t => t && (t.google_search || t.googleSearch || t.url_context || t.urlContext));
-  const model = kind === 'text' && TEXT_MODEL.test(String(data.model || '')) && !/pro|image/.test(data.model) ? data.model : null;
+  const model = kind === 'text' && TEXT_MODEL.test(String(data.model || '')) && !/pro|image|tts|live|audio|native/.test(data.model) ? data.model : null;
   return { kind, body, model };
 }
 

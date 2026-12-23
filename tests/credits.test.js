@@ -43,8 +43,8 @@ test('requests are cleaned: only allowed fields, models and tools', () => {
   assert.equal(q.model, null, 'pro models are not allowed');
   assert.deepEqual(q.body.tools, [{ google_search: {} }]);
   assert.equal(q.body.x, undefined); assert.equal(q.body.safetySettings, undefined);
-  assert.equal(cleanRequest({ kind: 'text', model: 'gemini-3-flash', body: { contents: [{}] } }).model, 'gemini-3-flash');
-  assert.equal(cleanRequest({ kind: 'image', model: 'gemini-3-pro-image', body: { contents: [{}] } }).model, null, 'the server picks the picture model');
+  assert.equal(cleanRequest({ kind: 'text', model: 'gemini-3-flash', body: { contents: [{ parts: [{ text: 'x' }] }] } }).model, 'gemini-3-flash');
+  assert.equal(cleanRequest({ kind: 'image', model: 'gemini-3-pro-image', body: { contents: [{ parts: [{ text: 'x' }] }] } }).model, null, 'the server picks the picture model');
   assert.throws(() => cleanRequest({ kind: 'text', body: {} }));
   assert.throws(() => cleanRequest({ kind: 'image', body: { contents: [{ parts: [{ text: 'x'.repeat(9.5e6) }] }] } }), /too big/);
 });
@@ -54,7 +54,7 @@ test('server hardening: one answer per request, limits on text and on refunded f
   assert.equal(q.body.generationConfig.candidateCount, 1, 'never several pictures for one credit');
   assert.deepEqual(q.body.generationConfig.responseModalities, ['IMAGE']);
   assert.equal(q.body.tools, undefined, 'no tools on picture requests');
-  const t = cleanRequest({ kind: 'text', model: 'gemini-2.5-pro', body: { contents: [{}], generationConfig: { maxOutputTokens: 99999 } } });
+  const t = cleanRequest({ kind: 'text', model: 'gemini-2.5-pro', body: { contents: [{ parts: [{ text: 'x' }] }], generationConfig: { maxOutputTokens: 99999 } } });
   assert.equal(t.model, null, 'no expensive models'); assert.equal(t.body.generationConfig.maxOutputTokens, 8192);
   let r = decide(null, { users: 0 }, 'none', T).rec;
   const full = decide(r, { users: 1, textDay: '2026-12-23', textAll: LIMITS.textAllPerDay }, 'text', T);
@@ -63,4 +63,18 @@ test('server hardening: one answer per request, limits on text and on refunded f
   assert.ok(next.ok, 'the ceiling starts again each day'); assert.equal(next.meta.textAll, 1);
   const failing = decide({ ...r, fails: LIMITS.failsPerDay, textDay: '2026-12-23' }, {}, 'image', T + 99999);
   assert.equal(failing.ok, false, 'refunded failures cannot repeat without end');
+});
+
+test('server hardening: only text and photos are passed on, in limited amounts', () => {
+  const q = cleanRequest({ kind: 'text', model: 'gemini-2.5-flash-preview-tts', body: { contents: [{ role: 'system', parts: [
+    { text: 'hi' }, { fileData: { fileUri: 'https://www.youtube.com/watch?v=x' } }, { inlineData: { mimeType: 'video/mp4', data: 'AAAA' } }, { inlineData: { mimeType: 'image/jpeg', data: 'AAAA' } }] }],
+    generationConfig: { thinkingConfig: { thinkingBudget: 24576 } } } });
+  assert.deepEqual(q.body.contents, [{ role: 'user', parts: [{ text: 'hi' }, { inlineData: { mimeType: 'image/jpeg', data: 'AAAA' } }] }], 'no videos, files or links');
+  assert.equal(q.body.generationConfig.thinkingConfig, undefined, 'no extra thinking');
+  assert.equal(q.model, null, 'no audio models');
+  assert.deepEqual(cleanRequest({ body: { contents: [{ parts: [{ text: 'x' }] }], generationConfig: { thinkingConfig: { thinkingLevel: 'low' } } } }).body.generationConfig.thinkingConfig, { thinkingLevel: 'low' });
+  const many = Array.from({ length: LIMITS.maxImages + 1 }, () => ({ inlineData: { mimeType: 'image/png', data: 'A' } }));
+  assert.throws(() => cleanRequest({ kind: 'image', body: { contents: [{ parts: many }] } }), /too big/);
+  assert.throws(() => cleanRequest({ body: { contents: [{ parts: [{ text: 'x'.repeat(LIMITS.maxChars + 1) }] }] } }), /too big/);
+  assert.throws(() => cleanRequest({ body: { contents: [{ parts: [{ fileData: {} }] }] } }), /bad request/);
 });
