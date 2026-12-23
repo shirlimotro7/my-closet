@@ -90,6 +90,6 @@ test('the server retries without settings a model refuses (the app cannot see th
   assert.deepEqual(out, { ok: 'gemini-flash-latest' });
   assert.equal(calls.length, 3, 'without thinking, then the default model');
   await assert.rejects(withFallbacks(async () => { throw new Error('API key not valid'); }, 'm', { generationConfig: {} }), /API key/);
-  assert.equal(publicError(new Error('API key not valid')), 'AI_FAILED', 'Google\'s text is never passed on');
+  assert.equal(publicError(new Error('API key not valid')), 'SERVER_KEY', 'a short code, never Google\'s text'); assert.equal(publicError(new Error('something odd')), 'AI_FAILED');
   assert.equal(publicError(new Error('Candidate was blocked due to SAFETY')), 'blocked');
 });
