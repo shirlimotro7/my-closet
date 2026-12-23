@@ -445,3 +445,14 @@ test('the Gemini key follows the account to a new device, and a device-only key 
   assert.deepEqual([...a.errors, ...b.errors], []);
   await b.ctx.close();
 });
+
+test('a device already signed in with Google goes straight in, without the welcome sheet', async () => {
+  const a = await app({ cloud: { kv: {} }, noUid: true });
+  await a.open('closet');
+  await a.page.waitForFunction(() => localStorage.getItem('closet-uid') === 'u1', null, { timeout: 5000 });
+  await a.page.waitForTimeout(1200);
+  assert.equal(await a.page.locator('.sheet.open h2:has-text("ברוכה הבאה")').count(), 0, 'no welcome sheet');
+  assert.equal(await a.page.evaluate(() => CLOUD.uid), 'u1', 'the app opened with the account');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

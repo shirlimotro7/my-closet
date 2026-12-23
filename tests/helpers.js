@@ -98,14 +98,14 @@ function firebaseMock(data, uid = 'u1') {
 async function launch() { return chromium.launch(); }
 
 // a fresh app context. cloud: in-memory account data (or null for a guest)
-async function newApp(browser, base, img, { cloud = null, gemini = {}, viewport = { width: 390, height: 844 } } = {}) {
+async function newApp(browser, base, img, { cloud = null, gemini = {}, viewport = { width: 390, height: 844 }, noUid = false } = {}) {
   const ctx = await browser.newContext({ viewport });
   const g = geminiMock(img, gemini);
   const errors = [];
   let fb = null;
   if (cloud) {
     fb = firebaseMock(cloud);
-    await ctx.addInitScript(data => { localStorage.setItem('closet-uid', 'u1'); window.__FS = data; window.__gets = []; window.__sets = []; }, cloud);
+    await ctx.addInitScript(([data, noUid]) => { if (!noUid) localStorage.setItem('closet-uid', 'u1'); window.__FS = data; window.__gets = []; window.__sets = []; }, [cloud, noUid]);
   }
   await ctx.route('**/firebase-config.js*', r => r.fulfill({ contentType: 'text/javascript', body: 'window.FIREBASE_CONFIG=' + (cloud ? '{apiKey:"test"}' : 'null') }));
   await ctx.route('https://www.gstatic.com/firebasejs/**', r => { const m = r.request().url().match(/firebase-(\w+)\.js/)[1]; r.fulfill({ contentType: 'text/javascript', body: fb.mod[m] }); });

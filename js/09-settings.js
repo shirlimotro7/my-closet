@@ -112,7 +112,12 @@ async function syncDown(force){
 async function startCloud(){
   if(!CLOUD.enabled)return;
   CLOUD.init().then(renderAccount).catch(()=>{});
-  if(!CLOUD.uid){if(!localStorage.getItem('closet-guest'))welcome();return}
+  if(!CLOUD.uid){
+    // remembered by Google sign-in on this site: go straight in, without asking again
+    const u=await CLOUD.adopt().catch(()=>null);
+    if(u){localStorage.removeItem('closet-guest');location.reload();return}
+    if(!localStorage.getItem('closet-guest'))welcome();return
+  }
   try{
     await CLOUD.init();
     const u=CLOUD.user();

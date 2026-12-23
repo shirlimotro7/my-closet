@@ -20,6 +20,8 @@ window.CLOUD=(()=>{
       fb={auth,fs,au,db};
       if(auth.getRedirectResult)await auth.getRedirectResult(au).catch(()=>null);
       user=await new Promise(res=>{const un=auth.onAuthStateChanged(au,u=>{un();res(u)})});
+      // ask the browser to keep this site's storage (the sign-in and the closet) instead of clearing it
+      try{navigator.storage?.persist?.()}catch{}
       return fb;
     })();
   }
@@ -40,6 +42,11 @@ window.CLOUD=(()=>{
     await fs.setDoc(ref,info,{merge:true});
     localStorage.setItem('closet-uid',u.uid);
     if(!snap.exists())localStorage.setItem('closet-new-'+u.uid,'1');
+  }
+  // already signed in on this site (e.g. after a redirect sign-in, or the device lost its note of it)
+  async function adopt(){
+    await init();if(!user)return null;
+    await afterSignIn();return user;
   }
   async function signOut(){
     await init();
@@ -210,7 +217,7 @@ window.CLOUD=(()=>{
   return{
     enabled:!!CONFIG,uid:uid0,
     dbName:()=>uid0?'my-closet-'+uid0:'my-closet',
-    init,signIn,signOut,flush,pull,uploadAll,put,del,getBlob,pullAllBlobs,pullBlobs,deleteAccount,
+    init,signIn,adopt,signOut,flush,pull,uploadAll,put,del,getBlob,pullAllBlobs,pullBlobs,deleteAccount,
     setLocal:l=>{LOCAL=l},
     user:()=>user,
     pending:()=>pendingList().length,
