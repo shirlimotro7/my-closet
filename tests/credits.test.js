@@ -78,3 +78,18 @@ test('server hardening: only text and photos are passed on, in limited amounts',
   assert.throws(() => cleanRequest({ body: { contents: [{ parts: [{ text: 'x'.repeat(LIMITS.maxChars + 1) }] }] } }), /too big/);
   assert.throws(() => cleanRequest({ body: { contents: [{ parts: [{ fileData: {} }] }] } }), /bad request/);
 });
+
+test('the server retries without settings a model refuses (the app cannot see the error any more)', async () => {
+  const { withFallbacks, publicError } = createRequire(import.meta.url)('../functions/lib.js');
+  const calls = [];
+  const call = async (m, b) => { calls.push([m, JSON.stringify(b.generationConfig)]);
+    if (b.generationConfig.thinkingConfig) throw new Error('Thinking level is not supported for this model.');
+    if (m === 'gemini-old-flash') throw new Error('models/gemini-old-flash is not found for API version v1beta');
+    return { ok: m }; };
+  const out = await withFallbacks(call, 'gemini-old-flash', { contents: [], generationConfig: { temperature: 0.4, thinkingConfig: { thinkingLevel: 'low' } } }, 'gemini-flash-latest');
+  assert.deepEqual(out, { ok: 'gemini-flash-latest' });
+  assert.equal(calls.length, 3, 'without thinking, then the default model');
+  await assert.rejects(withFallbacks(async () => { throw new Error('API key not valid'); }, 'm', { generationConfig: {} }), /API key/);
+  assert.equal(publicError(new Error('API key not valid')), 'AI_FAILED', 'Google\'s text is never passed on');
+  assert.equal(publicError(new Error('Candidate was blocked due to SAFETY')), 'blocked');
+});

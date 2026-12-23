@@ -76,4 +76,20 @@ function cleanRequest(data, L = LIMITS) {
   return { kind, body, model };
 }
 
-module.exports = { LIMITS, decide, status, cleanRequest, day };
+// Gemini refuses some settings on some models; the app used to retry without them after reading the error,
+// but the server no longer sends error details, so the retries happen here
+const gone = e => /no longer available|not found|not supported for generateContent|deprecated|retired/i.test(e.message);
+async function withFallbacks(call, model, body, fallbackModel) {
+  try { return await call(model, body); } catch (e) {
+    const g = body.generationConfig || {};
+    if (g.thinkingConfig && /think/i.test(e.message)) { const { thinkingConfig, ...rest } = g; return withFallbacks(call, model, { ...body, generationConfig: rest }, fallbackModel); }
+    if (g.imageConfig && /imageConfig|aspect/i.test(e.message)) { const { imageConfig, ...rest } = g; return withFallbacks(call, model, { ...body, generationConfig: rest }, fallbackModel); }
+    if (g.responseMimeType && body.tools && /mime|json|tool/i.test(e.message)) { const { responseMimeType, responseSchema, ...rest } = g; return withFallbacks(call, model, { ...body, generationConfig: rest }, fallbackModel); }
+    if (fallbackModel && model !== fallbackModel && gone(e)) return withFallbacks(call, fallbackModel, body, null);
+    throw e;
+  }
+}
+// what the app may learn about a failure: a short code, never Google's own text
+const publicError = e => /SAFETY|blocked|PROHIBITED|RECITATION/i.test(e.message) ? 'blocked' : /quota|429|exhausted/i.test(e.message) ? 'BUSY' : 'AI_FAILED';
+
+module.exports = { LIMITS, decide, status, cleanRequest, day, gone, withFallbacks, publicError };
