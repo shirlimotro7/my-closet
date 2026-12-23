@@ -96,6 +96,7 @@ document.addEventListener('click',async e=>{
 });
 function welcome(){
   openSheet(`<div class="sheethead"><h2>ברוכה הבאה ללוקלי</h2><button data-close data-guest>סגירה</button></div>
+  <p class="giftline">🎁 <b>מתנת הצטרפות: 20 תמונות AI בחינם</b>. מדידות וירטואליות וצילומי קטלוג, בלי כרטיס אשראי.</p>
   <p>מתחברים עם חשבון Google, והארון שלך נשמר בחשבון: הבגדים, הלוקים והיומן, מכל מכשיר.</p>
   <div class="row"><button class="primary gbtn" data-login>התחברות עם Google</button></div>
   <p class="small muted">מהחשבון נשמרים רק השם, האימייל ותמונת הפרופיל. בהמשך השימוש את מאשרת את <a href="legal/terms.html">תנאי השימוש</a> ואת <a href="legal/privacy.html">מדיניות הפרטיות</a>.</p>
@@ -119,6 +120,22 @@ async function syncDown(force){
   await readAll();bannerOff();CLOUD.flush().catch(()=>{});
   CLOUD.pullBlobs(RAW,(n,t)=>{if(t>12&&n<t)banner(`מורידה תמונות מהחשבון ברקע… ${n}/${t}`);else bannerOff()}).then(()=>bannerOff()).catch(()=>bannerOff());
 }
+/* free pictures from the app (first 100 accounts) */
+function renderFree(){
+  const b=$('#freeBox');if(!b)return;
+  if(!CLOUD.uid){b.hidden=false;b.innerHTML='<p><b>🎁 20 תמונות AI בחינם</b></p><p class="small">כל משתמשת חדשה מקבלת 20 תמונות בחינם: מדידות וירטואליות וצילומי קטלוג. רק מתחברים עם Google למעלה, בלי כרטיס אשראי.</p>';return}
+  if(!FREE.granted){b.hidden=true;return}
+  b.hidden=false;
+  const pct=Math.round(100*FREE.left/FREE.granted);
+  b.innerHTML=`<p><b>🎁 התמונות החינמיות שלך</b></p>
+    <div class="freebar" role="progressbar" aria-valuemin="0" aria-valuemax="${FREE.granted}" aria-valuenow="${FREE.left}" aria-label="תמונות חינם שנשארו"><i style="width:${pct}%"></i></div>
+    <p class="small">נשארו <b>${FREE.left}</b> מתוך ${FREE.granted}. ${S.settings.key?'כרגע את משתמשת במפתח האישי שלך, והתמונות החינמיות נשמרות לך.':FREE.left?'אחרי שייגמרו, אפשר להמשיך עם מפתח Gemini אישי.':'נגמרו 💜 אפשר להמשיך עם מפתח Gemini אישי.'}</p>`;
+}
+async function loadFree(){
+  if(!CLOUD.uid||S.settings.key)return;
+  try{const c=await CLOUD.credits();if(c)setFree(c)}catch{}
+  renderFree();
+}
 async function startCloud(){
   if(!CLOUD.enabled)return;
   CLOUD.init().then(renderAccount).catch(()=>{});
@@ -135,9 +152,9 @@ async function startCloud(){
     if(CLOUD.isNew()){
       CLOUD.clearNew();
       const n=await guestHasItems();
-      if(n&&confirm(`יש במכשיר הזה ארון עם ${n} פריטים. להעביר אותו לחשבון שלך?`)){banner('מעבירה את הארון לחשבון…');await copyGuest();await readAll();await CLOUD.uploadAll(RAW);bannerOff();toast('הארון הועבר לחשבון');return}
+      if(n&&confirm(`יש במכשיר הזה ארון עם ${n} פריטים. להעביר אותו לחשבון שלך?`)){banner('מעבירה את הארון לחשבון…');await copyGuest();await readAll();await CLOUD.uploadAll(RAW);bannerOff();toast('הארון הועבר לחשבון');loadFree();return}
     }
-    banner('מסנכרנת עם החשבון…');await syncDown(true);bannerOff();
+    banner('מסנכרנת עם החשבון…');await syncDown(true);bannerOff();loadFree();
   }catch(err){bannerOff();toast('אין חיבור לחשבון כרגע. עובדים מהמכשיר, והשינויים יישלחו אחר כך.')}
   renderAccount();
 }
@@ -196,7 +213,7 @@ document.addEventListener('click',async e=>{
     const made=[];
     for(const id of ids){const it={...normalize({name:'פריט משוחזר'}),id:newId(),created:idTime(id)||Date.now(),asIs:true,untagged:true,img:id,cut:id};await saveItem(it);made.push(it)}
     toast(`${ids.length} פריטים הוחזרו לארון`);
-    if(S.settings.key)(async()=>{for(const it of made){try{await autoTag(it,null,'')}catch{}}})();
+    if(hasAI())(async()=>{for(const it of made){try{await autoTag(it,null,'')}catch{}}})();
   }
   drawRecover(await orphanIds());
 });

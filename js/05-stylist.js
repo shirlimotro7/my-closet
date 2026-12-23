@@ -6,7 +6,7 @@ function renderAnchor(){
   $('#anchorBox').innerHTML=it?`<div class="anchor">${tile(it)}<div style="flex:1"><small class="muted">כל לוק יכלול את:</small><br><b>${esc(it.name)}</b></div><button id="clearAnchor">ביטול</button></div>`:'';
   if(it){$('#clearAnchor').onclick=()=>{S.anchor=null;renderAnchor()};hydrate($('#anchorBox'))}
 }
-const needItems=()=>{if(!S.items.length){toast('קודם צריך להוסיף בגדים לארון.');return false}if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return false}return true};
+const needItems=()=>{if(!S.items.length){toast('קודם צריך להוסיף בגדים לארון.');return false}if(!hasAI()){toast(friendly(new ApiErr('NO_KEY')));return false}return true};
 async function showOut(btn,msg,fn,anyCloset){if(!anyCloset&&!needItems())return;btn.disabled=true;$('#out').innerHTML=busy(msg);$('#out').scrollIntoView({behavior:'smooth',block:'start'});
   try{$('#out').innerHTML=await fn();hydrate($('#out'))}catch(err){$('#out').innerHTML=`<div class="box"><p>${esc(friendly(err))}</p></div>`}btn.disabled=false}
 $('#go').onclick=e=>showOut(e.currentTarget,'הסטייליסטית בוחרת בגדים מהארון…',async()=>looksHTML('ev',cleanLooks(await askJSON(looksPrompt({occ:$('#sOcc').value,season:$('#sSeason').value,notes:$('#sNotes').value.trim(),anchor:S.anchor}),[],{temperature:.8,fast:true}))));
@@ -90,7 +90,7 @@ async function openLens(blob){
 document.addEventListener('click',async e=>{const l=e.target.closest('[data-tlens]');if(!l)return;const r=T.list.find(x=>x.id===l.dataset.tlens);openLens(r&&(r.look&&await dget('blobs',r.look)||await dget('blobs',r.img)))});
 // in the fitting room: find the clothes of a look photo, right where you are
 async function findInto(target,blob,note,btn){
-  if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}
+  if(!hasAI()){toast(friendly(new ApiErr('NO_KEY')));return}
   if(btn)btn.disabled=true;
   const cx=cancelable();
   target.innerHTML=cx.btn+'<p class="small">מזהה את הבגדים בתמונה…</p><div class="bar"><i></i></div>';
@@ -103,7 +103,7 @@ async function findInto(target,blob,note,btn){
 let findBlob=null,findUrl='';
 function setFind(blob){findBlob=blob;if(findUrl)URL.revokeObjectURL(findUrl);findUrl=URL.createObjectURL(blob);$('#findPrev').innerHTML=`<div class="findprev"><img src="${esc(findUrl)}" alt=""></div>`;$('#findGo').disabled=false;$('#findLens').disabled=false}
 $('#findFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)setFind(f)});
-$('#findGo').onclick=e=>{if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}const cx=cancelable();showOut(e.currentTarget,'מזהה את הבגדים בתמונה…',async()=>{
+$('#findGo').onclick=e=>{if(!hasAI()){toast(friendly(new ApiErr('NO_KEY')));return}const cx=cancelable();showOut(e.currentTarget,'מזהה את הבגדים בתמונה…',async()=>{
   $('#out .box')?.insertAdjacentHTML('afterbegin',cx.btn);
   let list;try{list=await detectItems(findBlob,str($('#findNote').value,200),cx.signal)}finally{cx.done()}
   const key='s'+newId();

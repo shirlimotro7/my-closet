@@ -18,15 +18,15 @@ async function load(){
   S.profile={...PROFILE0,...(await dget('kv','profile')||{})};
   S.settings={...S.settings,...(await dget('kv','settings')||{})};
   $('#key').value=S.settings.key||'';
-  $('#keyGuide').open=!S.settings.key;
+  $('#keyGuide').open=false;
   if(S.settings.mImage)$('#mImage').innerHTML=`<option>${esc(S.settings.mImage)}</option>`;
   if(S.settings.mText)$('#mText').innerHTML=`<option>${esc(S.settings.mText)}</option>`;
-  showTier();
+  showTier();renderFree();
   await loadPeople();T.list=arr(await dget('kv','tryons'));T.finds=await dget('kv','tryfinds')||{};
   WL=cleanWL(await dget('kv','wishlist'));LCATS=arr(await dget('kv','lookcats'));
   fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();renderWish();markWish();
-  if(!S.settings.key){banner(KEYMSG);if(!location.hash)location.hash='settings'}
-  else loadModels().catch(()=>{});
+  bannerOff();
+  if(S.settings.key)loadModels().catch(()=>{});
 }
 /* ---------- come back to the same place after visiting a store (iOS may reload the app) ---------- */
 const UIK='closet-ui';

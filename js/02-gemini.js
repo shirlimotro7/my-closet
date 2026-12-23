@@ -11,10 +11,35 @@ function friendly(e){const m=String(e?.message||e);
   if(/billing/i.test(m))return'Google מבקשת חיוב פעיל (Billing) בפרויקט של המפתח כדי ליצור תמונות. בודקים ב-aistudio.google.com ← API keys שליד הפרויקט כתוב Paid ולא Free. (הודעת Google: '+m.slice(0,160)+')';
   if(/SAFETY|blocked/i.test(m))return'Gemini חסם את הבקשה הזו. נסי תמונה אחרת.';
   if(/Load failed|Failed to fetch|NetworkError|network connection/i.test(m))return'החיבור ל-Google נקטע באמצע (Load failed). זה קורה כשהאינטרנט חלש, או כשיוצאים מהאתר או נועלים את המסך בזמן שהוא עובד. נסי שוב ותישארי במסך עד שזה מסתיים.';
-  if(/NO_KEY/.test(m))return'צריך להכניס מפתח API בהגדרות.';
+  if(/NO_KEY/.test(m))return CLOUD.uid?'כדי להמשיך ליצור עם AI, אפשר לחבר מפתח Gemini אישי בהגדרות (יש שם מדריך קצר).':'🎁 מתחברים עם Google ומקבלים 20 תמונות AI בחינם. ההתחברות נמצאת בהגדרות.';
+  if(/NO_CREDITS/.test(m))return'נגמרו התמונות החינמיות שלך 💜 אפשר להמשיך עם מפתח Gemini אישי: הגדרות ← מפתח API.';
+  if(/TOO_FAST/.test(m))return'רגע, עוד מעבדת את התמונה הקודמת. נסי שוב בעוד כמה שניות.';
+  if(/TEXT_LIMIT/.test(m))return'הגעת למגבלה היומית של בקשות AI חינמיות. אפשר לנסות שוב מחר, או להכניס מפתח Gemini אישי בהגדרות.';
+  if(/SIGN_IN|unauthenticated/i.test(m))return'צריך להתחבר עם Google כדי להשתמש בתמונות החינמיות.';
   return'משהו השתבש: '+m.slice(0,140)}
+// free mode: the request goes to the app's server, which uses the owner's key and counts credits
+async function gemFree(model,body,kind){
+  const{__retried,__signal,...send}=body;
+  if(__signal?.aborted)throw new ApiErr('CANCELLED');
+  let r;
+  try{r=await CLOUD.ai({kind,model,body:send})}
+  catch(e){const d=e?.details;if(d&&typeof d.left==='number')setFree(d);
+    if(__signal?.aborted)throw new ApiErr('CANCELLED');
+    throw new ApiErr(String(e?.message||e).replace(/^FirebaseError:\s*/,''))}
+  if(__signal?.aborted)throw new ApiErr('CANCELLED');
+  if(r?.credits)setFree(r.credits);
+  const j=r?.res||{},c=j.candidates?.[0];
+  if(!c)throw new ApiErr(j.promptFeedback?.blockReason?'blocked '+j.promptFeedback.blockReason:'empty');
+  return c;
+}
+function setFree(c){
+  Object.assign(FREE,{granted:c.granted|0,used:c.used|0,left:c.left|0});
+  try{localStorage.setItem(FREEK(),JSON.stringify(FREE))}catch{}
+  if(typeof renderFree==='function')renderFree();
+  bannerOff();
+}
 async function gem(model,body,kind='text',tries=0){
-  if(!S.settings.key)throw new ApiErr('NO_KEY');
+  if(!S.settings.key){if(useFree())return gemFree(model,body,kind);throw new ApiErr('NO_KEY')}
   try{return await gemOnce(model,body)}catch(e){
     if(isAbort(e)||body.__signal?.aborted)throw new ApiErr('CANCELLED');
     if(/Load failed|Failed to fetch|NetworkError|network connection was lost/i.test(e.message)&&!body.__retried){body.__retried=1;await new Promise(r=>setTimeout(r,1500));try{return await gemOnce(model,body)}finally{delete body.__retried}}

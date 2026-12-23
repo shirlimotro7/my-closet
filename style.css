@@ -404,3 +404,10 @@ html.a11y-contrast .a11ygrid button[aria-pressed=true],html.a11y-contrast button
 .tiers button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;padding:10px 12px;border-radius:14px;border:2px solid #e6dcf5;background:#fff;color:inherit;font:inherit}
 .tiers button span{font-size:.82em;color:#5b5470}
 .tiers button.on{border-color:#a24bdc;background:#f6efff;box-shadow:0 0 0 3px #a24bdc22}
+
+/* free credits */
+.freebox{background:linear-gradient(135deg,#fff3fb,#f1ecff);border:1px solid #ecdcf7;border-radius:16px;padding:12px 14px;margin:0 0 12px}
+.freebox p{margin:0 0 6px}
+.freebar{height:10px;border-radius:99px;background:#eadff6;overflow:hidden;margin:6px 0}
+.freebar i{display:block;height:100%;background:linear-gradient(90deg,#ff5fa2,#8f6bff);border-radius:99px}
+.giftline{background:#fff3fb;border-radius:12px;padding:8px 10px}

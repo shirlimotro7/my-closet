@@ -8,7 +8,7 @@ const PICK_GROUPS=[['חלק עליון',['חולצה','טופ','סוודר']],['
 const pickTabs=()=>`<div class="chips pktabs" role="group" aria-label="סוג פריט">${[['','הכול'],...PICK_GROUPS.map(g=>[g[0],g[0]]),['אחר','אחר']].filter(([g])=>!g||S.items.some(i=>groupOf(i)===g)).map(([g,l])=>`<button class="chip" data-ptab="${esc(g)}" aria-pressed="${!g}">${esc(l)}</button>`).join('')}</div>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ptab]');if(!b)return;const root=b.closest('.panel')||document;root.querySelectorAll('[data-ptab]').forEach(c=>c.setAttribute('aria-pressed',c===b));root.querySelectorAll('.pick .card').forEach(c=>{const it=S.items.find(i=>i.id===(c.dataset.pick||c.querySelector('input')?.value));c.hidden=!!b.dataset.ptab&&(!it||groupOf(it)!==b.dataset.ptab)})});
 function groupOf(it){const c=it.category||'',t=[it.name,it.visual,...arr(it.styles)].join(' ');if(/קרדיגן|cardigan|blazer|בלייזר/i.test(t)&&!['שמלה','אוברול'].includes(c))return'מעיל, ג׳קט או קרדיגן';return(PICK_GROUPS.find(g=>g[1].includes(c))||['אחר'])[0]}
-function goTry(ids){T.sel=[...new Set(ids)].filter(id=>S.items.some(i=>i.id===id));location.hash='tryon';openMode('closet');$('#tryNote').value='';renderTry();setTimeout(()=>{$('#mode-closet').scrollIntoView({behavior:'smooth',block:'start'});if(T.me&&S.settings.key&&T.sel.length)runTry(T.sel,'');else if(!T.me)toast('קודם מוסיפים ובוחרים דמות, ואז לוחצים על הלבשה')},250)}
+function goTry(ids){T.sel=[...new Set(ids)].filter(id=>S.items.some(i=>i.id===id));location.hash='tryon';openMode('closet');$('#tryNote').value='';renderTry();setTimeout(()=>{$('#mode-closet').scrollIntoView({behavior:'smooth',block:'start'});if(T.me&&hasAI()&&T.sel.length)runTry(T.sel,'');else if(!T.me)toast('קודם מוסיפים ובוחרים דמות, ואז לוחצים על הלבשה')},250)}
 function renderTry(){
   const cur=T.people.find(x=>x.img===T.me);
   $('#people').innerHTML=T.people.map(x=>`<button class="person" data-person="${esc(x.img)}" aria-pressed="${x.img===T.me}"><span class="arch"><img data-blob="${esc(x.img)}" alt=""></span><small>${esc(x.name)}</small></button>`).join('')
@@ -69,7 +69,7 @@ ${KEEP_ME}
 - Do not add text, logos, watermarks or extra people.${note?`\nUser note: ${note}`:''}`;
 }
 async function runTry(ids,note){
-  if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}
+  if(!hasAI()){toast(friendly(new ApiErr('NO_KEY')));return}
   if(!T.me){toast('קודם מוסיפים ובוחרים דמות.');return}
   const items=ids.map(id=>S.items.find(i=>i.id===id)).filter(Boolean);
   if(!items.length){toast('בחרי לפחות בגד אחד');return}
@@ -100,7 +100,7 @@ ${KEEP_ME}
 - Do not add text, logos, watermarks or extra people.${note?`\nUser note on which pieces to take: ${note}`:''}`;
 }
 async function runLook(){
-  if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}
+  if(!hasAI()){toast(friendly(new ApiErr('NO_KEY')));return}
   if(!T.me){toast('קודם מוסיפים ובוחרים דמות.');return}
   if(!T.look){toast('בחרי תמונה של לוק');return}
   const note=str($('#lookNote').value,300),st=$('#lookStatus'),go=$('#lookGo');go.disabled=true;st.innerHTML=busy('Gemini מזהה את הבגדים ומלביש אותך… זה לוקח כחצי דקה.');

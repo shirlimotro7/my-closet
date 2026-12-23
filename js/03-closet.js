@@ -47,7 +47,7 @@ function takeFiles(files){
       <p class="note">"הוספה כמו שהיא" שומרת את התמונה בדיוק כמו שהיא, בלי עיבוד. <button class="rm small" style="min-height:32px;padding:0 10px">הסרה</button></p></div>`;
     c.querySelector('img').src=u;
     const done=()=>{URL.revokeObjectURL(u);c.remove();$('#allBar').hidden=$('#pending').children.length<2};
-    c.run=(a=false)=>{if(!a&&!S.settings.key){toast('ליצירת צילום קטלוג צריך מפתח API בהגדרות.');return}const w=c.querySelector('.want').value;done();processFile(f,a,w)};
+    c.run=(a=false)=>{if(!a&&!hasAI()){toast(friendly(new ApiErr('NO_KEY')));return}const w=c.querySelector('.want').value;done();processFile(f,a,w)};
     c.querySelector('.go1').onclick=()=>c.run(false);c.querySelector('.go2').onclick=()=>c.run(true);c.querySelector('.rm').onclick=done;
     c.querySelector('.want').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();c.run()}});
     $('#pending').append(c);
@@ -103,7 +103,7 @@ async function saveAsIs(file,src,job,tags=null,name=''){
   it.cut=await cutWhite(keep).then(putBlob).catch(()=>it.img);
   await saveItem(it);job.add(it);
   if(tags){job.status('נשמרה כמו שהיא, עם תגיות.','ok');return}
-  if(!S.settings.key){job.status('נשמרה בארון כמו שהיא.','ok');return}
+  if(!hasAI()){job.status('נשמרה בארון כמו שהיא.','ok');return}
   job.status('נשמרה בארון. Gemini מוסיף תגיות…');
   try{it=await autoTag(it,src,name);job.status('נשמרה בארון כמו שהיא, עם תגיות.','ok')}
   catch(e){job.status('נשמרה בארון כמו שהיא. התגיות לא נוספו כרגע, ואפשר להוסיף אותן אחר כך בלחיצה על הפריט.','ok')}
@@ -145,7 +145,7 @@ function openItem(id){
   </div></div>`);
   const vals=n=>$$(`input[name=${n}]:checked`).map(x=>x.value);
   $('#eSave').onclick=async()=>{await saveItem({...it,name:str($('#eName').value.trim()||it.name),category:$('#eCat').value,seasons:vals('es'),occasions:vals('eo'),style:vals('ey'),notes:str($('#eNotes').value,500)});toast('נשמר');closeSheet()};
-  $('#eTag').onclick=async e=>{if(!S.settings.key){$('#eNote').textContent='צריך מפתח API בהגדרות.';return}const b=e.currentTarget;b.disabled=true;$('#eNote').textContent='Gemini מוסיף תגיות…';
+  $('#eTag').onclick=async e=>{if(!hasAI()){$('#eNote').textContent=friendly(new ApiErr('NO_KEY'));return}const b=e.currentTarget;b.disabled=true;$('#eNote').textContent='Gemini מוסיף תגיות…';
     try{const n=await autoTag(it,null,it.untagged?'':it.name);toast('התגיות נוספו');closeSheet();openItem(n.id)}catch(err){$('#eNote').textContent=friendly(err);b.disabled=false}};
   $('#eWore').onclick=async()=>{await logWear([it.id],it.name);toast('נרשם ביומן של היום');closeSheet()};
   $('#eStyle').onclick=()=>{S.anchor=it.id;closeSheet();location.hash='stylist';renderAnchor()};

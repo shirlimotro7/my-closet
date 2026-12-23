@@ -51,8 +51,15 @@ function safeHTML(h){
 }
 const cleanWL=l=>arr(l).filter(w=>w&&typeof w==='object').map(w=>({...w,url:httpsOnly(w.url),image:httpsOnly(w.image)}));
 let tt;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);if(m)tt=setTimeout(()=>t.textContent='',3500)}
-const KEYMSG='כדי להתחיל צריך מפתח של Gemini. <a href="#settings">למדריך הקצר ולהדבקת המפתח</a>.';
-const bannerOff=()=>banner(S.settings.key?'':KEYMSG);
+// a friendly invitation instead of asking for a key: guests are invited to sign in for the free pictures
+const keyMsg=()=>CLOUD.uid?'':'🎁 כל משתמשת חדשה מקבלת <b>20 תמונות AI בחינם</b>! <a href="#settings">מתחברים עם Google</a> ומתחילים לעצב.';
+/* free credits from the app's own server, for signed-in accounts without a personal key */
+const FREE={granted:0,used:0,left:0};
+const FREEK=()=>'closet-free-'+(CLOUD.uid||'');
+try{Object.assign(FREE,JSON.parse(localStorage.getItem(FREEK())||'{}'))}catch{}
+const useFree=()=>!S.settings.key&&!!CLOUD.uid&&FREE.granted>0;
+const hasAI=()=>!!S.settings.key||useFree();
+const bannerOff=()=>banner(hasAI()?'':keyMsg());
 function banner(html){$('#banner').innerHTML=html;$('#bannerWrap').hidden=!html}
 function confirmBtn(btn,fn){if(btn.dataset.sure){delete btn.dataset.sure;fn();return}const o=btn.textContent;btn.dataset.sure=1;btn.textContent='בטוחה? לחצי שוב';setTimeout(()=>{if(btn.dataset.sure){delete btn.dataset.sure;btn.textContent=o}},3500)}
 const opts=(list,first)=>(first?`<option value="">${esc(first)}</option>`:'')+list.map(x=>`<option>${esc(x)}</option>`).join('');

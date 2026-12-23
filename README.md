@@ -27,3 +27,14 @@ npm test
 ```
 
 הבדיקות רצות אוטומטית ב-GitHub בכל דחיפה ל-main (`.github/workflows/test.yml`).
+
+## Free pictures server (functions/)
+New accounts (the first 100) get 20 free AI pictures. Requests from accounts without a personal key go to the Cloud Functions in `functions/`, which use the owner's Gemini key (Secret Manager, `GEMINI_KEY`) and keep counts in Firestore `credits/{uid}` (written only by the server; clients have no access by the existing rules). Limits are in `functions/lib.js`.
+
+Deploy (Cloud Shell in the Firebase project):
+```
+git clone https://github.com/shirlimotro7/my-closet && cd my-closet
+npx -y firebase-tools@latest login --no-localhost
+npx -y firebase-tools@latest functions:secrets:set GEMINI_KEY --project my-closet-11165
+npx -y firebase-tools@latest deploy --only functions --project my-closet-11165
+```

@@ -93,7 +93,7 @@ const WF={store:'',look:''};
 const lookOfWish=w=>T.list.find(r=>r.id===w.rid)||(w.lookRef?T.list.find(r=>r.look===w.lookRef&&isSaved(r))||T.list.find(r=>r.look===w.lookRef):null);
 const priceNum=p=>{const m=String(p||'').replace(/,/g,'').match(/\d+(\.\d+)?/);return m?+m[0]:0};
 const curOf=p=>/\$|usd/i.test(p)?'$':/€|eur/i.test(p)?'€':/£|gbp/i.test(p)?'£':'₪';
-$('#wishCheck').onclick=async e=>{const b=e.currentTarget;if(!S.settings.key){toast('צריך מפתח API בהגדרות.');return}
+$('#wishCheck').onclick=async e=>{const b=e.currentTarget;if(!hasAI()){toast(friendly(new ApiErr('NO_KEY')));return}
   const list=WL.filter(w=>canSite(w.url));if(!list.length){toast('אין קישורים לבדוק');return}
   b.disabled=true;const t0=b.textContent;b.textContent='בודקת…';
   try{const bad=await badLinks(list.map(w=>w.url));let n=0;

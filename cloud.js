@@ -17,7 +17,7 @@ window.CLOUD=(()=>{
       const a=app.initializeApp(CONFIG);
       const au=auth.getAuth(a);
       let db;try{db=fs.initializeFirestore(a,{ignoreUndefinedProperties:true})}catch{db=fs.getFirestore(a)}
-      fb={auth,fs,au,db};
+      fb={auth,fs,au,db,app:a};
       if(auth.getRedirectResult)await auth.getRedirectResult(au).catch(()=>null);
       user=await new Promise(res=>{const un=auth.onAuthStateChanged(au,u=>{un();res(u)})});
       // ask the browser to keep this site's storage (the sign-in and the closet) instead of clearing it
@@ -25,6 +25,16 @@ window.CLOUD=(()=>{
       return fb;
     })();
   }
+
+  /* ---------- free credits (Cloud Functions, see functions/) ---------- */
+  let fnP=null;
+  async function callable(name){
+    await init();
+    fnP||=import(SDK+'firebase-functions.js').then(f=>({f,fns:f.getFunctions(fb.app,'us-central1')}));
+    const{f,fns}=await fnP;return f.httpsCallable(fns,name,{timeout:180000});
+  }
+  async function credits(){if(!CONFIG||!uid0)return null;const r=await(await callable('credits'))({});return r.data}
+  async function ai(payload){const r=await(await callable('ai'))(payload);return r.data}
 
   /* ---------- account ---------- */
   async function signIn(){
@@ -217,7 +227,7 @@ window.CLOUD=(()=>{
   return{
     enabled:!!CONFIG,uid:uid0,
     dbName:()=>uid0?'my-closet-'+uid0:'my-closet',
-    init,signIn,adopt,signOut,flush,pull,uploadAll,put,del,getBlob,pullAllBlobs,pullBlobs,deleteAccount,
+    init,signIn,adopt,signOut,credits,ai,flush,pull,uploadAll,put,del,getBlob,pullAllBlobs,pullBlobs,deleteAccount,
     setLocal:l=>{LOCAL=l},
     user:()=>user,
     pending:()=>pendingList().length,

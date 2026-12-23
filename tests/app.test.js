@@ -508,3 +508,41 @@ test('security: unsafe links and saved HTML from storage are neutralized', async
   assert.ok(!/dp\/X#Intent;S\.x/.test(intent), 'amazon path cannot inject intent parameters');
   await a.ctx.close();
 });
+
+test('free pictures: a signed-in account without a key uses the server and its credits', async () => {
+  const a = await app({ cloud: { kv: {} } });
+  await a.ctx.addInitScript(() => { window.__CR = { granted: 20, used: 18 }; });
+  await a.open('closet');
+  await seed(a.page, a.dbName, [['blobs', 'garm0001x', blob(img.resultB64, 'image/png')], ['items', 'itm00001', item('itm00001', 'garm0001x')]]);
+  await a.open('settings');
+  await a.page.waitForFunction(() => /נשארו 2 מתוך 20/.test(document.querySelector('#freeBox')?.textContent || ''), null, { timeout: 6000 });
+  assert.equal(await a.page.evaluate(() => location.hash), '#settings');
+  await a.open('tryon');
+  await a.page.setInputFiles('#meFile', img.person);
+  await a.page.waitForTimeout(500);
+  const tryOnce = async () => { await a.page.evaluate(() => goTry(['itm00001'])); };
+  await tryOnce();
+  await a.page.waitForFunction(() => window.__CR.used === 19, null, { timeout: 8000 });
+  await a.page.waitForSelector('.lookpage', { timeout: 8000 });
+  assert.equal(a.gemini.images, 1, 'the picture was made through the server');
+  assert.equal(await a.page.evaluate(() => FREE.left), 1);
+  await a.page.evaluate(() => closeSheet?.());
+  await tryOnce();
+  await a.page.waitForFunction(() => window.__CR.used === 20, null, { timeout: 8000 });
+  await a.page.waitForTimeout(800);
+  await a.page.evaluate(() => closeSheet?.());
+  await tryOnce();
+  await a.page.waitForFunction(() => /נגמרו התמונות החינמיות/.test(document.body.innerText), null, { timeout: 8000 });
+  assert.equal(a.gemini.images, 2, 'no picture without credits');
+  assert.equal(await a.page.evaluate(() => FREE.left), 0);
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});
+
+test('free pictures: a guest is invited to sign in instead of being sent to paste a key', async () => {
+  const a = await app();
+  await a.open('settings');
+  assert.match(await a.page.textContent('#freeBox'), /20 תמונות AI בחינם/);
+  assert.match(await a.page.textContent('#banner'), /20 תמונות AI בחינם/);
+  await a.ctx.close();
+});

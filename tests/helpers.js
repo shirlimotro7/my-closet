@@ -91,6 +91,15 @@ function firebaseMock(data, uid = 'u1') {
       export const getDoc=async d=>{window.__gets.push(d.p.join('/'));window.__conc=(window.__conc||0)+1;window.__maxConc=Math.max(window.__maxConc||0,window.__conc);if(window.__delay)await new Promise(r=>setTimeout(r,window.__delay));window.__conc--;const v=d.p.length>3?(DATA[d.p[2]]||{})[d.p[3]]:{};return{exists:()=>!!v,data:()=>v}};
       export const setDoc=async(d,v)=>{window.__sets.push(d.p.join('/'));(DATA[d.p[2]]||={})[d.p[3]]=v};
       export const deleteDoc=async d=>{delete (DATA[d.p[2]]||{})[d.p[3]]};`,
+    // Cloud Functions: credits are counted in window.__CR; 'ai' forwards to the (mocked) Gemini API
+    functions: `export const getFunctions=()=>({});
+      export const httpsCallable=(f,name)=>async data=>{
+        const C=window.__CR||(window.__CR={granted:20,used:0});(window.__calls||=[]).push(name);
+        const st=()=>({granted:C.granted,used:C.used,left:Math.max(0,C.granted-C.used)});
+        if(name==='credits')return{data:st()};
+        if(data.kind==='image'){if(C.used>=C.granted){const e=new Error('NO_CREDITS');e.code='functions/resource-exhausted';e.details=st();throw e}C.used++}
+        const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+(data.model||'gemini-flash-latest')+':generateContent',{method:'POST',body:JSON.stringify(data.body)});
+        return{data:{res:await r.json(),credits:st()}}};`,
   };
   return { state, mod };
 }
