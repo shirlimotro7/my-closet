@@ -90,6 +90,11 @@ async function withFallbacks(call, model, body, fallbackModel) {
   }
 }
 // what the app may learn about a failure: a short code, never Google's own text
-const publicError = e => /SAFETY|blocked|PROHIBITED|RECITATION/i.test(e.message) ? 'blocked' : /quota|429|exhausted/i.test(e.message) ? 'BUSY' : 'AI_FAILED';
+const publicError = e => { const m = String(e.message || e);
+  if (/API key|API_KEY|referer|referrer|SERVICE_DISABLED|has not been used|PERMISSION_DENIED|403/i.test(m)) return 'SERVER_KEY';
+  if (/billing|prepa|credit|balance|payment|FAILED_PRECONDITION/i.test(m)) return 'SERVER_BILLING';
+  if (/SAFETY|blocked|PROHIBITED|RECITATION/i.test(m)) return 'blocked';
+  if (/quota|429|exhausted/i.test(m)) return 'BUSY';
+  return 'AI_FAILED'; };
 
 module.exports = { LIMITS, decide, status, cleanRequest, day, gone, withFallbacks, publicError };
