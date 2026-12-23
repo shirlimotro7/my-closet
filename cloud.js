@@ -135,14 +135,27 @@ window.CLOUD=(()=>{
     // ids not found in the cloud are retried after a while (another device may still be uploading them)
     const MK='closet-noblob2-'+uid0;let miss;try{miss=JSON.parse(localStorage.getItem(MK)||'{}')}catch{miss={}}
     const now=Date.now(),fresh=id=>miss[id]&&now-miss[id]<30*60000;
-    const need=[...seen].filter(id=>!have.has(id)&&!docIds.has(id)&&!fresh(id));let n=0;
-    for(const id of need){
-      try{const s=await fb.fs.getDoc(fb.fs.doc(fb.db,'users',uid0,'blobs',id));
-        if(s.exists()){await local.put('blobs',id,decode('blobs',s.data()));delete miss[id]}else miss[id]=now}catch{}
-      onProgress?.(++n,need.length);
-    }
-    localStorage.setItem(MK,JSON.stringify(Object.fromEntries(Object.entries(miss).slice(-3000))));
+    const need=[...seen].filter(id=>!have.has(id)&&!docIds.has(id)&&!fresh(id));
+    queued={need,miss,MK};
     return true;
+  }
+  // one download per picture at a time, shared by the background queue and the screen
+  const inflight=new Map();
+  function fetchBlob(id){
+    if(!inflight.has(id))inflight.set(id,(async()=>{try{const s=await fb.fs.getDoc(fb.fs.doc(fb.db,'users',uid0,'blobs',String(id)));if(!s.exists())return null;const b=decode('blobs',s.data());await LOCAL?.put?.('blobs',id,b);return b}finally{setTimeout(()=>inflight.delete(id),60000)}})());
+    return inflight.get(id);
+  }
+  // the pictures found by pull(), downloaded in the background, several at once
+  let queued=null;
+  async function pullBlobs(local,onProgress,parallel=8){
+    if(!queued)return 0;const{need,miss,MK}=queued;queued=null;
+    let n=0,i=0;const now=Date.now();
+    const worker=async()=>{while(i<need.length){const id=need[i++];
+      try{if(await local.get('blobs',id)){n++;continue}const b=await fetchBlob(id);if(b)delete miss[id];else miss[id]=now}catch{}
+      onProgress?.(++n,need.length)}};
+    await Promise.all(Array.from({length:Math.min(parallel,need.length)},worker));
+    localStorage.setItem(MK,JSON.stringify(Object.fromEntries(Object.entries(miss).slice(-3000))));
+    return need.length;
   }
   // every picture in the account that this device doesn't have (for recovering lost photos)
   async function pullAllBlobs(local){
@@ -169,9 +182,7 @@ window.CLOUD=(()=>{
   // one picture on demand (when the screen shows an image this device doesn't have)
   async function getBlob(id){
     if(!CONFIG||!uid0)return null;
-    try{await init();if(!user||user.uid!==uid0)return null;
-      const s=await fb.fs.getDoc(fb.fs.doc(fb.db,'users',uid0,'blobs',String(id)));
-      if(!s.exists())return null;const b=decode('blobs',s.data());await LOCAL?.put?.('blobs',id,b);return b}catch{return null}
+    try{await init();if(!user||user.uid!==uid0)return null;return await fetchBlob(id)}catch{return null}
   }
   function merge(loc,rem){
     if(Array.isArray(loc)&&Array.isArray(rem)){
@@ -199,7 +210,7 @@ window.CLOUD=(()=>{
   return{
     enabled:!!CONFIG,uid:uid0,
     dbName:()=>uid0?'my-closet-'+uid0:'my-closet',
-    init,signIn,signOut,flush,pull,uploadAll,put,del,getBlob,pullAllBlobs,deleteAccount,
+    init,signIn,signOut,flush,pull,uploadAll,put,del,getBlob,pullAllBlobs,pullBlobs,deleteAccount,
     setLocal:l=>{LOCAL=l},
     user:()=>user,
     pending:()=>pendingList().length,

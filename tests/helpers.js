@@ -88,7 +88,7 @@ function firebaseMock(data, uid = 'u1') {
       export const initializeFirestore=()=>({});export const getFirestore=()=>({});
       export const doc=(db,...p)=>({p});export const collection=(db,...p)=>({p});
       export const getDocs=async c=>({docs:Object.entries(DATA[c.p[2]]||{}).map(([id,d])=>({id,data:()=>d}))});
-      export const getDoc=async d=>{window.__gets.push(d.p.join('/'));const v=d.p.length>3?(DATA[d.p[2]]||{})[d.p[3]]:{};return{exists:()=>!!v,data:()=>v}};
+      export const getDoc=async d=>{window.__gets.push(d.p.join('/'));window.__conc=(window.__conc||0)+1;window.__maxConc=Math.max(window.__maxConc||0,window.__conc);if(window.__delay)await new Promise(r=>setTimeout(r,window.__delay));window.__conc--;const v=d.p.length>3?(DATA[d.p[2]]||{})[d.p[3]]:{};return{exists:()=>!!v,data:()=>v}};
       export const setDoc=async(d,v)=>{window.__sets.push(d.p.join('/'));(DATA[d.p[2]]||={})[d.p[3]]=v};
       export const deleteDoc=async d=>{delete (DATA[d.p[2]]||{})[d.p[3]]};`,
   };

@@ -405,3 +405,22 @@ test('no automatic accessibility violations (WCAG 2.1 AA) on the main screens an
   assert.deepEqual(found, []);
   await a.ctx.close();
 });
+
+test('pictures from the account: the closet shows at once and pictures download in parallel', async () => {
+  const looks = [], blobs = {};
+  for (let i = 0; i < 24; i++) { const id = 'pic' + String(i).padStart(6, '0'); looks.push({ id: 'look' + i, img: id, saved: true, at: 100 - i }); blobs[id] = { type: 'image/jpeg', data: img.lookB64 }; }
+  const a = await app({ cloud: { kv: { tryons: { json: JSON.stringify(looks) } }, blobs } });
+  await a.ctx.addInitScript(() => { window.__delay = 250; });
+  const t0 = Date.now();
+  await a.open('tryon');
+  await a.page.waitForFunction(() => document.querySelectorAll('.lthumb').length === 24, null, { timeout: 4000 });
+  const shownAfter = Date.now() - t0;
+  await a.page.waitForFunction(() => [...document.querySelectorAll('.lthumb img')].every(i => i.naturalWidth > 0), null, { timeout: 8000 });
+  const max = await a.page.evaluate(() => window.__maxConc);
+  assert.ok(max >= 4, 'downloads run in parallel (max at once: ' + max + ')');
+  assert.ok(shownAfter < 24 * 250, 'the album appeared before all pictures were downloaded one by one');
+  const stored = await read(a.page, a.dbName, 'blobs');
+  assert.equal(stored.length, 24, 'all pictures saved on the device');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

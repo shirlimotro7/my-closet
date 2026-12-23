@@ -103,8 +103,11 @@ async function syncDown(force){
   if(!CLOUD.uid)return;
   if(!force&&Date.now()-lastSync<60000)return;lastSync=Date.now();
   await CLOUD.flush().catch(()=>{});
-  const ok=await CLOUD.pull(RAW,(n,t)=>{if(t>3)banner(`מורידה תמונות מהחשבון… ${n}/${t}`)});
-  if(ok){await readAll();bannerOff();CLOUD.flush().catch(()=>{})}
+  const ok=await CLOUD.pull(RAW);
+  if(!ok)return;
+  // show the closet now: pictures on screen are fetched as they are shown, the rest in the background
+  await readAll();bannerOff();CLOUD.flush().catch(()=>{});
+  CLOUD.pullBlobs(RAW,(n,t)=>{if(t>12&&n<t)banner(`מורידה תמונות מהחשבון ברקע… ${n}/${t}`);else bannerOff()}).then(()=>bannerOff()).catch(()=>bannerOff());
 }
 async function startCloud(){
   if(!CLOUD.enabled)return;
