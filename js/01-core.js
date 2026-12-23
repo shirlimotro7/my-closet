@@ -72,3 +72,20 @@ async function saveItem(it){await dput('items',it.id,it);const i=S.items.findInd
 async function removeItem(it){await ddel('items',it.id);for(const b of[it.img,it.cut,it.src])if(b)ddel('blobs',b).catch(()=>{});S.items=S.items.filter(x=>x.id!==it.id);renderCloset();renderToday()}
 async function saveBoard(b){await dput('boards',b.id,b);const i=S.boards.findIndex(x=>x.id===b.id);i<0?S.boards.unshift(b):S.boards[i]=b}
 async function saveWear(w){await dput('wear',w.id,w);const i=S.wear.findIndex(x=>x.id===w.id);i<0?S.wear.push(w):S.wear[i]=w;renderToday();renderCloset()}
+
+/* ======================= accessibility menu ======================= */
+const A11YK='closet-a11y';
+const a11y=(()=>{try{return JSON.parse(localStorage.getItem(A11YK)||'{}')}catch{return{}}})();
+function applyA11y(){const c=document.documentElement.classList;
+  c.remove('a11y-big1','a11y-big2','a11y-big3');if(a11y.big)c.add('a11y-big'+a11y.big);
+  for(const k of['contrast','still','links','font'])c.toggle('a11y-'+k,!!a11y[k]);
+  document.querySelectorAll('[data-a11y]').forEach(b=>{const k=b.dataset.a11y;if(k==='reset')return;b.setAttribute('aria-pressed',String(!!a11y[k]))});
+  const l=document.querySelector('[data-a11ylvl]');if(l)l.textContent=a11y.big?`(${a11y.big}/3)`:'';
+  try{localStorage.setItem(A11YK,JSON.stringify(a11y))}catch{}}
+function a11yOpen(on){const p=document.getElementById('a11yPanel'),b=document.getElementById('a11yBtn');p.hidden=!on;b.setAttribute('aria-expanded',String(on));if(on)p.querySelector('button')?.focus();else b.focus()}
+document.getElementById('a11yBtn').addEventListener('click',()=>a11yOpen(document.getElementById('a11yPanel').hidden));
+document.getElementById('a11yClose').addEventListener('click',()=>a11yOpen(false));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('a11yPanel').hidden)a11yOpen(false)});
+document.getElementById('a11yPanel').addEventListener('click',e=>{const b=e.target.closest('[data-a11y]');if(!b)return;const k=b.dataset.a11y;
+  if(k==='reset')for(const x of Object.keys(a11y))delete a11y[x];else if(k==='big')a11y.big=((a11y.big||0)+1)%4;else a11y[k]=!a11y[k];applyA11y()});
+applyA11y();

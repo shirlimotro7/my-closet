@@ -88,7 +88,7 @@ function welcome(){
   openSheet(`<div class="sheethead"><h2>ברוכה הבאה לארון שלי</h2><button data-close data-guest>סגירה</button></div>
   <p>מתחברים עם חשבון Google, והארון שלך נשמר בחשבון: הבגדים, הלוקים והיומן, מכל מכשיר.</p>
   <div class="row"><button class="primary gbtn" data-login>התחברות עם Google</button></div>
-  <p class="small muted">מהחשבון נשמרים רק השם, האימייל ותמונת הפרופיל.</p>
+  <p class="small muted">מהחשבון נשמרים רק השם, האימייל ותמונת הפרופיל. בהמשך השימוש את מאשרת את <a href="legal/terms.html">תנאי השימוש</a> ואת <a href="legal/privacy.html">מדיניות הפרטיות</a>.</p>
   <div class="row"><button data-guest>המשך בלי חשבון (נשמר רק במכשיר)</button></div>`);
 }
 async function copyGuest(){
@@ -125,6 +125,22 @@ async function startCloud(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncDown().catch(()=>{});else CLOUD.flush().catch(()=>{})});
 addEventListener('online',()=>CLOUD.flush().catch(()=>{}));
+
+/* ======================= delete account and data ======================= */
+$('#deleteAll').onclick=async e=>{
+  const b=e.currentTarget,signed=!!CLOUD.uid;
+  if(!confirm(signed?'למחוק לצמיתות את החשבון ואת כל המידע (בגדים, לוקים, מדידות ותמונות) מהמכשיר ומהענן?':'למחוק לצמיתות את כל המידע מהמכשיר הזה?'))return;
+  if(prompt('כדי לאשר, כתבי: מחיקה')?.trim()!=='מחיקה'){toast('המחיקה בוטלה');return}
+  b.disabled=true;$('#deleteNote').textContent='מוחקת…';
+  try{
+    if(signed)await CLOUD.deleteAccount();
+    const name=CLOUD.dbName?.()||'my-closet';
+    try{(await dbp)?.close()}catch{}
+    await new Promise(r=>{const q=indexedDB.deleteDatabase(name);q.onsuccess=q.onerror=q.onblocked=()=>r()});
+    Object.keys(localStorage).filter(k=>k.startsWith('closet-')&&k!=='closet-a11y').forEach(k=>localStorage.removeItem(k));
+    alert('כל המידע נמחק.');location.href=location.pathname;
+  }catch(err){b.disabled=false;$('#deleteNote').textContent='המחיקה לא הושלמה: '+friendly(err)+' נסי שוב, או התחברי מחדש ונסי שוב.'}
+};
 
 /* ======================= recover lost photos ======================= */
 async function orphanIds(){

@@ -152,6 +152,20 @@ window.CLOUD=(()=>{
     for(const d of snap.docs)if(!have.has(d.id)){try{await local.put('blobs',d.id,decode('blobs',d.data()));n++}catch{}}
     return n;
   }
+  // delete every document of this account, then the sign-in itself
+  async function deleteAccount(){
+    if(!CONFIG||!uid0)return false;await init();if(!user||user.uid!==uid0)throw new Error('NOT_SIGNED_IN');
+    for(const store of['items','boards','wear','kv','blobs']){
+      const snap=await fb.fs.getDocs(fb.fs.collection(fb.db,'users',uid0,store));
+      for(const d of snap.docs)await fb.fs.deleteDoc(fb.fs.doc(fb.db,'users',uid0,store,d.id));
+    }
+    await fb.fs.deleteDoc(fb.fs.doc(fb.db,'users',uid0));
+    setPending([]);
+    try{await fb.au.currentUser?.delete?.()}catch{}  // may need a recent sign-in; the data is already gone
+    try{await fb.auth.signOut(fb.au)}catch{}
+    localStorage.removeItem('closet-uid');
+    return true;
+  }
   // one picture on demand (when the screen shows an image this device doesn't have)
   async function getBlob(id){
     if(!CONFIG||!uid0)return null;
@@ -185,7 +199,7 @@ window.CLOUD=(()=>{
   return{
     enabled:!!CONFIG,uid:uid0,
     dbName:()=>uid0?'my-closet-'+uid0:'my-closet',
-    init,signIn,signOut,flush,pull,uploadAll,put,del,getBlob,pullAllBlobs,
+    init,signIn,signOut,flush,pull,uploadAll,put,del,getBlob,pullAllBlobs,deleteAccount,
     setLocal:l=>{LOCAL=l},
     user:()=>user,
     pending:()=>pendingList().length,

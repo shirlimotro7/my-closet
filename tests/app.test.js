@@ -329,3 +329,79 @@ test('coming back from a store link returns to the same page and results, even a
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('accessibility menu: options apply, are remembered after a reload, and reset', async () => {
+  const a = await app();
+  const p = a.page;
+  await a.open('closet');
+  await p.click('#a11yBtn');
+  assert.equal(await p.getAttribute('#a11yBtn', 'aria-expanded'), 'true');
+  await p.click('[data-a11y=big]');
+  await p.click('[data-a11y=big]');
+  await p.click('[data-a11y=contrast]');
+  const cls = () => p.evaluate(() => document.documentElement.className);
+  assert.match(await cls(), /a11y-big2/);
+  assert.match(await cls(), /a11y-contrast/);
+  assert.equal(await p.getAttribute('[data-a11y=contrast]', 'aria-pressed'), 'true');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.isHidden('#a11yPanel'), true, 'Escape closes the menu');
+  await a.open('closet');
+  assert.match(await cls(), /a11y-big2.*a11y-contrast|a11y-contrast.*a11y-big2/, 'remembered after reload');
+  await p.click('#a11yBtn');
+  await p.click('[data-a11y=reset]');
+  assert.doesNotMatch(await cls(), /a11y-/);
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});
+
+test('delete everything: a guest\'s device data is removed', async () => {
+  const a = await app();
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY, ['items', 'it1', item('it1', '')]]);
+  await a.open('settings');
+  a.page.removeAllListeners('dialog');
+  a.page.on('dialog', d => d.accept(d.type() === 'prompt' ? 'מחיקה' : undefined));
+  await Promise.all([a.page.waitForNavigation(), a.page.click('#deleteAll')]);
+  await a.page.waitForTimeout(500);
+  assert.equal((await read(a.page, a.dbName, 'items')).length, 0);
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});
+
+test('delete account: every document in the account is deleted', async () => {
+  const cloud = { items: { it1: { json: '{"id":"it1"}' } }, kv: { tryons: { json: '[]' } }, blobs: { b1: { type: 'image/jpeg', data: img.lookB64 } } };
+  const a = await app({ cloud });
+  await a.open('settings');
+  await a.page.waitForTimeout(1200);
+  a.page.removeAllListeners('dialog');
+  a.page.on('dialog', d => d.accept(d.type() === 'prompt' ? 'מחיקה' : undefined));
+  let snapshot = null;
+  await a.page.exposeFunction('__report', s => { snapshot = s; });
+  // the app says "everything was deleted" right before it reloads: read the account then
+  await a.page.evaluate(() => { window.alert = () => window.__report(JSON.stringify(window.__FS)); });
+  await a.page.click('#deleteAll');
+  await a.page.waitForFunction(() => false, null, { timeout: 3000 }).catch(() => {});
+  assert.ok(snapshot, 'deletion finished');
+  const fs = JSON.parse(snapshot);
+  assert.deepEqual(['items', 'kv', 'blobs'].map(s => Object.keys(fs[s] || {}).length), [0, 0, 0]);
+  await a.ctx.close();
+});
+
+test('no automatic accessibility violations (WCAG 2.1 AA) on the main screens and the legal pages', async () => {
+  const AXE = require('fs').readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+  const a = await app();
+  const p = a.page;
+  const found = [];
+  const audit = async where => {
+    await p.addScriptTag({ content: AXE });
+    const v = await p.evaluate(async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] })).violations.map(x => x.id + ': ' + x.nodes.slice(0, 2).map(n => n.target.join(' ')).join(', ')));
+    for (const x of v) found.push(where + ' → ' + x);
+  };
+  await a.open('closet');
+  await seed(p, a.dbName, [KEY, ['kv', 'wishlist', [{ id: 'w1', title: 'ג׳קט', store: 'גולף', price: '₪1', url: 'https://golf.co.il/x', region: 'il', at: 1 }]]]);
+  for (const tab of ['closet', 'add', 'today', 'stylist', 'boards', 'tryon', 'shop', 'settings']) { await a.open(tab); await audit(tab); }
+  await p.click('#a11yBtn'); await audit('accessibility menu');
+  for (const page of ['privacy', 'terms', 'accessibility']) { await p.goto(srv.url + 'legal/' + page + '.html'); await audit(page); }
+  assert.deepEqual(found, []);
+  await a.ctx.close();
+});
