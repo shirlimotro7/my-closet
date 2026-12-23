@@ -28,10 +28,17 @@ async function charge(uid, kind) {
     return d;
   });
 }
+// a picture request that made no picture gives the credit back; failures are counted, so they cannot be repeated without end
 const refund = uid => db.runTransaction(async tx => {
   const s = await tx.get(ref(uid)); if (!s.exists) return;
-  const r = s.data(); tx.update(ref(uid), { used: Math.max(0, (r.used || 0) - 1), lastImg: 0 });
+  const r = s.data(); tx.update(ref(uid), { used: Math.max(0, (r.used || 0) - 1), fails: (r.fails || 0) + 1 });
 });
+// free credits are for real Google accounts only (not anonymous or e-mail accounts made in bulk)
+const who = req => {
+  if (!req.auth) throw new HttpsError('unauthenticated', 'SIGN_IN');
+  if (req.auth.token?.firebase?.sign_in_provider !== 'google.com') throw new HttpsError('permission-denied', 'SIGN_IN');
+  return req.auth.uid;
+};
 
 async function callGemini(model, body) {
   const r = await fetch(`${API}/models/${model}:generateContent`, {
@@ -44,15 +51,15 @@ async function callGemini(model, body) {
 const gone = e => /no longer available|not found|not supported|deprecated|retired/i.test(e.message);
 
 exports.credits = onCall(OPTS, async req => {
-  if (!req.auth) throw new HttpsError('unauthenticated', 'SIGN_IN');
-  const d = await charge(req.auth.uid, 'none');   // creates the account's record (and its credits, while places last)
+  const uid = who(req);
+  const d = await charge(uid, 'none');   // creates the account's record (and its credits, while places last)
   return status(d.rec);
 });
 
 exports.ai = onCall(OPTS, async req => {
-  if (!req.auth) throw new HttpsError('unauthenticated', 'SIGN_IN');
+  const uid = who(req);
   let q; try { q = cleanRequest(req.data); } catch (e) { throw new HttpsError('invalid-argument', e.message); }
-  const d = await charge(req.auth.uid, q.kind);
+  const d = await charge(uid, q.kind);
   if (!d.ok) throw new HttpsError(d.code, d.msg, status(d.rec));
   try {
     let out, rec = d.rec;
@@ -61,13 +68,14 @@ exports.ai = onCall(OPTS, async req => {
       for (const m of IMAGE_MODELS) { try { out = await callGemini(m, q.body); break; } catch (e) { last = e; if (!gone(e)) break; } }
       if (!out) throw last;
       const hasImg = (out.candidates?.[0]?.content?.parts || []).some(p => p.inlineData || p.inline_data);
-      if (!hasImg) { await refund(req.auth.uid); rec = { ...rec, used: rec.used - 1 }; }   // no picture, no charge
+      if (!hasImg) { await refund(uid); rec = { ...rec, used: rec.used - 1 }; }   // no picture, no charge
     } else {
       out = await callGemini(q.model || TEXT_DEFAULT, q.body);
     }
     return { res: out, credits: status(rec) };
   } catch (e) {
-    if (q.kind === 'image') await refund(req.auth.uid).catch(() => {});
-    throw new HttpsError('internal', String(e.message || e).slice(0, 300));
+    if (q.kind === 'image') await refund(uid).catch(() => {});
+    console.error('ai failed', e.status || '', String(e.message || e).slice(0, 300));
+    throw new HttpsError('internal', /quota|429|exhausted/i.test(e.message) ? 'BUSY' : 'AI_FAILED');
   }
 });

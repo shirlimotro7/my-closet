@@ -3,7 +3,9 @@
 const LIMITS = {
   users: 100,          // how many accounts get free credits
   images: 20,          // free generated pictures per account
-  textPerDay: 150,     // AI text calls (tags, stylist, search) per account per day
+  textPerDay: 60,      // AI text calls (tags, stylist, search) per account per day
+  textAllPerDay: 1500, // AI text calls of all free accounts together per day (a ceiling on the owner's bill)
+  failsPerDay: 10,     // picture requests that made no picture (refunded) per account per day
   minGapMs: 3000,      // at least this long between two picture requests of one account
   maxBytes: 9e6,       // biggest request accepted
 };
@@ -17,15 +19,17 @@ function decide(rec, meta, kind, now, L = LIMITS) {
     if (granted) { m.users++; metaChanged = true; }
     r = { granted, used: 0, created: now, textDay: day(now), text: 0, lastImg: 0 };
   }
-  if (r.textDay !== day(now)) { r.textDay = day(now); r.text = 0; }
+  if (r.textDay !== day(now)) { r.textDay = day(now); r.text = 0; r.fails = 0; }
+  if (m.textDay !== day(now)) { m.textDay = day(now); m.textAll = 0; }
   if (kind === 'image') {
     if (r.used >= r.granted) return { ok: false, code: 'resource-exhausted', msg: 'NO_CREDITS', rec: r, meta: m, metaChanged };
+    if ((r.fails || 0) >= L.failsPerDay) return { ok: false, code: 'resource-exhausted', msg: 'TOO_FAST', rec: r, meta: m, metaChanged };
     if (now - (r.lastImg || 0) < L.minGapMs) return { ok: false, code: 'resource-exhausted', msg: 'TOO_FAST', rec: r, meta: m, metaChanged };
     r.used++; r.lastImg = now;
   } else if (kind === 'text') {
     if (!r.granted) return { ok: false, code: 'permission-denied', msg: 'NO_CREDITS', rec: r, meta: m, metaChanged };
-    if (r.text >= L.textPerDay) return { ok: false, code: 'resource-exhausted', msg: 'TEXT_LIMIT', rec: r, meta: m, metaChanged };
-    r.text++;
+    if (r.text >= L.textPerDay || (m.textAll || 0) >= L.textAllPerDay) return { ok: false, code: 'resource-exhausted', msg: 'TEXT_LIMIT', rec: r, meta: m, metaChanged };
+    r.text++; m.textAll = (m.textAll || 0) + 1; metaChanged = true;
   }
   return { ok: true, rec: r, meta: m, metaChanged };
 }
@@ -41,8 +45,14 @@ function cleanRequest(data, L = LIMITS) {
   const size = JSON.stringify(b).length;
   if (size > L.maxBytes) throw new Error('request too big');
   const body = { contents: b.contents };
-  if (b.generationConfig && typeof b.generationConfig === 'object') body.generationConfig = b.generationConfig;
-  if (kind === 'text' && Array.isArray(b.tools)) body.tools = b.tools.filter(t => t && (t.google_search || t.googleSearch || t.url_context || t.urlContext));
+  // only the settings the app uses; never more than one answer (one answer = one picture = one credit)
+  const g = b.generationConfig && typeof b.generationConfig === 'object' ? b.generationConfig : {};
+  const gc = {};
+  for (const k of ['responseModalities', 'imageConfig', 'temperature', 'topP', 'responseMimeType', 'responseSchema', 'thinkingConfig']) if (g[k] !== undefined) gc[k] = g[k];
+  gc.candidateCount = 1;
+  if (kind === 'text') gc.maxOutputTokens = Math.min(Number(g.maxOutputTokens) || 8192, 8192);
+  body.generationConfig = gc;
+  if (kind === 'text' && Array.isArray(b.tools)) body.tools = b.tools.slice(0, 2).filter(t => t && (t.google_search || t.googleSearch || t.url_context || t.urlContext));
   const model = kind === 'text' && TEXT_MODEL.test(String(data.model || '')) && !/pro|image/.test(data.model) ? data.model : null;
   return { kind, body, model };
 }

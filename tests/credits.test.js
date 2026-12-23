@@ -48,3 +48,19 @@ test('requests are cleaned: only allowed fields, models and tools', () => {
   assert.throws(() => cleanRequest({ kind: 'text', body: {} }));
   assert.throws(() => cleanRequest({ kind: 'image', body: { contents: [{ parts: [{ text: 'x'.repeat(9.5e6) }] }] } }), /too big/);
 });
+
+test('server hardening: one answer per request, limits on text and on refunded failures', () => {
+  const q = cleanRequest({ kind: 'image', body: { contents: [{ parts: [{ text: 'x' }] }], generationConfig: { candidateCount: 8, responseModalities: ['IMAGE'] }, tools: [{ google_search: {} }] } });
+  assert.equal(q.body.generationConfig.candidateCount, 1, 'never several pictures for one credit');
+  assert.deepEqual(q.body.generationConfig.responseModalities, ['IMAGE']);
+  assert.equal(q.body.tools, undefined, 'no tools on picture requests');
+  const t = cleanRequest({ kind: 'text', model: 'gemini-2.5-pro', body: { contents: [{}], generationConfig: { maxOutputTokens: 99999 } } });
+  assert.equal(t.model, null, 'no expensive models'); assert.equal(t.body.generationConfig.maxOutputTokens, 8192);
+  let r = decide(null, { users: 0 }, 'none', T).rec;
+  const full = decide(r, { users: 1, textDay: '2026-12-23', textAll: LIMITS.textAllPerDay }, 'text', T);
+  assert.equal(full.ok, false); assert.equal(full.msg, 'TEXT_LIMIT', 'all free accounts together have a daily ceiling');
+  const next = decide(r, { users: 1, textDay: '2026-12-22', textAll: LIMITS.textAllPerDay }, 'text', T);
+  assert.ok(next.ok, 'the ceiling starts again each day'); assert.equal(next.meta.textAll, 1);
+  const failing = decide({ ...r, fails: LIMITS.failsPerDay, textDay: '2026-12-23' }, {}, 'image', T + 99999);
+  assert.equal(failing.ok, false, 'refunded failures cannot repeat without end');
+});

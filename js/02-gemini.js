@@ -13,6 +13,8 @@ function friendly(e){const m=String(e?.message||e);
   if(/Load failed|Failed to fetch|NetworkError|network connection/i.test(m))return'החיבור ל-Google נקטע באמצע (Load failed). זה קורה כשהאינטרנט חלש, או כשיוצאים מהאתר או נועלים את המסך בזמן שהוא עובד. נסי שוב ותישארי במסך עד שזה מסתיים.';
   if(/NO_KEY/.test(m))return CLOUD.uid?'כדי להמשיך ליצור עם AI, אפשר לחבר מפתח Gemini אישי בהגדרות (יש שם מדריך קצר).':'🎁 מתחברים עם Google ומקבלים 20 תמונות AI בחינם. ההתחברות נמצאת בהגדרות.';
   if(/NO_CREDITS/.test(m))return'נגמרו התמונות החינמיות שלך 💜 אפשר להמשיך עם מפתח Gemini אישי: הגדרות ← מפתח API.';
+  if(/\bBUSY\b/.test(m))return'יש עומס כרגע. נסי שוב בעוד דקה.';
+  if(/AI_FAILED/.test(m))return'לא הצלחנו להכין את זה הפעם. נסי שוב.';
   if(/TOO_FAST/.test(m))return'רגע, עוד מעבדת את התמונה הקודמת. נסי שוב בעוד כמה שניות.';
   if(/TEXT_LIMIT/.test(m))return'הגעת למגבלה היומית של בקשות AI חינמיות. אפשר לנסות שוב מחר, או להכניס מפתח Gemini אישי בהגדרות.';
   if(/SIGN_IN|unauthenticated/i.test(m))return'צריך להתחבר עם Google כדי להשתמש בתמונות החינמיות.';
