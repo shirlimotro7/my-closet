@@ -38,3 +38,10 @@ npx -y firebase-tools@latest login --no-localhost
 npx -y firebase-tools@latest functions:secrets:set GEMINI_KEY --project my-closet-11165
 npx -y firebase-tools@latest deploy --only functions --project my-closet-11165
 ```
+
+### New-account e-mails
+`tools/notify-apps-script.gs` is a Google Apps Script web app that e-mails the owner (number and time only, nothing about the person). Deploy it as a web app (execute as me, access: anyone), then:
+```
+npx -y firebase-tools@latest functions:secrets:set NOTIFY_URL --project my-closet-11165
+```
+and deploy the functions.

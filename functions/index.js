@@ -10,11 +10,13 @@ const { decide, status, cleanRequest, gone, withFallbacks, publicError } = requi
 initializeApp();
 const db = getFirestore();
 const GEMINI_KEY = defineSecret('GEMINI_KEY');
+// the owner's Google Apps Script web app that e-mails her about each new account (see README)
+const NOTIFY_URL = defineSecret('NOTIFY_URL');
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 // cheapest first; the next one is tried only if Google says a model does not exist any more
 const IMAGE_MODELS = (process.env.IMAGE_MODELS || 'gemini-2.5-flash-image,gemini-3.1-flash-lite-image,gemini-3.1-flash-image').split(',');
 const TEXT_DEFAULT = process.env.TEXT_MODEL || 'gemini-flash-latest';
-const OPTS = { secrets: [GEMINI_KEY], region: 'us-central1', timeoutSeconds: 180, memory: '512MiB', maxInstances: 10, cors: true };
+const OPTS = { secrets: [GEMINI_KEY, NOTIFY_URL], region: 'us-central1', timeoutSeconds: 180, memory: '512MiB', maxInstances: 10, cors: true };
 
 const ref = uid => db.collection('credits').doc(uid);
 const META = db.collection('credits').doc('_meta');
@@ -25,8 +27,15 @@ async function charge(uid, kind) {
     const d = decide(s.exists ? s.data() : null, m.exists ? m.data() : null, kind, Date.now());
     tx.set(ref(uid), d.rec);
     if (d.metaChanged) tx.set(META, d.meta);
-    return d;
+    return { ...d, isNew: !s.exists };
   });
+}
+// tell the owner that someone new arrived: only a number and a time, nothing about who it is
+async function notifyNew(d) {
+  const url = NOTIFY_URL.value();
+  if (!/^https:\/\/script\.google\.com\//.test(url || '')) return;
+  const at = new Date().toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' });
+  await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ n: d.meta.users, gift: d.rec.granted > 0, at }), signal: AbortSignal.timeout(8000) }).catch(() => {});
 }
 // a picture request that made no picture gives the credit back; failures are counted, so they cannot be repeated without end
 const refund = uid => db.runTransaction(async tx => {
@@ -52,6 +61,7 @@ async function callGemini(model, body) {
 exports.credits = onCall(OPTS, async req => {
   const uid = who(req);
   const d = await charge(uid, 'none');   // creates the account's record (and its credits, while places last)
+  if (d.isNew) await notifyNew(d);
   return status(d.rec);
 });
 
@@ -59,6 +69,7 @@ exports.ai = onCall(OPTS, async req => {
   const uid = who(req);
   let q; try { q = cleanRequest(req.data); } catch (e) { throw new HttpsError('invalid-argument', e.message); }
   const d = await charge(uid, q.kind);
+  if (d.isNew) notifyNew(d);
   if (!d.ok) throw new HttpsError(d.code, d.msg, status(d.rec));
   try {
     let out, rec = d.rec;
