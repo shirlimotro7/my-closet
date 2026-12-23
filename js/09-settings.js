@@ -83,7 +83,7 @@ function renderAccount(){
 }
 async function doLogin(b){
   if(b)b.disabled=true;
-  try{const u=await CLOUD.signIn();if(u){localStorage.removeItem('closet-guest');location.reload()}}
+  try{const u=await CLOUD.signIn();if(u){localStorage.removeItem('closet-guest');location.href='welcome.html'}}
   catch(e){const c=e?.code||'';toast(/popup-closed|cancelled/.test(c)?'ההתחברות בוטלה':/unauthorized-domain/.test(c)?'הדומיין לא מאושר ב-Firebase (Authorized domains).':'ההתחברות נכשלה: '+(c||e?.message||e));if(b)b.disabled=false}
 }
 document.addEventListener('click',async e=>{
