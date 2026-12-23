@@ -74,7 +74,7 @@ async function runTry(ids,note){
   const items=ids.map(id=>S.items.find(i=>i.id===id)).filter(Boolean);
   if(!items.length){toast('בחרי לפחות בגד אחד');return}
   if(items.length>6){toast('עד 6 בגדים במדידה אחת');return}
-  const st=$('#tryStatus'),go=$('#tryGo');go.disabled=true;st.innerHTML=busy('Gemini מלביש אותך… זה לוקח כחצי דקה.');
+  const st=$('#tryStatus'),go=$('#tryGo');go.disabled=true;st.innerHTML=busy('האתר מלביש אותך… זה לוקח כחצי דקה.');
   try{
     const meB=await dget('blobs',T.me);const me=await forApi(meB,1536);
     const imgs=[me];for(const it of items)imgs.push(await forApi(await dget('blobs',it.img),1024));
@@ -103,7 +103,7 @@ async function runLook(){
   if(!hasAI()){toast(friendly(new ApiErr('NO_KEY')));return}
   if(!T.me){toast('קודם מוסיפים ובוחרים דמות.');return}
   if(!T.look){toast('בחרי תמונה של לוק');return}
-  const note=str($('#lookNote').value,300),st=$('#lookStatus'),go=$('#lookGo');go.disabled=true;st.innerHTML=busy('Gemini מזהה את הבגדים ומלביש אותך… זה לוקח כחצי דקה.');
+  const note=str($('#lookNote').value,300),st=$('#lookStatus'),go=$('#lookGo');go.disabled=true;st.innerHTML=busy('האתר מזהה את הבגדים ומלביש אותך… זה לוקח כחצי דקה.');
   try{
     const me=await forApi(await dget('blobs',T.me),1536),lk=await forApi(T.look.blob,1536);
     const out=await genImage(lookPrompt(note),[me,lk],nearRatio(me.canvas.width,me.canvas.height));

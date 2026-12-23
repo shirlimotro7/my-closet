@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700;800&family=Frank+Ruhl+Libre:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=73">
+<link rel="stylesheet" href="style.css?v=74">
 <script>try{var a=JSON.parse(localStorage.getItem('closet-a11y')||'{}'),c=document.documentElement.classList;if(a.big)c.add('a11y-big'+a.big);['contrast','still','links','font'].forEach(function(k){if(a[k])c.add('a11y-'+k)})}catch(e){}</script>
 </head>
 <body>
@@ -53,6 +53,37 @@
 
 <main class="wrap">
 
+<!-- ===== home (landing) ===== -->
+<section id="v-home" class="home" hidden>
+  <div class="hero">
+    <span class="gift">🎁 מתנת הצטרפות: 20 תמונות AI בחינם</span>
+    <h2>הארון שלך. הסטייליסטית שלך.<br><span class="gradtext">בכיס.</span></h2>
+    <p class="lead">לוקלי מסדרת לך את כל הבגדים בארון דיגיטלי ויפה, מציעה לוקים לכל אירוע ומלבישה אותך בהם בתמונה, עוד לפני שיצאת מהבית.</p>
+    <div class="row cta"><button class="primary gbtn big" data-login>מתחילים בחינם עם Google</button><a class="btn" href="#closet" data-guest>להציץ בלי חשבון</a></div>
+    <p class="small muted">בלי כרטיס אשראי. הארון נשמר בחשבון שלך ומסונכרן בין הטלפון למחשב.</p>
+  </div>
+  <h3 class="htitle">מה יש בלוקלי?</h3>
+  <div class="feats">
+    <div class="feat"><i aria-hidden="true">👗</i><b>ארון דיגיטלי</b><p>מצלמים בגד, גם על הגוף או על המיטה, והאתר מכין ממנו צילום קטלוג נקי ומוסיף תגיות: סוג, צבע, עונה ואירוע.</p></div>
+    <div class="feat"><i aria-hidden="true">✨</i><b>סטייליסטית אישית</b><p>מספרים לאן הולכים, והסטייליסטית מרכיבה לוקים מהבגדים שכבר יש לך בארון.</p></div>
+    <div class="feat"><i aria-hidden="true">🪞</i><b>מדידה וירטואלית</b><p>בוחרים בגדים או תמונת השראה, ורואים איך זה נראה עלייך, עם הפנים ומבנה הגוף שלך.</p></div>
+    <div class="feat"><i aria-hidden="true">☀️</i><b>מה ללבוש היום</b><p>הצעה מהירה ללוק של היום, ויומן שזוכר מה כבר לבשת.</p></div>
+    <div class="feat"><i aria-hidden="true">📸</i><b>אלבום לוקים</b><p>שומרים את המדידות והלוקים שאהבת, ומסדרים לוחות השראה.</p></div>
+    <div class="feat"><i aria-hidden="true">🛍️</i><b>קניות חכמות</b><p>חסר לך פריט ללוק? האתר מוצא פריטים דומים בחנויות בישראל ובעולם, ושומר אותם ברשימת קניות.</p></div>
+  </div>
+  <h3 class="htitle">איך זה עובד?</h3>
+  <ol class="hsteps">
+    <li><b>מתחברים</b><span>בלחיצה אחת עם Google, ומקבלים 20 תמונות במתנה.</span></li>
+    <li><b>מעלים בגדים</b><span>צילום מהטלפון, והאתר מסדר את השאר.</span></li>
+    <li><b>מתלבשים</b><span>לוקים, מדידות והשראה, מתי שרוצים.</span></li>
+  </ol>
+  <div class="hero end">
+    <h3>מוכנה לפתוח את הארון?</h3>
+    <div class="row cta"><button class="primary gbtn big" data-login>מתחילים בחינם עם Google</button></div>
+    <p class="small muted">התמונות שלך פרטיות ונשמרות רק אצלך ובחשבון שלך. <a href="legal/privacy.html">מדיניות הפרטיות</a></p>
+  </div>
+</section>
+
 <!-- ===== closet ===== -->
 <section id="v-closet">
   <div class="head">
@@ -76,11 +107,11 @@
 
 <!-- ===== add ===== -->
 <section id="v-add" hidden>
-  <div class="head"><div><h2>הוספת בגדים</h2><p class="muted">מעלים תמונה, כותבים מה לחלץ ממנה, ו-Gemini יוצר צילום קטלוג של הבגד.</p></div></div>
+  <div class="head"><div><h2>הוספת בגדים</h2><p class="muted">מעלים תמונה, כותבים מה לחלץ ממנה, והאתר מכין צילום קטלוג של הבגד.</p></div></div>
   <div class="addtwo">
     <label class="drop" id="drop">
       <strong>תמונה שלי לבושה</strong>
-      <span class="muted">Gemini יוצר צילום קטלוג של הבגד</span>
+      <span class="muted">האתר מכין צילום קטלוג של הבגד</span>
       <span class="btn primary">בחירת תמונות</span>
       <input id="files" type="file" accept="image/*" multiple>
     </label>
@@ -94,7 +125,6 @@
   <div class="tips">
     <div>כותבים ליד כל תמונה מה לחלץ, למשל "המעיל האפור". ריק = כל הבגדים.</div>
     <div>תמונה שכבר בפורמט קטלוג? לוחצים "הוספה כמו שהיא", והיא נשמרת בלי שום עיבוד.</div>
-    <div>כל צילום קטלוג שנוצר עולה בערך 4 סנט ב-Gemini. הספירה מופיעה בהגדרות.</div>
   </div>
   <div class="row" id="allBar" hidden><button class="primary" id="runAll">עיבוד כל התמונות</button></div>
   <div class="pending" id="pending"></div>
@@ -167,7 +197,7 @@
           <label>הסגנון שלי<textarea id="pStyle" placeholder="למשל: אוהבת מינימליזם, צבעי אדמה, נעליים נוחות"></textarea></label>
           <label>חנויות מועדפות<input id="pStores"></label>
           <label>תקציב לפריט<input id="pBudget" placeholder="למשל: עד 300 ש״ח"></label>
-          <label>כללי הסטייליסטית (הסקיל ש-Gemini עובד לפיו)<textarea id="pRules" class="tall"></textarea></label>
+          <label>כללי הסטייליסטית<textarea id="pRules" class="tall"></textarea></label>
           <div class="row"><button class="primary" id="pSave">שמירה</button><button id="pReset">איפוס הכללים</button></div>
         </div>
       </details>
@@ -222,7 +252,7 @@
 
 <!-- ===== try-on ===== -->
 <section id="v-tryon" hidden>
-  <div class="head"><div><h2>מדידה וירטואלית</h2><p class="muted">מעלים תמונה של עצמך, בוחרים בגדים מהארון או תמונת לוק, ו-Gemini מלביש אותך בהם, עם הפנים ומבנה הגוף שלך.</p></div></div>
+  <div class="head"><div><h2>מדידה וירטואלית</h2><p class="muted">מעלים תמונה של עצמך, בוחרים בגדים מהארון או תמונת לוק, והאתר מלביש אותך בהם, עם הפנים ומבנה הגוף שלך.</p></div></div>
   <div class="tryon">
     <div class="box">
       <h3>על מי מודדים?</h3>
@@ -252,7 +282,6 @@
         <div id="lookFound" class="tfound"></div>
         <div id="lookStatus"></div>
       </div>
-      <p class="note">כל מדידה היא יצירת תמונה אחת ב-Gemini (בערך 4 סנט).</p>
     </div>
   </div>
   <div class="tryres" id="tryRes"></div>
@@ -286,10 +315,8 @@
           <li><b>חוזרים לכאן ומדביקים:</b> לוחצים על הכפתור "הדבקה" למטה (או לחיצה ארוכה בשדה ואז "הדבק"), ואז "שמירה ובדיקה".</li>
         </ol>
         <div class="callout">
-          <b>כדי ליצור תמונות (צילומי קטלוג ומדידות) צריך להפעיל חיוב.</b>
-          תיוג, סטייליסטית וחיפוש עובדים גם בחינם. כל תמונה עולה בערך 4 סנט.
-          באותו דף מפתחות לוחצים <b>Set up billing</b> ליד הפרויקט, ומוסיפים כרטיס אשראי. אחרי זה ליד הפרויקט יופיע Paid.
-          <div class="row"><a class="btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">הפעלת חיוב ↗</a><a class="btn" href="https://aistudio.google.com/usage" target="_blank" rel="noopener">כמה שילמתי? ↗</a></div>
+          <b>כדי שמפתח אישי יוכל ליצור תמונות</b> (צילומי קטלוג ומדידות), באותו דף מפתחות לוחצים <b>Set up billing</b> ליד הפרויקט. אחרי זה ליד הפרויקט יופיע Paid.
+          <div class="row"><a class="btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">לדף המפתחות ↗</a></div>
         </div>
         <p class="note">אל תשלחי את המפתח לאף אחד ואל תדביקי אותו בצ'אטים. הוא נשמר במכשיר ובחשבון שלך בלבד. אם הוא דלף, מוחקים אותו בדף המפתחות ויוצרים חדש.</p>
       </details>
@@ -299,18 +326,17 @@
       <div class="tierbox" role="group" aria-labelledby="tierT">
         <p id="tierT" class="tiert">איכות התמונות והמדידות</p>
         <div class="tiers">
-          <button type="button" data-tier="eco" aria-pressed="false"><b>💰 חסכוני</b><span>זול בערך פי 2. מתאים לרוב המדידות</span></button>
+          <button type="button" data-tier="eco" aria-pressed="false"><b>⚡ מהיר</b><span>תוצאה מהירה, מתאים לרוב המדידות</span></button>
           <button type="button" data-tier="quality" aria-pressed="false"><b>✨ איכותי</b><span>המודל החדש והמדויק ביותר</span></button>
         </div>
       </div>
       <label>מודל ליצירת צילומי קטלוג<select id="mImage"></select></label>
       <label>מודל לתגיות ולסטייליסטית<select id="mText"></select></label>
-      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 73</p>
+      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 74</p>
     </div>
     <div class="box">
       <h2>שימוש</h2>
       <div class="stats" id="usage"></div>
-      <p class="note">הערכה בלבד, לפי בערך 4 סנט לתמונה במודל Flash. החיוב בפועל מופיע ב-Google AI Studio.</p>
     </div>
     <div class="box">
       <h2>גיבוי</h2>
@@ -348,18 +374,18 @@
   <p class="small"><a href="legal/accessibility.html">הצהרת נגישות</a></p>
 </div>
 <div class="toast"><span id="toast"></span></div>
-<script src="firebase-config.js?v=73"></script>
-<script src="cloud.js?v=73"></script>
-<script src="js/01-core.js?v=73"></script>
-<script src="js/02-gemini.js?v=73"></script>
-<script src="js/03-closet.js?v=73"></script>
-<script src="js/04-shopping.js?v=73"></script>
-<script src="js/05-stylist.js?v=73"></script>
-<script src="js/06-boards.js?v=73"></script>
-<script src="js/07-tryon.js?v=73"></script>
-<script src="js/08-album.js?v=73"></script>
-<script src="js/09-settings.js?v=73"></script>
-<script src="js/10-main.js?v=73"></script>
-<script src="js/analytics.js?v=73" defer></script>
+<script src="firebase-config.js?v=74"></script>
+<script src="cloud.js?v=74"></script>
+<script src="js/01-core.js?v=74"></script>
+<script src="js/02-gemini.js?v=74"></script>
+<script src="js/03-closet.js?v=74"></script>
+<script src="js/04-shopping.js?v=74"></script>
+<script src="js/05-stylist.js?v=74"></script>
+<script src="js/06-boards.js?v=74"></script>
+<script src="js/07-tryon.js?v=74"></script>
+<script src="js/08-album.js?v=74"></script>
+<script src="js/09-settings.js?v=74"></script>
+<script src="js/10-main.js?v=74"></script>
+<script src="js/analytics.js?v=74" defer></script>
 </body>
 </html>

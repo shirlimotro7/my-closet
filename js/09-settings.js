@@ -35,10 +35,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-tier]');if
   S.settings.mImage=img.length?imgPick(img):'';
   if(img.length)refreshModelSelects();
   saveSettings();showTier();
-  toast(b.dataset.tier==='eco'?'מעכשיו: חסכוני. כל מדידה זולה יותר.':'מעכשיו: איכותי. המודל החדש והמדויק ביותר.');
+  toast(b.dataset.tier==='eco'?'מעכשיו: מהיר.':'מעכשיו: איכותי. המודל החדש והמדויק ביותר.');
 });
 $('#mText').addEventListener('change',e=>{S.settings.mText=e.target.value;saveSettings()});
-function renderUsage(){const n=S.settings.images|0;$('#usage').innerHTML=`<div><b>${n}</b><span>תמונות שנוצרו</span></div><div><b>$${(n*.04).toFixed(2)}</b><span>עלות משוערת</span></div><div><b>${S.settings.textCalls|0}</b><span>בקשות טקסט</span></div>`}
+function renderUsage(){const n=S.settings.images|0;$('#usage').innerHTML=`<div><b>${n}</b><span>תמונות שנוצרו</span></div><div><b>${S.settings.textCalls|0}</b><span>בקשות טקסט</span></div>`}
 // backup
 $('#backup').onclick=async()=>{
   $('#bkMsg').textContent='מכינה גיבוי…';
@@ -88,7 +88,7 @@ async function doLogin(b){
 }
 document.addEventListener('click',async e=>{
   const l=e.target.closest('[data-login]');if(l){doLogin(l);return}
-  if(e.target.closest('[data-guest]')){localStorage.setItem('closet-guest','1');closeSheet();return}
+  if(e.target.closest('[data-guest]')){localStorage.setItem('closet-guest','1');closeSheet();bannerOff();return}
   if(e.target.closest('#logout')){if(!confirm('להתנתק? הארון נשאר שמור בחשבון.'))return;const uid=await CLOUD.signOut();
     if(!CLOUD.pending())await new Promise(r=>{const q=indexedDB.deleteDatabase('my-closet-'+uid);q.onsuccess=q.onerror=q.onblocked=()=>r()});
     localStorage.setItem('closet-guest','1');location.hash='';location.reload()}
@@ -143,7 +143,7 @@ async function startCloud(){
     // remembered by Google sign-in on this site: go straight in, without asking again
     const u=await CLOUD.adopt().catch(()=>null);
     if(u){localStorage.removeItem('closet-guest');location.reload();return}
-    if(!localStorage.getItem('closet-guest'))welcome();return
+    return
   }
   try{
     await CLOUD.init();

@@ -546,3 +546,21 @@ test('free pictures: a guest is invited to sign in instead of being sent to past
   assert.match(await a.page.textContent('#banner'), /20 תמונות AI בחינם/);
   await a.ctx.close();
 });
+
+test('home page: a first visit shows what Lookli is, and "peek without an account" opens the closet', async () => {
+  const a = await app({ noUid: true });
+  await a.page.goto(srv.url + '?fresh=1');
+  await a.page.waitForFunction(() => location.hash === '#home', null, { timeout: 6000 });
+  assert.equal(await a.page.$eval('#v-home', e => e.hidden), false);
+  assert.equal(await a.page.$eval('#tabs', e => getComputedStyle(e).display), 'none');
+  assert.equal(await a.page.locator('#v-home [data-login]').count(), 2);
+  await a.page.click('#v-home [data-guest]');
+  await a.page.waitForFunction(() => location.hash === '#closet');
+  assert.equal(await a.page.$eval('#v-closet', e => e.hidden), false);
+  assert.equal(await a.page.evaluate(() => localStorage.getItem('closet-guest')), '1');
+  await a.page.reload();
+  await a.page.waitForTimeout(800);
+  assert.equal(await a.page.evaluate(() => location.hash), '#closet', 'returning guests are not sent to the home page');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

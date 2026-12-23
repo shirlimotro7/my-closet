@@ -5,13 +5,15 @@ const tile=(it,extra='')=>`<span class="tile">${extra}<img data-blob="${esc(it.i
 function wearStats(){const m={};for(const w of S.wear)for(const e of arr(w.entries))for(const id of arr(e.itemIds)){const o=m[id]||={n:0,last:''};o.n++;if(w.id>o.last)o.last=w.id}return m}
 
 /* ======================= routing ======================= */
-const VIEWS=['closet','add','today','stylist','boards','tryon','shop','settings'];
+const VIEWS=['home','closet','add','today','stylist','boards','tryon','shop','settings'];
 function route(){const h=location.hash.slice(1);let v=VIEWS.includes(h)?h:'closet';
-  VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);
+  VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);document.body.classList.toggle('onhome',v==='home');
   $$('#tabs a,.gear').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));
   if(v==='boards'&&!cur)renderBoards();
   scrollTo(0,0)}
 addEventListener('hashchange',route);
+// first visit (no account, never peeked as a guest): the home page tells what Lookli is
+if(!location.hash&&!localStorage.getItem('closet-guest')&&!localStorage.getItem('closet-uid')&&!localStorage.getItem('closet-ui'))history.replaceState(null,'','#home');
 
 /* ======================= closet ======================= */
 $('#fSeason').innerHTML=opts(SEASONS,'כל העונות');$('#fOcc').innerHTML=opts(OCC,'כל האירועים');
@@ -76,7 +78,7 @@ async function processFile(file,asIs=false,want=''){
     const src=await forApi(file,1536);job.thumb(src.canvas);
     if(asIs)return await saveAsIs(file,src,job,null,want);
     step='זיהוי הבגדים';
-    job.status(want?`Gemini מחפש בתמונה: ${want}…`:'Gemini מזהה את הבגדים…');
+    job.status(want?`האתר מחפש בתמונה: ${want}…`:'האתר מזהה את הבגדים…');
     const res=await askJSON(detectPrompt(want),[src]);
     let list=arr(res?.items);
     if(res?.productPhoto===true)return await saveAsIs(file,src,job,list[0]);
@@ -104,7 +106,7 @@ async function saveAsIs(file,src,job,tags=null,name=''){
   await saveItem(it);job.add(it);
   if(tags){job.status('נשמרה כמו שהיא, עם תגיות.','ok');return}
   if(!hasAI()){job.status('נשמרה בארון כמו שהיא.','ok');return}
-  job.status('נשמרה בארון. Gemini מוסיף תגיות…');
+  job.status('נשמרה בארון. האתר מוסיף תגיות…');
   try{it=await autoTag(it,src,name);job.status('נשמרה בארון כמו שהיא, עם תגיות.','ok')}
   catch(e){job.status('נשמרה בארון כמו שהיא. התגיות לא נוספו כרגע, ואפשר להוסיף אותן אחר כך בלחיצה על הפריט.','ok')}
 }
@@ -145,11 +147,11 @@ function openItem(id){
   </div></div>`);
   const vals=n=>$$(`input[name=${n}]:checked`).map(x=>x.value);
   $('#eSave').onclick=async()=>{await saveItem({...it,name:str($('#eName').value.trim()||it.name),category:$('#eCat').value,seasons:vals('es'),occasions:vals('eo'),style:vals('ey'),notes:str($('#eNotes').value,500)});toast('נשמר');closeSheet()};
-  $('#eTag').onclick=async e=>{if(!hasAI()){$('#eNote').textContent=friendly(new ApiErr('NO_KEY'));return}const b=e.currentTarget;b.disabled=true;$('#eNote').textContent='Gemini מוסיף תגיות…';
+  $('#eTag').onclick=async e=>{if(!hasAI()){$('#eNote').textContent=friendly(new ApiErr('NO_KEY'));return}const b=e.currentTarget;b.disabled=true;$('#eNote').textContent='האתר מוסיף תגיות…';
     try{const n=await autoTag(it,null,it.untagged?'':it.name);toast('התגיות נוספו');closeSheet();openItem(n.id)}catch(err){$('#eNote').textContent=friendly(err);b.disabled=false}};
   $('#eWore').onclick=async()=>{await logWear([it.id],it.name);toast('נרשם ביומן של היום');closeSheet()};
   $('#eStyle').onclick=()=>{S.anchor=it.id;closeSheet();location.hash='stylist';renderAnchor()};
-  if($('#eRegen'))$('#eRegen').onclick=async e=>{const b=e.currentTarget;b.disabled=true;$('#eNote').textContent='Gemini יוצר את הצילום מחדש… (בערך חצי דקה)';
+  if($('#eRegen'))$('#eRegen').onclick=async e=>{const b=e.currentTarget;b.disabled=true;$('#eNote').textContent='האתר מכין את הצילום מחדש… (בערך חצי דקה)';
     try{const sb=await dget('blobs',it.src);const src=await forApi(sb,1536);const nb=await genImage(catalogPrompt(it,str($('#eFix').value,300)),[src]);
       const old=[it.img,it.cut];const n={...it,img:await putBlob(nb),cut:await putBlob(await cutWhite(nb))};await saveItem(n);old.forEach(o=>o&&ddel('blobs',o).catch(()=>{}));toast('הצילום עודכן');closeSheet();openItem(n.id)}
     catch(err){$('#eNote').textContent=friendly(err);b.disabled=false}};

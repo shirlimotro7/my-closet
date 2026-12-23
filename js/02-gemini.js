@@ -9,7 +9,7 @@ function friendly(e){const m=String(e?.message||e);
   if(/limit: ?0\b/i.test(m))return'המודל הזה לא כלול במסלול החינמי של החשבון שלך. צריך להפעיל חיוב (Set up billing) ב-Google AI Studio. ('+m.slice(0,90)+')';
   if(/quota|RESOURCE_EXHAUSTED|429/i.test(m))return'Google חסמה זמנית: הגעת למגבלת הבקשות של המסלול החינמי, או שצריך להפעיל חיוב ב-Google AI Studio. נסי שוב בעוד דקה. ('+m.slice(0,90)+')';
   if(/billing/i.test(m))return'Google מבקשת חיוב פעיל (Billing) בפרויקט של המפתח כדי ליצור תמונות. בודקים ב-aistudio.google.com ← API keys שליד הפרויקט כתוב Paid ולא Free. (הודעת Google: '+m.slice(0,160)+')';
-  if(/SAFETY|blocked/i.test(m))return'Gemini חסם את הבקשה הזו. נסי תמונה אחרת.';
+  if(/SAFETY|blocked/i.test(m))return'הבקשה הזו נחסמה. נסי תמונה אחרת.';
   if(/Load failed|Failed to fetch|NetworkError|network connection/i.test(m))return'החיבור ל-Google נקטע באמצע (Load failed). זה קורה כשהאינטרנט חלש, או כשיוצאים מהאתר או נועלים את המסך בזמן שהוא עובד. נסי שוב ותישארי במסך עד שזה מסתיים.';
   if(/NO_KEY/.test(m))return CLOUD.uid?'כדי להמשיך ליצור עם AI, אפשר לחבר מפתח Gemini אישי בהגדרות (יש שם מדריך קצר).':'🎁 מתחברים עם Google ומקבלים 20 תמונות AI בחינם. ההתחברות נמצאת בהגדרות.';
   if(/NO_CREDITS/.test(m))return'נגמרו התמונות החינמיות שלך 💜 אפשר להמשיך עם מפתח Gemini אישי: הגדרות ← מפתח API.';
@@ -83,7 +83,7 @@ async function genImage(prompt,images,aspect='3:4'){
   let c;try{c=await gem(S.settings.mImage||'gemini-2.5-flash-image',body,'image')}
   catch(e){if(/imageConfig|aspect/i.test(e.message)){delete body.generationConfig.imageConfig;c=await gem(S.settings.mImage||'gemini-2.5-flash-image',body,'image')}else throw e}
   const p=arr(c.content?.parts).find(x=>x.inlineData||x.inline_data);
-  if(!p)throw new ApiErr(textOf(c)?('Gemini לא יצר תמונה: '+textOf(c).slice(0,120)):'Gemini לא יצר תמונה.');
+  if(!p)throw new ApiErr(textOf(c)?('לא הצלחנו להכין תמונה: '+textOf(c).slice(0,120)):'לא הצלחנו להכין תמונה. נסי שוב.');
   const d=p.inlineData||p.inline_data;
   S.settings.images++;saveSettings();renderUsage();
   return b64Blob(d.data,d.mimeType||d.mime_type||'image/png');
