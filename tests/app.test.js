@@ -456,3 +456,55 @@ test('a device already signed in with Google goes straight in, without the welco
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('economical / quality picks the image model', async () => {
+  const a = await app();
+  const models = ['gemini-2.5-flash-image', 'gemini-3.1-flash-image', 'gemini-3.1-flash-lite-image', 'gemini-3-pro-image-preview', 'gemini-3-flash']
+    .map(id => ({ name: 'models/' + id, displayName: id, supportedGenerationMethods: ['generateContent'] }));
+  await a.ctx.route(/\/v1beta\/models(\?|$)/, r => r.fulfill({ json: { models } }));
+  await a.open('settings');
+  await seed(a.page, a.dbName, [['kv', 'settings', { key: 'k1' }]]);
+  await a.open('settings');
+  await a.page.waitForFunction(() => document.querySelector('#mImage').options.length > 1);
+  assert.equal(await a.page.inputValue('#mImage'), 'gemini-3.1-flash-image', 'quality by default');
+  assert.equal(await a.page.getAttribute('[data-tier="quality"]', 'aria-pressed'), 'true');
+  await a.page.click('[data-tier="eco"]');
+  assert.equal(await a.page.inputValue('#mImage'), 'gemini-3.1-flash-lite-image');
+  await a.page.waitForTimeout(300);
+  await a.open('settings');
+  await a.page.waitForFunction(() => document.querySelector('#mImage').options.length > 1);
+  assert.equal(await a.page.getAttribute('[data-tier="eco"]', 'aria-pressed'), 'true', 'the choice is remembered');
+  assert.equal(await a.page.inputValue('#mImage'), 'gemini-3.1-flash-lite-image');
+  await a.page.click('[data-tier="quality"]');
+  assert.equal(await a.page.inputValue('#mImage'), 'gemini-3.1-flash-image');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});
+
+test('security: unsafe links and saved HTML from storage are neutralized', async () => {
+  const a = await app();
+  await a.open('closet');
+  const evil = '<img src="x" onerror="window.__pwned=1"><a href="javascript:window.__pwned=2" class="bad">x</a><img src="https://ok.example/p.jpg" onerror="this.remove()"><script>window.__pwned=3</script>';
+  await seed(a.page, a.dbName, [
+    ['kv', 'wishlist', [{ id: 'w1', title: 'Dress', url: 'javascript:window.__pwned=4', image: 'javascript:1', store: 'X', at: 1 }]],
+    ['kv', 'tryons', [{ id: 'r1', img: 'b1', saved: true, at: 1 }]],
+    ['kv', 'tryfinds', { r1: { html: evil, store: {} } }],
+  ]);
+  await a.page.evaluate(h => localStorage.setItem('closet-ui', JSON.stringify({ at: Date.now(), hash: '#stylist', out: { html: h, keys: {} } })), evil);
+  await a.open('');
+  await a.page.waitForTimeout(600);
+  assert.equal(await a.page.locator('#out a.bad[href^="javascript"]').count(), 0, 'stylist restore is cleaned');
+  await a.open('shop');
+  const hrefs = await a.page.$$eval('.witem a', l => l.map(x => x.getAttribute('href')));
+  assert.ok(hrefs.length && hrefs.every(h => !/^javascript/i.test(h)), 'wishlist has no javascript: links ' + hrefs);
+  await a.open('tryon');
+  await a.page.evaluate(() => openLook('r1'));
+  await a.page.waitForTimeout(500);
+  assert.ok(await a.page.locator('.tfound').count() > 0, 'saved results shown');
+  const kept = await a.page.evaluate(() => [...document.querySelectorAll('.tfound img')].map(i => i.getAttribute('onerror')));
+  assert.ok(kept.every(v => v === null || v === 'this.remove()'), 'only the app\'s own onerror is kept');
+  assert.equal(await a.page.evaluate(() => window.__pwned), undefined, 'no injected code ran');
+  const intent = await a.page.evaluate(() => { const u = amzAppUrl('https://www.amazon.com/dp/X#Intent;S.x=1;end'); return u; });
+  assert.ok(!/dp\/X#Intent;S\.x/.test(intent), 'amazon path cannot inject intent parameters');
+  await a.ctx.close();
+});

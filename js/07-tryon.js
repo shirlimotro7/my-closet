@@ -20,7 +20,7 @@ function renderTry(){
   renderAlbum();
   $('#lookBox').innerHTML=T.look?`<img src="${T.look.url}" alt="תמונת הלוק">`:'';
   for(const f of Object.values(T.finds))Object.assign(foundStore,f.store||{});
-  if(T.lookFound){Object.assign(foundStore,T.lookFound.store);if(!$('#lookFound').childElementCount)$('#lookFound').innerHTML=T.lookFound.html}
+  if(T.lookFound){Object.assign(foundStore,T.lookFound.store);if(!$('#lookFound').childElementCount)$('#lookFound').innerHTML=safeHTML(T.lookFound.html)}
   hydrate($('#v-tryon'));
 }
 async function loadPeople(){

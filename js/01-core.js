@@ -36,6 +36,20 @@ const MOBILE=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||(navi
 const ANDROID=/Android/i.test(navigator.userAgent);
 const AMZAPP='<span class="papp" role="button" tabindex="0" data-amzapp>פתיחה באפליקציית אמזון</span>';
 const httpsOnly=u=>/^https:\/\//i.test(u||'')?u:'';
+// saved search results are put back as HTML: keep only safe tags, attributes and links
+const SAFE_ON='this.remove()';
+function safeHTML(h){
+  const t=document.createElement('template');t.innerHTML=String(h||'');
+  t.content.querySelectorAll('script,iframe,frame,object,embed,style,link,meta,base,form,svg,math').forEach(n=>n.remove());
+  t.content.querySelectorAll('*').forEach(el=>[...el.attributes].forEach(a=>{
+    const n=a.name.toLowerCase(),v=a.value.trim();
+    if(n.startsWith('on')){if(!(n==='onerror'&&v===SAFE_ON))el.removeAttribute(a.name);return}
+    if(/^(href|src|srcset|action|formaction|xlink:href|poster|background)$/.test(n)&&!/^(https:|blob:|#)/i.test(v))el.removeAttribute(a.name);
+    if(n==='style'&&/url\s*\(|expression|javascript:/i.test(v))el.removeAttribute(a.name);
+  }));
+  return t.innerHTML;
+}
+const cleanWL=l=>arr(l).filter(w=>w&&typeof w==='object').map(w=>({...w,url:httpsOnly(w.url),image:httpsOnly(w.image)}));
 let tt;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);if(m)tt=setTimeout(()=>t.textContent='',3500)}
 const KEYMSG='כדי להתחיל צריך מפתח של Gemini. <a href="#settings">למדריך הקצר ולהדבקת המפתח</a>.';
 const bannerOff=()=>banner(S.settings.key?'':KEYMSG);

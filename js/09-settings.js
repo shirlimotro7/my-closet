@@ -8,7 +8,7 @@ async function loadModels(){
   const list=await listModels();modelList=list;
   const img=list.filter(m=>/image/i.test(m.id)&&!/imagen|veo/i.test(m.id)),txt=list.filter(m=>/^gemini/.test(m.id)&&!/image|tts|audio|live|embedding|veo|imagen/i.test(m.id));
   if(S.settings.modelsV!==2){S.settings.mImage='';S.settings.mText='';S.settings.modelsV=2}
-  if(!S.settings.mImage||!img.some(m=>m.id===S.settings.mImage))S.settings.mImage=pickModel(img,IMG_PREF)||'gemini-2.5-flash-image';
+  if(!S.settings.mImage||!img.some(m=>m.id===S.settings.mImage))S.settings.mImage=imgPick(img)||'gemini-2.5-flash-image';
   if(!S.settings.mText||!txt.some(m=>m.id===S.settings.mText))S.settings.mText=pickModel(txt,TXT_PREF)||'gemini-flash-latest';
   refreshModelSelects(img,txt);
   await saveSettings();
@@ -27,6 +27,16 @@ $('#keySave').onclick=async e=>{
   await saveSettings();b.disabled=false;
 };
 $('#mImage').addEventListener('change',e=>{S.settings.mImage=e.target.value;saveSettings()});
+/* economical / quality picture model */
+function showTier(){const t=S.settings.imgTier==='eco'?'eco':'quality';document.querySelectorAll('[data-tier]').forEach(b=>{const on=b.dataset.tier===t;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tier]');if(!b)return;
+  S.settings.imgTier=b.dataset.tier;
+  const img=modelList.filter(isImgModel);
+  S.settings.mImage=img.length?imgPick(img):'';
+  if(img.length)refreshModelSelects();
+  saveSettings();showTier();
+  toast(b.dataset.tier==='eco'?'מעכשיו: חסכוני. כל מדידה זולה יותר.':'מעכשיו: איכותי. המודל החדש והמדויק ביותר.');
+});
 $('#mText').addEventListener('change',e=>{S.settings.mText=e.target.value;saveSettings()});
 function renderUsage(){const n=S.settings.images|0;$('#usage').innerHTML=`<div><b>${n}</b><span>תמונות שנוצרו</span></div><div><b>$${(n*.04).toFixed(2)}</b><span>עלות משוערת</span></div><div><b>${S.settings.textCalls|0}</b><span>בקשות טקסט</span></div>`}
 // backup
@@ -66,7 +76,7 @@ function renderAccount(){
   box.hidden=false;
   $('#acctBody').innerHTML=u&&CLOUD.uid?`<div class="who">${u.photoURL?`<img src="${esc(u.photoURL)}" alt="" referrerpolicy="no-referrer">`:''}<div><b>${esc(u.displayName||'')}</b><span class="small muted">${esc(u.email||'')}</span></div></div>
     <p class="small">הארון שלך נשמר בחשבון ומסתנכרן בין המכשירים שלך.${CLOUD.pending()?` ${CLOUD.pending()} שינויים מחכים לחיבור לאינטרנט.`:''}</p>
-    <p class="small">מפתח ה-Gemini לא נשמר בחשבון, רק במכשיר. בכל מכשיר חדש מדביקים אותו שוב.</p>
+    <p class="small">מפתח ה-Gemini נשמר בחשבון שלך, כך שבכל מכשיר שתתחברי ממנו הוא יופיע לבד. רק את יכולה לגשת אליו.</p>
     <div class="row"><button id="syncNow">סנכרון עכשיו</button><button class="danger" id="logout">התנתקות</button></div>`
   :`<p class="small">כרגע הארון נשמר רק במכשיר הזה. כשמתחברים עם Google, הארון נשמר בחשבון שלך ואפשר לפתוח אותו מכל מכשיר.</p>
     <div class="row"><button class="primary gbtn" data-login>התחברות עם Google</button></div>`;

@@ -396,3 +396,11 @@ html.a11y-contrast button.primary,html.a11y-contrast .btn.primary,html.a11y-cont
 html.a11y-contrast a{color:#00e!important}html.a11y-contrast .muted,html.a11y-contrast small{color:#222!important}
 .a11ypanel a{color:#b8126a;font-weight:700;display:inline-flex;min-height:44px;align-items:center}
 html.a11y-contrast .a11ygrid button[aria-pressed=true],html.a11y-contrast button[aria-pressed=true]{background:#000!important;background-image:none!important;color:#fff!important}
+
+/* economical / quality */
+.tierbox{margin:10px 0 4px}
+.tiert{font-weight:700;margin:0 0 6px}
+.tiers{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tiers button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;padding:10px 12px;border-radius:14px;border:2px solid #e6dcf5;background:#fff;color:inherit;font:inherit}
+.tiers button span{font-size:.82em;color:#5b5470}
+.tiers button.on{border-color:#a24bdc;background:#f6efff;box-shadow:0 0 0 3px #a24bdc22}

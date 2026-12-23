@@ -7,7 +7,7 @@ async function readAll(){
   S.profile={...PROFILE0,...(await dget('kv','profile')||{})};
   S.settings={...S.settings,...(await dget('kv','settings')||{})};
   await loadPeople();T.list=arr(await dget('kv','tryons'));T.finds=await dget('kv','tryfinds')||{};
-  WL=arr(await dget('kv','wishlist'));LCATS=arr(await dget('kv','lookcats'));
+  WL=cleanWL(await dget('kv','wishlist'));LCATS=arr(await dget('kv','lookcats'));
   fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();renderWish();markWish();
   // a key that arrived from the account
   if(S.settings.key&&$('#key').value!==S.settings.key){$('#key').value=S.settings.key;$('#keyGuide').open=false;loadModels().catch(()=>{})}
@@ -21,8 +21,9 @@ async function load(){
   $('#keyGuide').open=!S.settings.key;
   if(S.settings.mImage)$('#mImage').innerHTML=`<option>${esc(S.settings.mImage)}</option>`;
   if(S.settings.mText)$('#mText').innerHTML=`<option>${esc(S.settings.mText)}</option>`;
+  showTier();
   await loadPeople();T.list=arr(await dget('kv','tryons'));T.finds=await dget('kv','tryfinds')||{};
-  WL=arr(await dget('kv','wishlist'));LCATS=arr(await dget('kv','lookcats'));
+  WL=cleanWL(await dget('kv','wishlist'));LCATS=arr(await dget('kv','lookcats'));
   fillProfile();renderCloset();renderToday();renderBoards();renderUsage();renderTry();renderWish();markWish();
   if(!S.settings.key){banner(KEYMSG);if(!location.hash)location.hash='settings'}
   else loadModels().catch(()=>{});
@@ -51,7 +52,7 @@ function restoreUI(){
   // an address that names another page wins (e.g. a link straight to the fitting room)
   if(location.hash&&location.hash!==u.hash)return;
   if(u.hash&&u.hash!==location.hash){location.hash=u.hash.slice(1);route()}
-  if(u.out&&u.hash==='#stylist'){Object.assign(foundStore,u.out.keys||{});$('#out').innerHTML=u.out.html;$('#out').querySelectorAll('.findprev img').forEach(i=>i.closest('.findprev').remove());$('#out').querySelectorAll('.cancelbtn').forEach(b=>b.remove());hydrate($('#out'))}
+  if(u.out&&u.hash==='#stylist'){Object.assign(foundStore,u.out.keys||{});$('#out').innerHTML=safeHTML(u.out.html);$('#out').querySelectorAll('.findprev img').forEach(i=>i.closest('.findprev').remove());$('#out').querySelectorAll('.cancelbtn').forEach(b=>b.remove());hydrate($('#out'))}
   if(u.look&&T.list.some(r=>r.id===u.look))openLook(u.look);
   setTimeout(()=>{(document.scrollingElement||document.documentElement).scrollTop=u.y||0;if(u.look){panel.scrollTop=u.py||0;sheet.scrollTop=u.py||0}},120);
 }

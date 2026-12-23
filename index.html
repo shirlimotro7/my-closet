@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#fdfbff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="לוקלי">
@@ -24,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700;800&family=Frank+Ruhl+Libre:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=68">
+<link rel="stylesheet" href="style.css?v=70">
 <script>try{var a=JSON.parse(localStorage.getItem('closet-a11y')||'{}'),c=document.documentElement.classList;if(a.big)c.add('a11y-big'+a.big);['contrast','still','links','font'].forEach(function(k){if(a[k])c.add('a11y-'+k)})}catch(e){}</script>
 </head>
 <body>
@@ -272,7 +274,7 @@
     </div>
     <div class="box">
       <h2>חיבור ל-Gemini</h2>
-      <p class="small">האפליקציה משתמשת במפתח ה-API שלך. המפתח נשמר רק במכשיר הזה ונשלח רק ל-Google.</p>
+      <p class="small">האפליקציה משתמשת במפתח ה-API שלך. המפתח נשמר במכשיר ובחשבון שלך בלבד, ונשלח רק ל-Google.</p>
       <details class="guide" id="keyGuide">
         <summary>איך משיגים מפתח? מדריך ב-4 צעדים</summary>
         <ol class="steps">
@@ -288,14 +290,21 @@
           באותו דף מפתחות לוחצים <b>Set up billing</b> ליד הפרויקט, ומוסיפים כרטיס אשראי. אחרי זה ליד הפרויקט יופיע Paid.
           <div class="row"><a class="btn" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">הפעלת חיוב ↗</a><a class="btn" href="https://aistudio.google.com/usage" target="_blank" rel="noopener">כמה שילמתי? ↗</a></div>
         </div>
-        <p class="note">אל תשלחי את המפתח לאף אחד ואל תדביקי אותו בצ'אטים. הוא נשמר רק במכשיר הזה. אם הוא דלף, מוחקים אותו בדף המפתחות ויוצרים חדש.</p>
+        <p class="note">אל תשלחי את המפתח לאף אחד ואל תדביקי אותו בצ'אטים. הוא נשמר במכשיר ובחשבון שלך בלבד. אם הוא דלף, מוחקים אותו בדף המפתחות ויוצרים חדש.</p>
       </details>
       <label>מפתח API<input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="מדביקים כאן את המפתח (מתחיל ב-AIza)"></label>
       <div class="row"><button id="keyPaste">הדבקה</button><button class="primary" id="keySave">שמירה ובדיקה</button><button id="keyShow">הצגה</button></div>
       <p id="keyMsg" class="small"></p>
+      <div class="tierbox" role="group" aria-labelledby="tierT">
+        <p id="tierT" class="tiert">איכות התמונות והמדידות</p>
+        <div class="tiers">
+          <button type="button" data-tier="eco" aria-pressed="false"><b>💰 חסכוני</b><span>זול בערך פי 2. מתאים לרוב המדידות</span></button>
+          <button type="button" data-tier="quality" aria-pressed="false"><b>✨ איכותי</b><span>המודל החדש והמדויק ביותר</span></button>
+        </div>
+      </div>
       <label>מודל ליצירת צילומי קטלוג<select id="mImage"></select></label>
       <label>מודל לתגיות ולסטייליסטית<select id="mText"></select></label>
-      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 68</p>
+      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 70</p>
     </div>
     <div class="box">
       <h2>שימוש</h2>
@@ -338,17 +347,17 @@
   <p class="small"><a href="legal/accessibility.html">הצהרת נגישות</a></p>
 </div>
 <div class="toast"><span id="toast"></span></div>
-<script src="firebase-config.js?v=68"></script>
-<script src="cloud.js?v=68"></script>
-<script src="js/01-core.js?v=68"></script>
-<script src="js/02-gemini.js?v=68"></script>
-<script src="js/03-closet.js?v=68"></script>
-<script src="js/04-shopping.js?v=68"></script>
-<script src="js/05-stylist.js?v=68"></script>
-<script src="js/06-boards.js?v=68"></script>
-<script src="js/07-tryon.js?v=68"></script>
-<script src="js/08-album.js?v=68"></script>
-<script src="js/09-settings.js?v=68"></script>
-<script src="js/10-main.js?v=68"></script>
+<script src="firebase-config.js?v=70"></script>
+<script src="cloud.js?v=70"></script>
+<script src="js/01-core.js?v=70"></script>
+<script src="js/02-gemini.js?v=70"></script>
+<script src="js/03-closet.js?v=70"></script>
+<script src="js/04-shopping.js?v=70"></script>
+<script src="js/05-stylist.js?v=70"></script>
+<script src="js/06-boards.js?v=70"></script>
+<script src="js/07-tryon.js?v=70"></script>
+<script src="js/08-album.js?v=70"></script>
+<script src="js/09-settings.js?v=70"></script>
+<script src="js/10-main.js?v=70"></script>
 </body>
 </html>

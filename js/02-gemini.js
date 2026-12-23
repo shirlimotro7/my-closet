@@ -22,7 +22,7 @@ async function gem(model,body,kind='text',tries=0){
     retired.add(model);
     const sug=e.message.match(/models\/([\w.-]+)/g)?.map(x=>x.slice(7)).find(x=>x!==model&&!retired.has(x));
     if(!modelList.length)modelList=await listModels().catch(()=>[]);
-    const next=sug||(kind==='image'?pickModel(modelList,IMG_PREF,m=>/image/i.test(m.id)&&!/imagen|veo/i.test(m.id),retired):pickModel(modelList,TXT_PREF,m=>/^gemini/.test(m.id)&&!/image|tts|audio|live|embedding|veo|imagen/i.test(m.id),retired));
+    const next=sug||(kind==='image'?imgPick(modelList,retired):pickModel(modelList,TXT_PREF,m=>/^gemini/.test(m.id)&&!/image|tts|audio|live|embedding|veo|imagen/i.test(m.id),retired));
     if(!next)throw e;
     if(kind==='image')S.settings.mImage=next;else S.settings.mText=next;
     saveSettings();refreshModelSelects();
@@ -70,6 +70,10 @@ async function listModels(){
 }
 const ver=(id,re)=>{const m=id.match(re);return m&&m[1]?m[1].split('.').map(Number):[0]};
 const cmpVer=(a,b)=>{for(let i=0;i<Math.max(a.length,b.length);i++){const d=(b[i]||0)-(a[i]||0);if(d)return d}return 0};
+// image model by the chosen tier: "eco" = the cheapest image model (lite, else 2.5), "quality" = the newest flash image model
+const IMG_ECO=[/^gemini-([\d.]+)-flash-lite-image$/,/^gemini-([\d.]+)-flash-lite-image/,/^gemini-(2\.5)-flash-image$/,/^gemini-(2\.5)-flash-image/];
+const isImgModel=m=>/image/i.test(m.id)&&!/imagen|veo/i.test(m.id);
+const imgPick=(list,skip)=>pickModel(list,S.settings.imgTier==='eco'?[...IMG_ECO,...IMG_PREF]:IMG_PREF,isImgModel,skip);
 const pickModel=(list,prefs,filter=()=>true,skip=new Set())=>{const c=list.filter(x=>filter(x)&&!skip.has(x.id));for(const p of prefs){const ms=c.filter(x=>p.test(x.id)).sort((a,b)=>cmpVer(ver(a.id,p),ver(b.id,p))||(/preview|exp/.test(a.id)?1:0)-(/preview|exp/.test(b.id)?1:0));if(ms.length)return ms[0].id}return c[0]?.id||''};
 const retired=new Set();let modelList=[];
 
