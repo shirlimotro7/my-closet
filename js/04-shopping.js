@@ -155,7 +155,7 @@ Reply with only JSON: {"products":[{"title":"","store":"","price":"","url":"","i
   const isZara=st=>/זארה|zara/i.test(st);
   const otherFav=stores.filter(st=>!isZara(st));
   const favTxt=st=>STORES[st]?`${st} (${STORES[st]})`:st;
-  const INTL=LANG==='en'?`popular online stores (not Amazon: it is searched separately), such as Zara, H&M, Mango, ASOS, Shein, Nordstrom, Zalando, Revolve or Net-a-Porter. Prefer each store's international or US site.`:`international online stores (not Amazon: it is searched separately) that ship to Israel and have NO Israeli store or website, such as ASOS, Shein, Revolve, Nordstrom, Zalando or Net-a-Porter.
+  const INTL=LANG!=='he'?`popular online stores (not Amazon: it is searched separately), such as Zara, H&M, Mango, ASOS, Shein, Nordstrom, Zalando, Revolve or Net-a-Porter. Prefer each store's international or US site.`:`international online stores (not Amazon: it is searched separately) that ship to Israel and have NO Israeli store or website, such as ASOS, Shein, Revolve, Nordstrom, Zalando or Net-a-Porter.
 NEVER include brands that sell in Israel (Zara, H&M, Mango, Pull&Bear, Bershka, Stradivarius, Massimo Dutti, Castro, Fox, Terminal X, Renuar, Golf, American Eagle, Adidas, Nike): those belong to the Israel search, not abroad.`;
   const ilBox=target.querySelector('.pil');
   const mkEl=box=>{const el=document.createElement('div');el.className='ilp';box.append(el);return el};
@@ -236,15 +236,15 @@ The page could not be opened: instead search Google limited to amazon.com ("site
   const cap=(boxes,n)=>{let k=0;boxes.forEach(b=>b&&b.querySelectorAll('.prod:not(.amz)').forEach(a=>{a.classList.toggle('xhide',k++>=n)}))};
   let ilDone=0;
   // outside Israel there is no Israeli search: only Amazon and stores worldwide
-  if(LANG==='en'){ilBox.remove();parts.splice(0,parts.length,...parts.filter(x=>x.region!=='il'))}
+  if(LANG!=='he'){ilBox.remove();parts.splice(0,parts.length,...parts.filter(x=>x.region!=='il'))}
   await run(parts,cx,x=>{if(x.region==='il'){ilDone++;if(ilDone>=2)ilBox.querySelector('.ilwait')?.remove();cap([ilBox],3)}else cap([target.querySelector('.pamz'),target.querySelector('.pintl')],3)});
   cx.done();
   const pm=target.querySelector('.pmore');
   if(!cx.signal.aborted&&pm){const hidden=target.querySelectorAll('.xhide').length;
     pm.innerHTML=`<button class="moreres" data-more>עוד תוצאות מהארץ ומחו״ל${hidden?` (${hidden} מוכנות + חיפוש בכל החנויות)`:' (חיפוש בכל החנויות)'}</button>`;
     target._more=async()=>{target.querySelectorAll('.xhide').forEach(a=>a.classList.remove('xhide'));
-      const c2=cancelable();pm.innerHTML=c2.btn+`<div class="ilwait">${wait(LANG==='en'?'Searching more stores…':'מחפשת בכל החנויות בארץ ובעוד חנויות בחו״ל…')}</div><div class="ilres"></div>`;
-      const list=moreParts(pm.querySelector('.ilres')).filter(x=>LANG!=='en'||x.region!=='il');let n=0;
+      const c2=cancelable();pm.innerHTML=c2.btn+`<div class="ilwait">${wait(LANG!=='he'?'Searching more stores…':'מחפשת בכל החנויות בארץ ובעוד חנויות בחו״ל…')}</div><div class="ilres"></div>`;
+      const list=moreParts(pm.querySelector('.ilres')).filter(x=>LANG==='he'||x.region!=='il');let n=0;
       await run(list,c2,()=>{n++;const w=pm.querySelector('.ilwait p');if(w)w.textContent=`מחפשת בכל החנויות… (${n} מתוך ${list.length} חיפושים הסתיימו)`});
       c2.done();pm.querySelector('.ilwait')?.remove();
       if(!pm.querySelector('.prod'))pm.insertAdjacentHTML('beforeend','<p class="small muted">לא נמצאו תוצאות נוספות.</p>');

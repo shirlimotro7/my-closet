@@ -45,8 +45,8 @@ function setFree(c){
 }
 // in English the prompts ask for English, while list values (categories etc.) stay as the app stores them
 function inLang(body){
-  if(LANG!=='en'||body.__en)return body;
-  const c=arr(body.contents).map(m=>({...m,parts:arr(m.parts).map(p=>p.text?{...p,text:p.text.replace(/\bHebrew\b/g,'English').replace(/ that ship to Israel/g,' that ship internationally').replace(/"ships to Israel"/g,'"ships internationally"')+'\nLANGUAGE: write every free-text field (names, titles, descriptions, reasons, tips, summaries) in English. Any value that must come from a list given above (category, styles, seasons, occasions) is copied exactly as written in that list, even when it is in Hebrew.'}:p)}));
+  if(LANG==='he'||body.__en)return body;const LN=LANG==='hi'?'Hindi (Devanagari script)':'English';
+  const c=arr(body.contents).map(m=>({...m,parts:arr(m.parts).map(p=>p.text?{...p,text:p.text.replace(/\bHebrew\b/g,LN).replace(/ that ship to Israel/g,' that ship internationally').replace(/"ships to Israel"/g,'"ships internationally"')+'\nLANGUAGE: write every free-text field (names, titles, descriptions, reasons, tips, summaries) in '+LN+'. Any value that must come from a list given above (category, styles, seasons, occasions) is copied exactly as written in that list, even when it is in Hebrew.'}:p)}));
   return{...body,contents:c,__en:1};
 }
 async function gem(model,body,kind='text',tries=0){

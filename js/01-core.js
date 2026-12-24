@@ -14,7 +14,7 @@ const DEFAULT_RULES=trLines(`1. לוק שלם הוא שמלה או אוברול,
 6. אקססוריז: אחד או שניים בכל לוק, לא יותר.
 7. שלוש הצעות שונות: אחת בטוחה, אחת מעניינת ואחת נועזת.
 8. ממליצים לקנות פריט רק כשהוא באמת משלים או משדרג את הלוק.`);
-const PROFILE0={style:'',stores:LANG==='en'?'Zara, H&M, Mango, ASOS':'זארה, פול אנד בר, טרמינל איקס',budget:'',rules:DEFAULT_RULES,city:''};
+const PROFILE0={style:'',stores:LANG==='hi'?'Myntra, Ajio, Zara, H&M':LANG==='en'?'Zara, H&M, Mango, ASOS':'זארה, פול אנד בר, טרמינל איקס',budget:'',rules:DEFAULT_RULES,city:''};
 // newest version first; "preview" builds only when nothing stable exists
 const IMG_PREF=[/^gemini-([\d.]+)-flash-image$/,/^gemini-([\d.]+)-flash-image/,/^gemini-([\d.]+)-.*image/];
 const TXT_PREF=[/^gemini-([\d.]+)-flash$/,/^gemini-([\d.]+)-flash-lite$/,/^gemini-([\d.]+)-flash/,/^gemini-flash-latest$/,/^gemini-([\d.]+)/];
@@ -30,7 +30,7 @@ const str=(v,n=80)=>String(v??'').slice(0,n);
 const arr=v=>Array.isArray(v)?v:[];
 const pad=n=>String(n).padStart(2,'0');
 const today=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const heDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(LANG==='en'?'en-US':'he-IL',{weekday:'long',day:'numeric',month:'long'})};
+const heDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(LANG==='hi'?'hi-IN':LANG==='en'?'en-US':'he-IL',{weekday:'long',day:'numeric',month:'long'})};
 const daysSince=s=>{if(!s)return Infinity;const[y,m,d]=s.split('-').map(Number);return Math.floor((Date.now()-new Date(y,m-1,d))/864e5)};
 const MOBILE=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&matchMedia('(pointer:coarse)').matches);
 const ANDROID=/Android/i.test(navigator.userAgent);

@@ -680,3 +680,23 @@ test('usage events are anonymous: the feature name only, never names, photos or 
   assert.ok(!/מעיל סודי|טקסט פרטי|itm00001|data:image/.test(all), 'no content in the events');
   assert.deepEqual(a.errors, []);
 });
+
+test('language: Hindi in India, with English for anything not yet translated, and no Hebrew', async () => {
+  const a = await app({ lang: 'auto', timezoneId: 'Asia/Kolkata', locale: 'en-IN' });
+  await a.open('home');
+  assert.equal(await a.page.evaluate(() => [window.LANG, document.documentElement.lang, document.documentElement.dir].join()), 'hi,hi,ltr');
+  assert.match(await a.page.textContent('#v-home'), /[\u0900-\u097F]/, 'Hindi text on the home page');
+  for (const tab of ['home', 'closet', 'add', 'today', 'stylist', 'tryon', 'settings']) {
+    await a.open(tab);
+    const left = await a.page.evaluate(() => { const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) if (/[\u0590-\u05FF]/.test(n.nodeValue) && !n.parentElement.closest('[translate=no],script,style,textarea')) out.push(n.nodeValue.trim());
+      document.querySelectorAll('[placeholder],[aria-label],[title],[alt]').forEach(e => ['placeholder', 'aria-label', 'title', 'alt'].forEach(k => { const v = e.getAttribute(k); if (v && /[\u0590-\u05FF]/.test(v)) out.push(k + ': ' + v); }));
+      return out; });
+    assert.deepEqual(left, [], 'no Hebrew left on ' + tab);
+  }
+  assert.equal(await a.page.getAttribute('[data-lang="hi"]', 'aria-pressed'), 'true');
+  await a.page.click('[data-lang="en"]');
+  await a.page.waitForFunction(() => window.LANG === 'en');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

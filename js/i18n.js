@@ -1,26 +1,28 @@
 'use strict';
-/* Language: Hebrew in Israel, English everywhere else. The app is written in Hebrew;
+/* Language: Hebrew in Israel, Hindi in India, English everywhere else. The app is written in Hebrew;
    in English every Hebrew text that reaches the page (HTML, messages, dialogs) is swapped
-   for its translation from js/i18n-en.js as it appears. Nothing is sent anywhere to decide:
+   for its translation (js/i18n-en.js, js/i18n-hi.js; Hindi falls back to English) as it appears. Nothing is sent anywhere to decide:
    the choice comes from the browser's time zone and languages, or the visitor's own pick. */
 (function(){
   let pick=null;
-  try{const q=new URLSearchParams(location.search).get('lang');if(q==='he'||q==='en'){pick=q;localStorage.setItem('lookli-lang',q)}else pick=localStorage.getItem('lookli-lang')}catch(e){}
-  if(pick!=='he'&&pick!=='en'){
+  try{const q=new URLSearchParams(location.search).get('lang');if(q==='he'||q==='en'||q==='hi'){pick=q;localStorage.setItem('lookli-lang',q)}else pick=localStorage.getItem('lookli-lang')}catch(e){}
+  if(pick!=='he'&&pick!=='en'&&pick!=='hi'){
     let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
     const langs=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||''];
-    pick=/^Asia\/(Jerusalem|Tel_Aviv)$/.test(tz)||langs.some(l=>/^(he|iw)\b/i.test(l))?'he':'en';
+    pick=/^Asia\/(Jerusalem|Tel_Aviv)$/.test(tz)||langs.some(l=>/^(he|iw)\b/i.test(l))?'he':/^Asia\/(Kolkata|Calcutta)$/.test(tz)||langs.some(l=>/^hi\b/i.test(l))?'hi':'en';
   }
   window.LANG=pick;
-  if(pick==='en'){
-    const h=document.documentElement;h.lang='en';h.dir='ltr';h.classList.add('i18n-wait');
+  if(pick!=='he'){
+    const h=document.documentElement;h.lang=pick;h.dir='ltr';h.classList.add('i18n-wait');
     const st=document.createElement('style');st.textContent='html.i18n-wait body{visibility:hidden}';document.head.appendChild(st);
   }
 })();
 const HE_RX=/[\u0590-\u05FF]/;
 const I18N={exact:new Map(),pats:[]};
 const rxEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-function i18nLoad(dict){
+// English loads always (Hindi falls back to it); Hindi only when it is the language
+function i18nLoad(dict,l='en'){
+  if(l!=='en'&&l!==window.LANG)return;
   for(const[k,v]of Object.entries(dict)){
     if(/\{\d+\}/.test(k)){const order=[];const re=k.split(/(\{\d+\})/).map(p=>{const m=p.match(/^\{(\d+)\}$/);if(m){order.push(+m[1]);return'([\\s\\S]+?)'}return rxEsc(p)}).join('');
       I18N.pats.push({re:new RegExp('^'+re+'$'),order,v,len:k.replace(/\{\d+\}/g,'').length})}
@@ -28,9 +30,9 @@ function i18nLoad(dict){
   }
   I18N.pats.sort((a,b)=>b.len-a.len);
 }
-// a Hebrew text -> English (unchanged in Hebrew, or when there is no translation)
+// a Hebrew text -> the visitor's language (unchanged in Hebrew, or when there is no translation)
 function tr(s){
-  if(window.LANG!=='en'||s==null)return s;s=String(s);if(!HE_RX.test(s))return s;
+  if(window.LANG==='he'||s==null)return s;s=String(s);if(!HE_RX.test(s))return s;
   const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),core=m[2].replace(/\s+/g,' ');
   let v=I18N.exact.get(core);
   if(v==null)for(const p of I18N.pats){const r=core.match(p.re);if(r){v=p.v.replace(/\{(\d+)\}/g,(_,i)=>tr(r[p.order.indexOf(+i)+1]));break}}
@@ -39,9 +41,9 @@ function tr(s){
   return m[1]+v+m[3];
 }
 // rules text keeps its numbered lines
-const trLines=s=>window.LANG==='en'?tr(s).replace(/ (?=\d+\. )/g,'\n'):s;
+const trLines=s=>window.LANG!=='he'?tr(s).replace(/ (?=\d+\. )/g,'\n'):s;
 (function(){
-  if(window.LANG!=='en')return;
+  if(window.LANG==='he')return;
   const ATTRS=['placeholder','title','aria-label','alt'];
   // never what people type (text boxes) or what is marked not to translate; a text box's hint is translated
   const skip=el=>el&&el.closest&&el.closest('[translate="no"],script,style');
@@ -58,7 +60,9 @@ const trLines=s=>window.LANG==='en'?tr(s).replace(/ (?=\d+\. )/g,'\n'):s;
     const w=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeType===1?(/^(SCRIPT|STYLE)$/.test(n.tagName)||n.getAttribute('translate')==='no'?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT):(typed(n)?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT)});
     for(let n=w.nextNode();n;n=w.nextNode()){if(n.nodeType===1)el1(n);else if(HE_RX.test(n.nodeValue)){const t=tr(n.nodeValue);if(t!==n.nodeValue)n.nodeValue=t}}
   }
+  let started=false;
   window.i18nStart=()=>{
+    if(started)return;started=true;
     const mo=new MutationObserver(rs=>{for(const r of rs){if(r.type==='childList')r.addedNodes.forEach(walk);else if(r.type==='characterData')walk(r.target);else if(!skip(r.target))el1(r.target)}});
     mo.observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTRS});
     const done=()=>{walk(document.body);document.title=tr(document.title);document.documentElement.classList.remove('i18n-wait')};
