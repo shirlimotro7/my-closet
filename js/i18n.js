@@ -24,8 +24,8 @@ const rxEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function i18nLoad(dict,l='en'){
   if(l!=='en'&&l!==window.LANG)return;
   for(const[k,v]of Object.entries(dict)){
-    if(/\{\d+\}/.test(k)){const order=[];const re=k.split(/(\{\d+\})/).map(p=>{const m=p.match(/^\{(\d+)\}$/);if(m){order.push(+m[1]);return'([\\s\\S]+?)'}return rxEsc(p)}).join('');
-      I18N.pats.push({re:new RegExp('^'+re+'$'),order,v,len:k.replace(/\{\d+\}/g,'').length})}
+    if(/\{\d+\}/.test(k)){const old=I18N.pats.findIndex(x=>x.k===k);if(old>=0)I18N.pats.splice(old,1);const order=[];const re=k.split(/(\{\d+\})/).map(p=>{const m=p.match(/^\{(\d+)\}$/);if(m){order.push(+m[1]);return'([\\s\\S]+?)'}return rxEsc(p)}).join('');
+      I18N.pats.push({k,re:new RegExp('^'+re+'$'),order,v,len:k.replace(/\{\d+\}/g,'').length})}
     else I18N.exact.set(k,v);
   }
   I18N.pats.sort((a,b)=>b.len-a.len);

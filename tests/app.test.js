@@ -695,6 +695,7 @@ test('language: Hindi in India, with English for anything not yet translated, an
     assert.deepEqual(left, [], 'no Hebrew left on ' + tab);
   }
   assert.equal(await a.page.getAttribute('[data-lang="hi"]', 'aria-pressed'), 'true');
+  assert.doesNotMatch(await a.page.textContent('#v-settings'), /Version \d/, 'patterns with numbers are in Hindi too');
   await a.page.click('[data-lang="en"]');
   await a.page.waitForFunction(() => window.LANG === 'en');
   assert.deepEqual(a.errors, []);
