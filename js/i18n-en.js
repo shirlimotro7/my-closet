@@ -686,5 +686,5 @@ i18nLoad({"חולצה":"Shirt",
 "🎁 20 תמונות AI במתנה":"🎁 20 free AI images",
 "הארון שלך מוכן. עוד רגע נכנסים…":"Your closet is ready. Taking you in…",
 "לארון שלי":"To my closet"});
-i18nLoad({"העיר שלך":"Your city"});
+i18nLoad({"העיר שלך":"Your city","מה זו סטייליסטית AI, ואיך היא עובדת בלוקלי?":"What is an AI stylist, and how does it work in Lookli?","לוקלי – סטייליסטית AI וארון דיגיטלי בחינם | Lookli":"Lookli – free AI stylist and digital closet"});
 if(window.i18nStart)i18nStart();
