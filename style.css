@@ -436,3 +436,16 @@ body.onhome #tabs,body.onhome .hangers,body.onhome #bannerWrap{display:none!impo
 .stat80{display:flex;gap:18px;align-items:center;background:var(--paper);border-radius:var(--r);box-shadow:var(--shadow);padding:20px 24px}
 .stat80 b{font-family:Rubik,system-ui,sans-serif;font-size:clamp(44px,9vw,64px);font-weight:900;line-height:1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;flex:none}
 .stat80 p{font-size:clamp(16px,2.4vw,19px);font-weight:600}
+
+/* trip planner */
+.todaycol{display:grid;gap:22px;align-content:start}
+.tripstop{display:grid;grid-template-columns:1.3fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:10px}
+.tripstop label{font-size:13px}
+.tripstop input{min-width:0}
+.tripx{width:38px;height:42px;padding:0;border-radius:12px}
+@media(max-width:520px){.tripstop{grid-template-columns:1fr 1fr auto}.tripstop label:first-child{grid-column:1/-1}}
+#tripBox>button,#tripBox>label{margin-top:8px}
+#tripOut{display:grid;gap:16px;margin-top:14px}
+.tripsum{background:linear-gradient(135deg,#fff0f8,#eef9ff);border:1px solid var(--line);border-radius:18px;padding:14px;display:grid;gap:10px}
+.tripday h3{margin:4px 0 2px;font-size:17px}
+.tripday .look{grid-template-columns:minmax(0,1fr)}

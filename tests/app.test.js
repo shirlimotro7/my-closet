@@ -564,3 +564,42 @@ test('home page: a first visit shows what Lookli is, and "peek without an accoun
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('holiday planner: weather for every city and day, one look per day, a packing list', async () => {
+  const a = await app();
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY, ['blobs', 'garm0001x', blob(img.resultB64, 'image/png')], ['blobs', 'garm0002x', blob(img.resultB64, 'image/png')],
+    ['items', 'itm00001', item('itm00001', 'garm0001x', { name: 'ג׳ינס' })], ['items', 'itm00002', item('itm00002', 'garm0002x', { name: 'חולצה לבנה' })]]);
+  const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const asked = [];
+  await a.page.route(/geocoding-api\.open-meteo\.com/, r => { const n = new URL(r.request().url()).searchParams.get('name'); r.fulfill({ json: { results: [{ name: n, latitude: n === 'מלאגה' ? 36.7 : 40.4, longitude: -4 }] } }); });
+  await a.page.route(/(api|archive-api)\.open-meteo\.com\/v1\/(forecast|archive)/, r => { const u = new URL(r.request().url()); asked.push(u.hostname);
+    const s = u.searchParams.get('start_date'), e = u.searchParams.get('end_date'), time = [];
+    for (let d = new Date(s + 'T12:00:00'); d <= new Date(e + 'T12:00:00'); d.setDate(d.getDate() + 1)) time.push(d.toISOString().slice(0, 10));
+    const hot = u.searchParams.get('latitude') === '36.7';
+    r.fulfill({ json: { daily: { time, temperature_2m_max: time.map(() => hot ? 24 : 15), temperature_2m_min: time.map(() => hot ? 16 : 6), weather_code: time.map(() => hot ? 0 : 61), precipitation_probability_max: time.map(() => hot ? 5 : 70) } } }); });
+  let prompt = '';
+  await a.page.route('https://generativelanguage.googleapis.com/**', r => { const t = r.request().postDataJSON()?.contents?.[0]?.parts?.at(-1)?.text || '';
+    if (!/TRIP PLAN/.test(t)) return r.fallback();
+    prompt = t; const n = [...t.matchAll(/^(\d+) \| \d{4}-/gm)].length;
+    r.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ summary: 'חם במלאגה וגשום במדריד', days: Array.from({ length: n }, (_, k) => ({ day: k + 1, title: 'לוק ' + (k + 1), itemIds: ['itm00001', 'itm00002'], why: 'מתאים', tip: '', missing: null })) }) }] } }] } }); });
+  await a.open('today');
+  await a.page.fill('#tripStops [data-tf=city]', 'מלאגה');
+  await a.page.fill('#tripStops [data-tf=from]', day(1));
+  await a.page.fill('#tripStops [data-tf=to]', day(2));
+  await a.page.click('#tripAdd');
+  assert.equal(await a.page.inputValue('#tripStops .tripstop:nth-child(2) [data-tf=from]'), day(2), 'the next city starts where the last one ended');
+  await a.page.fill('#tripStops .tripstop:nth-child(2) [data-tf=city]', 'מדריד');
+  await a.page.fill('#tripStops .tripstop:nth-child(2) [data-tf=to]', day(20));
+  await a.page.click('#tripGo');
+  await a.page.waitForSelector('.tripday .look', { timeout: 15000 });
+  assert.equal(await a.page.locator('.tripday').count(), 20, 'one day each, the shared travel day once');
+  assert.match(prompt, /מלאגה -> מדריד \(travel day\)/);
+  assert.match(prompt, /typical for the season/, 'days past the forecast use last year');
+  assert.ok(asked.includes('archive-api.open-meteo.com') && asked.includes('api.open-meteo.com'));
+  assert.match(await a.page.locator('.tripday').first().textContent(), /מלאגה[\s\S]*16°–24°/);
+  assert.match(await a.page.textContent('.tripsum'), /רשימת אריזה · 2 פריטים/);
+  await a.open('today');
+  assert.equal(await a.page.inputValue('#tripStops .tripstop:nth-child(2) [data-tf=city]'), 'מדריד', 'the plan is remembered');
+  assert.deepEqual(a.errors, []);
+});

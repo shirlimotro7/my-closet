@@ -132,7 +132,7 @@ Reply with only JSON: {"product":{"name":"","category":""},"verdict":"buy","reas
   ${sim.length?`<div><b>דומה למה שכבר יש לך:</b><div class="strip" style="margin-top:8px">${sim.map(i=>`<button class="card" data-item="${esc(i.id)}">${tile(i)}<small>${esc(i.name)}</small></button>`).join('')}</div></div>`:''}</div>
   ${looks.length?`<h2>לוקים עם הבגד החדש</h2>`+looksHTML('buy',looks):''}`});
 // profile
-function fillProfile(){$('#pStyle').value=P().style||'';$('#pStores').value=P().stores||'';$('#pBudget').value=P().budget||'';$('#pRules').value=P().rules||DEFAULT_RULES;$('#dCity').value=P().city||''}
+function fillProfile(){$('#pStyle').value=P().style||'';$('#pStores').value=P().stores||'';$('#pBudget').value=P().budget||'';$('#pRules').value=P().rules||DEFAULT_RULES;$('#dCity').value=P().city||'';renderTrip()}
 $('#pSave').onclick=async()=>{S.profile={...S.profile,style:str($('#pStyle').value,1500),stores:str($('#pStores').value,300),budget:str($('#pBudget').value,60),rules:str($('#pRules').value,4000)||DEFAULT_RULES};await dput('kv','profile',S.profile);toast('נשמר')};
 $('#pReset').onclick=()=>{$('#pRules').value=DEFAULT_RULES};
 
@@ -161,3 +161,87 @@ $('#daily').onclick=async e=>{
   }catch(err){$('#dailyLooks').innerHTML=`<div class="box"><p>${esc(err instanceof ApiErr&&!/NO_KEY/.test(err.message)&&/[א-ת]/.test(err.message)?err.message:friendly(err))}</p></div>`}
   b.disabled=false;
 };
+
+/* ======================= trip: a look for every day of a holiday ======================= */
+const WD=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return today(d)};
+const wIcon=c=>c==null?'🌤️':c<=1?'☀️':c<=3?'⛅':c<=48?'🌫️':c<=67||(c>=80&&c<=82)?'🌧️':c<=77||(c>=85&&c<=86)?'❄️':'⛈️';
+const tripRows=()=>{const t=arr(P().trip);return t.length?t:[{city:'',from:'',to:''}]};
+function renderTrip(){
+  $('#tripStops').innerHTML=tripRows().map((s,k)=>`<div class="tripstop">
+  <label>עיר<input data-tf="city" value="${esc(s.city)}" placeholder="${k?'מדריד':'מלאגה'}" maxlength="60"></label>
+  <label>מתאריך<input type="date" data-tf="from" value="${esc(s.from)}"></label>
+  <label>עד<input type="date" data-tf="to" value="${esc(s.to)}"></label>
+  ${k?`<button type="button" class="tripx" data-tx="${k}" aria-label="הסרת העיר">×</button>`:''}</div>`).join('');
+}
+const readTrip=()=>$$('#tripStops .tripstop').map(r=>{const v=f=>r.querySelector(`[data-tf=${f}]`).value.trim();return{city:str(v('city'),60),from:v('from'),to:v('to')}});
+const saveTrip=()=>{S.profile.trip=readTrip();dput('kv','profile',S.profile)};
+$('#tripStops').addEventListener('change',saveTrip);
+$('#tripStops').addEventListener('click',e=>{const x=e.target.closest('[data-tx]');if(!x)return;const t=readTrip();t.splice(+x.dataset.tx,1);S.profile.trip=t;dput('kv','profile',S.profile);renderTrip()});
+$('#tripAdd').onclick=()=>{const t=readTrip(),last=t.at(-1);t.push({city:'',from:last?.to||'',to:''});S.profile.trip=t;dput('kv','profile',S.profile);renderTrip();$$('#tripStops [data-tf=city]').at(-1).focus()};
+async function geo(city){
+  const g=await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=he&name=${encodeURIComponent(city)}`).then(r=>r.json());
+  const p=g?.results?.[0];if(!p)throw new ApiErr(`לא מצאתי את העיר "${city}". נסי לכתוב אותה אחרת, למשל באנגלית.`);return p;
+}
+// the forecast reaches about 16 days ahead; later days get last year's weather on the same dates
+async function tripWeather(p,from,to){
+  const out={},lim=addDays(today(),15),D='temperature_2m_max,temperature_2m_min,weather_code';
+  const at=`latitude=${p.latitude}&longitude=${p.longitude}&timezone=auto`;
+  const keep=(d,shift,typical)=>arr(d?.time).forEach((t,i)=>{const hi=d.temperature_2m_max?.[i],lo=d.temperature_2m_min?.[i];if(hi==null||lo==null)return;
+    out[shift?t.replace(/^\d{4}/,y=>+y+1):t]={hi:Math.round(hi),lo:Math.round(lo),code:d.weather_code?.[i],rain:d.precipitation_probability_max?.[i],mm:d.precipitation_sum?.[i],typical}});
+  if(from<=lim){const f=await fetch(`https://api.open-meteo.com/v1/forecast?${at}&daily=${D},precipitation_probability_max&start_date=${from}&end_date=${to<lim?to:lim}`).then(r=>r.json()).catch(()=>null);keep(f?.daily,false,false)}
+  if(to>lim){const a=from>lim?from:addDays(lim,1),ly=s=>s.replace(/^\d{4}/,y=>y-1);
+    const f=await fetch(`https://archive-api.open-meteo.com/v1/archive?${at}&daily=${D},precipitation_sum&start_date=${ly(a)}&end_date=${ly(to)}`).then(r=>r.json()).catch(()=>null);keep(f?.daily,true,true)}
+  return out;
+}
+const wText=w=>w?`${WMO[w.code]||''}, ${w.lo}-${w.hi}°C${w.rain!=null?`, ${w.rain}% chance of rain`:w.mm!=null?`, ${w.mm>1?'rain likely':'mostly dry'}`:''}${w.typical?' (typical for the season, from last year)':''}`:'unknown';
+let tripLooks=[];
+$('#tripGo').onclick=async e=>{
+  const stops=readTrip().filter(s=>s.city||s.from||s.to);
+  if(!stops.length){toast('כתבי לאן את טסה ומתי');$('#tripStops [data-tf=city]')?.focus();return}
+  for(const s of stops){if(!s.city){toast('חסרה עיר באחת השורות');return}if(!s.from){toast(`חסר תאריך ל${s.city}`);return}if(!s.to)s.to=s.from;if(s.to<s.from){toast(`בעיר ${s.city} תאריך הסיום לפני ההתחלה`);return}}
+  if(stops.some(s=>s.to<today())){toast('אחד התאריכים כבר עבר');return}
+  if(!needItems())return;
+  saveTrip();
+  const b=e.currentTarget;b.disabled=true;const out=$('#tripOut');
+  out.innerHTML=busy('בודקת את מזג האוויר בכל עיר…');
+  try{
+    const days={};
+    for(const s of stops){
+      const p=await geo(s.city),from=s.from<today()?today():s.from,w=await tripWeather(p,from,s.to);
+      for(let d=from;d<=s.to;d=addDays(d,1)){const x=days[d]||(days[d]={date:d,places:[]});x.places.push(p.name||s.city);x.w=w[d]||x.w}
+    }
+    const list=Object.values(days).sort((a,b)=>a.date<b.date?-1:1);
+    if(list.length>21)throw new ApiErr('אפשר לתכנן עד 21 ימים בכל פעם.');
+    out.innerHTML=busy(`הסטייליסטית מתאימה לוק לכל אחד מ-${list.length} הימים…`);
+    const plan=list.map((d,k)=>`${k+1} | ${d.date} | ${WD[new Date(d.date+'T12:00:00').getDay()]} | ${d.places.join(' -> ')}${d.places.length>1?' (travel day)':''} | ${wText(d.w)}`).join('\n');
+    const r=await askJSON(`You are a personal stylist planning outfits for the client's trip, working only with the client's own wardrobe.
+${skill()}
+TRIP PLAN (day | date | weekday | place | weather):
+${plan}
+Client's notes about the trip: ${str($('#tripNotes').value.trim(),300)||'none'}
+WARDROBE (id | name | category | colors | style | seasons | occasions):
+${wardrobeText()}
+
+Plan exactly one outfit for each day (${list.length} days), using ONLY ids from the wardrobe list. Dress for that day's weather and place.
+Pack light: re-use versatile pieces (bottoms, outerwear, shoes, bags) across days so the whole trip fits in a small suitcase, but do not repeat the exact same outfit on consecutive days. Travel days should be comfortable.
+If an important piece for this trip is missing from the wardrobe (for example a rain jacket for rainy days, or swimwear for the beach), describe it in "missing" on the first day that needs it; otherwise null.
+summary: 2 sentences about the trip's weather and the packing approach. Write all text in Hebrew, warm and concise. title: short. why: one sentence tied to that day's weather. tip: one short tip or "".
+Reply with only JSON: {"summary":"","days":[{"day":1,"title":"","itemIds":[""],"why":"","tip":"","missing":null}]}`,[],{temperature:.7});
+    const got=arr(r?.days);
+    tripLooks=list.map((d,k)=>({...d,look:cleanLooks({looks:[got.find(x=>+x?.day===k+1)||got[k]]})[0]||null}));
+    const pack=[...new Set(tripLooks.flatMap(t=>t.look?t.look.items:[]))];
+    out.innerHTML=`<div class="tripsum"><p>${esc(str(r?.summary,500))}</p>
+    ${pack.length?`<h3 class="sub">רשימת אריזה · ${pack.length} פריטים</h3><div class="strip">${pack.map(i=>`<button class="card" data-item="${esc(i.id)}">${tile(i)}<small>${esc(i.name)}</small></button>`).join('')}</div><button id="tripCopy" type="button">העתקת רשימת האריזה</button>`:''}</div>`
+    +tripLooks.map((t,k)=>{const w=t.w,dd=new Date(t.date+'T12:00:00');
+      return`<div class="tripday"><h3>יום ${WD[dd.getDay()]} · ${dd.getDate()}.${dd.getMonth()+1} · ${esc(t.places.join(' ← '))}</h3>
+      <p class="small muted">${w?`${wIcon(w.code)} ${esc(WMO[w.code]||'')} · <span dir="ltr">${w.lo}°–${w.hi}°</span>${w.rain!=null?` · סיכוי לגשם ${num(w.rain)}%`:''}${w.typical?' · לפי מזג האוויר בתאריך הזה בשנה שעברה':''}`:'אין נתוני מזג אוויר ליום הזה'}</p>
+      ${t.look?looksHTML('trip'+k,[t.look]):'<p class="small">לא הצלחתי להרכיב לוק ליום הזה.</p>'}</div>`}).join('');
+    hydrate(out);
+  }catch(err){out.innerHTML=`<p class="small">${esc(err instanceof ApiErr&&/[א-ת]/.test(err.message)&&!/NO_KEY/.test(err.message)?err.message:friendly(err))}</p>`}
+  b.disabled=false;
+};
+$('#tripOut').addEventListener('click',e=>{if(!e.target.closest('#tripCopy'))return;
+  const items=[...new Set(tripLooks.flatMap(t=>t.look?t.look.items:[]))];
+  const text='🧳 רשימת אריזה\n'+items.map(i=>'☐ '+i.name).join('\n');
+  navigator.clipboard?.writeText(text).then(()=>toast('הרשימה הועתקה'),()=>toast('לא הצלחתי להעתיק'))});
