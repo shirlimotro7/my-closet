@@ -479,7 +479,7 @@ body.onhome #tabs,body.onhome .hangers,body.onhome #bannerWrap{display:none!impo
 .packlist{display:grid;gap:10px}
 .packlist[open]{gap:10px}
 
-.langbtn{font-weight:700}
+.langpick button{min-width:110px;font-weight:700}
 html[dir="ltr"] .fold>summary::after{margin-inline:6px}
 /* the top bar wraps on small phones instead of squeezing the tagline */
 .brand{flex-wrap:wrap}

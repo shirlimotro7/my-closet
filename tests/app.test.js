@@ -628,6 +628,8 @@ test('language: Hebrew in Israel, English elsewhere, and the visitor can switch'
   await il.open('home');
   assert.equal(await il.page.evaluate(() => [document.documentElement.lang, document.documentElement.dir].join()), 'he,rtl');
   assert.match(await il.page.textContent('#v-home'), /הארון שלך/);
+  await il.open('today');
+  assert.equal(await il.page.inputValue('#dCity'), '', 'no city guessed in Israel (one time zone for the whole country)');
   await il.ctx.close();
   // abroad: English, left to right, on every screen
   const a = await app({ lang: 'auto', timezoneId: 'Europe/London', locale: 'en-GB' });
@@ -647,11 +649,16 @@ test('language: Hebrew in Israel, English elsewhere, and the visitor can switch'
   await a.page.click('#go');
   await a.page.waitForSelector('#out .look');
   assert.match(a.gemini.prompts.at(-1), /LANGUAGE: write every free-text field[^]*in English/);
-  // switching to Hebrew is remembered
-  await a.page.click('#langBtn');
+  // the city comes from the time zone
+  await a.open('today');
+  assert.equal(await a.page.inputValue('#dCity'), 'London');
+  // switching to Hebrew in Settings is remembered
+  await a.open('settings');
+  assert.equal(await a.page.getAttribute('[data-lang="en"]', 'aria-pressed'), 'true');
+  await a.page.click('[data-lang="he"]');
   await a.page.waitForTimeout(800);
   await a.open('home');
   assert.equal(await a.page.evaluate(() => document.documentElement.dir), 'rtl');
-  assert.equal(await a.page.textContent('#langBtn'), 'English');
+  assert.equal(await a.page.getAttribute('[data-lang="he"]', 'aria-pressed'), 'true');
   assert.deepEqual(a.errors, []);
 });

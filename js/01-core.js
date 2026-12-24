@@ -111,5 +111,9 @@ document.getElementById('a11yPanel').addEventListener('click',e=>{const b=e.targ
   if(k==='reset')for(const x of Object.keys(a11y))delete a11y[x];else if(k==='big')a11y.big=((a11y.big||0)+1)%4;else a11y[k]=!a11y[k];applyA11y()});
 applyA11y();
 
-// the language button: the other language, and how it looks in each
-{const b=document.getElementById('langBtn');if(b){if(LANG==='en'){b.textContent='עברית';b.lang='he'}b.onclick=()=>setLang(LANG==='en'?'he':'en')}}
+// language, in Settings: the current one is marked
+document.querySelectorAll('[data-lang]').forEach(b=>{const on=b.dataset.lang===LANG;b.classList.toggle('primary',on);b.setAttribute('aria-pressed',on);b.onclick=()=>{if(!on)setLang(b.dataset.lang)}});
+// the city the visitor is in, from the device's time zone (stays on the device); none for Israel, where one zone covers the country
+function tzCity(){let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+  if(!/^(Africa|America|Asia|Atlantic|Australia|Europe|Indian|Pacific)\//.test(tz)||/^Asia\/(Jerusalem|Tel_Aviv)$/.test(tz))return'';
+  return tz.split('/').pop().replace(/_/g,' ')}

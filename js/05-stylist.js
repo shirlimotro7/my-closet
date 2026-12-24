@@ -132,7 +132,7 @@ Reply with only JSON: {"product":{"name":"","category":""},"verdict":"buy","reas
   ${sim.length?`<div><b>דומה למה שכבר יש לך:</b><div class="strip" style="margin-top:8px">${sim.map(i=>`<button class="card" data-item="${esc(i.id)}">${tile(i)}<small>${esc(i.name)}</small></button>`).join('')}</div></div>`:''}</div>
   ${looks.length?`<h2>לוקים עם הבגד החדש</h2>`+looksHTML('buy',looks):''}`});
 // profile
-function fillProfile(){$('#pStyle').value=P().style||'';$('#pStores').value=P().stores||'';$('#pBudget').value=P().budget||'';$('#pRules').value=P().rules||DEFAULT_RULES;$('#dCity').value=P().city||'';renderTrip()}
+function fillProfile(){$('#pStyle').value=P().style||'';$('#pStores').value=P().stores||'';$('#pBudget').value=P().budget||'';$('#pRules').value=P().rules||DEFAULT_RULES;$('#dCity').value=P().city||tzCity();renderTrip()}
 $('#pSave').onclick=async()=>{S.profile={...S.profile,style:str($('#pStyle').value,1500),stores:str($('#pStores').value,300),budget:str($('#pBudget').value,60),rules:str($('#pRules').value,4000)||DEFAULT_RULES};await dput('kv','profile',S.profile);toast('נשמר')};
 $('#pReset').onclick=()=>{$('#pRules').value=DEFAULT_RULES};
 

@@ -26,9 +26,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700;800&family=Frank+Ruhl+Libre:wght@700&display=swap" rel="stylesheet">
-<script src="js/i18n.js?v=79"></script>
-<script src="js/i18n-en.js?v=79"></script>
-<link rel="stylesheet" href="style.css?v=79">
+<script src="js/i18n.js?v=80"></script>
+<script src="js/i18n-en.js?v=80"></script>
+<link rel="stylesheet" href="style.css?v=80">
 <script>try{var a=JSON.parse(localStorage.getItem('closet-a11y')||'{}'),c=document.documentElement.classList;if(a.big)c.add('a11y-big'+a.big);['contrast','still','links','font'].forEach(function(k){if(a[k])c.add('a11y-'+k)})}catch(e){}</script>
 </head>
 <body>
@@ -38,7 +38,7 @@
       <h1>לוקלי</h1>
       <p>חדר הארונות הדיגיטלי שלך: כל בגד בצילום קטלוג, לוקים, סטייליסטית ומראה למדידה.</p>
     </div>
-    <div class="topbtns"><button class="gear a11ybtn" id="a11yBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="a11yPanel"><span aria-hidden="true">♿</span> נגישות</button><a class="gear" href="#settings" aria-label="הגדרות">הגדרות</a><button class="gear langbtn" id="langBtn" translate="no" lang="en">English</button></div>
+    <div class="topbtns"><button class="gear a11ybtn" id="a11yBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="a11yPanel"><span aria-hidden="true">♿</span> נגישות</button><a class="gear" href="#settings" aria-label="הגדרות">הגדרות</a></div>
   </div>
   <nav class="wrap" id="tabs" aria-label="ניווט">
     <a href="#closet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7.5V6.6a2 2 0 1 0-2-2"/><path d="M12 7.5 3 15h18z"/><path d="M5 15v4h14v-4"/></svg><span>הארון</span></a>
@@ -142,7 +142,7 @@
       <summary><span class="fic" aria-hidden="true">☀️</span><span class="ftx"><h2>הלוק של היום</h2><small>לוק לפי מזג האוויר אצלך</small></span></summary>
       <div class="weather" id="weather"><p class="muted">בוחרים עיר, ומקבלים לוק לפי מזג האוויר.</p></div>
       <div class="two">
-        <label>עיר<input id="dCity" placeholder="תל אביב"></label>
+        <label>עיר<input id="dCity" placeholder="העיר שלך"></label>
         <label>לאן היום?<select id="dOcc"></select></label>
       </div>
       <button class="primary" id="daily">מה ללבוש היום?</button>
@@ -313,6 +313,10 @@
 </section>
 <section id="v-settings" hidden>
   <div class="settings">
+    <div class="box" id="langBox">
+      <h2 translate="no">Language · שפה</h2>
+      <div class="row langpick" translate="no"><button type="button" data-lang="he" lang="he">עברית</button><button type="button" data-lang="en" lang="en">English</button></div>
+    </div>
     <div class="box" id="acct" hidden>
       <h2>החשבון שלי</h2>
       <div id="acctBody"></div>
@@ -348,7 +352,7 @@
       </div>
       <label>מודל ליצירת צילומי קטלוג<select id="mImage"></select></label>
       <label>מודל לתגיות ולסטייליסטית<select id="mText"></select></label>
-      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. <span>גרסה 79</span></p>
+      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. <span>גרסה 80</span></p>
     </div>
     <div class="box">
       <h2>שימוש</h2>
@@ -390,18 +394,18 @@
   <p class="small"><a href="legal/accessibility.html">הצהרת נגישות</a></p>
 </div>
 <div class="toast"><span id="toast"></span></div>
-<script src="firebase-config.js?v=79"></script>
-<script src="cloud.js?v=79"></script>
-<script src="js/01-core.js?v=79"></script>
-<script src="js/02-gemini.js?v=79"></script>
-<script src="js/03-closet.js?v=79"></script>
-<script src="js/04-shopping.js?v=79"></script>
-<script src="js/05-stylist.js?v=79"></script>
-<script src="js/06-boards.js?v=79"></script>
-<script src="js/07-tryon.js?v=79"></script>
-<script src="js/08-album.js?v=79"></script>
-<script src="js/09-settings.js?v=79"></script>
-<script src="js/10-main.js?v=79"></script>
-<script src="js/analytics.js?v=79" defer></script>
+<script src="firebase-config.js?v=80"></script>
+<script src="cloud.js?v=80"></script>
+<script src="js/01-core.js?v=80"></script>
+<script src="js/02-gemini.js?v=80"></script>
+<script src="js/03-closet.js?v=80"></script>
+<script src="js/04-shopping.js?v=80"></script>
+<script src="js/05-stylist.js?v=80"></script>
+<script src="js/06-boards.js?v=80"></script>
+<script src="js/07-tryon.js?v=80"></script>
+<script src="js/08-album.js?v=80"></script>
+<script src="js/09-settings.js?v=80"></script>
+<script src="js/10-main.js?v=80"></script>
+<script src="js/analytics.js?v=80" defer></script>
 </body>
 </html>
