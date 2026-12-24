@@ -66,7 +66,7 @@ function geminiMock(img, opts = {}) {
       if (/Amazon search results page/.test(t)) return route.fulfill(reply({ products: [] }));
       return route.fulfill(reply(opts.products ? opts.products(t) : { products: [{ title: 'מכנסיים', store: 'זארה', price: '₪199', url: 'https://www.zara.com/il/he/p1', image: '', why: 'x' }] }));
     }
-    if (/Create 3 distinct outfits/.test(t)) {
+    if (/Create \d+ distinct outfits/.test(t)) {
       const ids = [...t.matchAll(/^(\w+) \|/gm)].map(m => m[1]);
       return route.fulfill(reply({ looks: [{ title: 'לוק', itemIds: ids.slice(0, 3), why: 'מתאים', tip: 'טיפ', missing: null }] }));
     }

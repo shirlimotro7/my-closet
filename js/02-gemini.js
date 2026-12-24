@@ -178,7 +178,18 @@ function looksWardrobe(){const m=suggMem(),list=S.items.slice(0,300).map(i=>[i,M
   return list.map(i=>[i.id,i.name,i.category,arr(i.colors).map(c=>c.name).join('/'),arr(i.style).join('/'),arr(i.seasons).join('/'),arr(i.occasions).join('/'),m.n[i.id]||0].join(' | ')).join('\n')}
 function varietyText(){const m=suggMem();
   return`VARIETY (important): the "suggested" column says how many times each item was already suggested to this client. Build at least two of the outfits around items suggested rarely (0-1 times) when they suit the request, mix categories and colors across the 3 outfits, and do not use the same main piece (top, dress or outer layer) in more than one outfit.${m.recent.length?`\nRECENTLY SUGGESTED OUTFITS (do not repeat these combinations; change at least two pieces): ${m.recent.slice(0,10).map(r=>'['+r.join(',')+']').join(' ')}`:''}`}
-function looksPrompt({occ,season,notes,weather,anchor}){
+// out of the options the stylist made, show the ones least like what was already shown (and not alike each other)
+function pickFresh(looks,k=3){
+  const m=suggMem(),ids=L=>arr(L.items).map(i=>i.id);
+  const sim=(a,b)=>{const B=new Set(b);const same=new Set(a.filter(x=>B.has(x))).size;return same/Math.max(1,new Set([...a,...b]).size)};
+  const scored=looks.map((L,i)=>({L,i,old:Math.max(0,...m.recent.map(r=>sim(ids(L),r))),use:ids(L).reduce((t,id)=>t+(m.n[id]||0),0)/Math.max(1,ids(L).length)}))
+    .sort((a,b)=>a.old-b.old||a.use-b.use||a.i-b.i);
+  const out=[];
+  // first: new combinations, not alike each other; then fill up if the closet is too small for that
+  for(const s of scored)if(out.length<k&&s.old<.99&&!out.some(o=>sim(ids(o),ids(s.L))>=.6))out.push(s.L);
+  for(const s of scored)if(out.length<k&&!out.includes(s.L))out.push(s.L);
+  return out}
+function looksPrompt({occ,season,notes,weather,anchor,count=3}){
   const a=S.items.find(x=>x.id===anchor);
   return`You are a personal stylist who works only with the client's own wardrobe.
 ${skill()}
@@ -188,7 +199,7 @@ WARDROBE (id | name | category | colors | style | seasons | occasions | suggeste
 ${looksWardrobe()}
 ${varietyText()}
 
-Create 3 distinct outfits using ONLY ids from the wardrobe list. If the wardrobe cannot make a complete outfit, use what exists and describe the most important missing piece in "missing".
+Create ${count} distinct outfits using ONLY ids from the wardrobe list. If the wardrobe cannot make a complete outfit, use what exists and describe the most important missing piece in "missing".
 "missing" is one purchasable piece that would clearly complete or elevate that outfit, or null.
 Write all text in Hebrew, warm and concise. why: 1-2 sentences. tip: one concrete styling tip.
 Reply with only JSON: {"looks":[{"title":"","itemIds":[""],"why":"","tip":"","missing":{"name":"","description":"","category":""}}]}`}
