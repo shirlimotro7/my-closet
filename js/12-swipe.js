@@ -6,7 +6,7 @@
 const SW={deck:[],i:0,round:[],sample:false};
 // a closet that is still (almost) empty plays on a sample closet: catalog photos the app made (demo/)
 const SAMPLE=[['smpshirt','shirt','חולצה מכופתרת לבנה','חולצה','לבן'],['smptop','top','חולצת ריב חומה','חולצה','חום'],['smpjeans','jeans','ג׳ינס כחול ישר','מכנסיים','כחול'],['smpskirt','skirt','חצאית מעטפת מג׳ינס','חצאית','כחול כהה'],
-  ['smpdress','dress','שמלת נקודות חומה','שמלה','חום'],['smpcoat','coat','מעיל צמר אפור','מעיל','אפור'],['smpboots','boots','מגפוני קרוקו חומים','נעליים','חום'],['smpsandals','sandals','סנדלים שחורים','נעליים','שחור']]
+  ['smpdress','dress','שמלת נקודות חומה','שמלה','חום'],['smpcoat','coat','מעיל צמר אפור','מעיל','אפור'],['smpboots','boots','מגפוני קרוקו חומים','נעליים','חום'],['smpsandals','sandals','סנדלים שחורים','נעליים','שחור'],['smpmom','jeans2','ג׳ינס מום כחול כהה','מכנסיים','כחול כהה'],['smplight','jeans3','ג׳ינס ישר בהיר','מכנסיים','תכלת']]
   .map(([id,f,name,category,color])=>({id,name,category,src:`demo/${f}.jpg`,color}));
 const swItems=()=>SW.sample?SAMPLE:S.items;
 const swWardrobe=()=>SW.sample?SAMPLE.map(i=>[i.id,i.name,i.category,i.color,'','',''].join(' | ')).join('\n'):wardrobeText();
