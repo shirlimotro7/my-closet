@@ -4,6 +4,10 @@
    recommends what to buy, weighing the closet, the taste and how many outfits a piece unlocks.
    The taste is kept in the profile, and every stylist request takes it into account. */
 const SW={deck:[],i:0,round:[],sample:false};
+// item ids that slip into the stylist's text: "(id)" goes away, a bare id becomes the item's name
+function noIds(t){const all=[...S.items,...(typeof SAMPLE!=='undefined'?SAMPLE:[])];
+  return String(t||'').replace(/\s*[(\[]\s*([a-z0-9]{8,})\s*[)\]]/gi,(m,id)=>all.some(i=>i.id===id)||/\d/.test(id)?'':m)
+    .replace(/\b[a-z0-9]{8,}\b/gi,id=>{const i=all.find(x=>x.id===id);return i?i.name:id}).replace(/\s+([.,])/g,'$1')}
 // a closet that is still (almost) empty plays on a sample closet: catalog photos the app made (demo/)
 const SAMPLE=[['smpshirt','shirt','חולצה מכופתרת לבנה','חולצה','לבן'],['smptop','top','חולצת ריב חומה','חולצה','חום'],['smpjeans','jeans','ג׳ינס כחול ישר','מכנסיים','כחול'],['smpskirt','skirt','חצאית מעטפת מג׳ינס','חצאית','כחול כהה'],
   ['smpdress','dress','שמלת נקודות חומה','שמלה','חום'],['smpcoat','coat','מעיל צמר אפור','מעיל','אפור'],['smpboots','boots','מגפוני קרוקו חומים','נעליים','חום'],['smpsandals','sandals','סנדלים שחורים','נעליים','שחור'],['smpmom','jeans2','ג׳ינס מום כחול כהה','מכנסיים','כחול כהה'],['smplight','jeans3','ג׳ינס ישר בהיר','מכנסיים','תכלת']]
@@ -76,8 +80,8 @@ async function swEnd(){
   box.innerHTML=busy('הסטייליסטית מנתחת את הטעם שלך…');
   try{const r=await askJSON(dnaPrompt(),[],{temperature:.5});
     const dna=arr(r?.dna).filter(d=>d?.style).slice(0,4).map(d=>({style:str(d.style,30),pct:Math.max(0,Math.min(100,Math.round(+d.pct||0)))}));
-    const buy=arr(r?.buy).filter(b=>b?.name&&!isRejected(b.name)).slice(0,3).map(b=>({name:str(b.name,80),description:str(b.description,300),category:str(b.category,30),query:str(b.query,150),why:str(b.why,300),dept:/^men\b/i.test(b.query||'')?'men':'women'}));
-    S.profile={...S.profile,taste:{...tasteOf(),dna,summary:str(r?.summary,500),text:str(r?.taste,400),buy,at:Date.now()}};
+    const buy=arr(r?.buy).filter(b=>b?.name&&!isRejected(b.name)).slice(0,3).map(b=>({name:str(b.name,80),description:noIds(str(b.description,300)),category:str(b.category,30),query:str(b.query,150),why:noIds(str(b.why,300)),dept:/^men\b/i.test(b.query||'')?'men':'women'}));
+    S.profile={...S.profile,taste:{...tasteOf(),dna,summary:noIds(str(r?.summary,500)),text:str(r?.taste,400),buy,at:Date.now()}};
     await dput('kv','profile',S.profile);track('taste_dna',{swipes:tasteOf().likes.length+tasteOf().dislikes.length});
     box.innerHTML=dnaHTML(true);renderTaste();
   }catch(err){await dput('kv','profile',S.profile).catch(()=>{});box.innerHTML=`<div class="box"><p>${esc(friendly(err))}</p></div><div class="row"><button data-swagain class="primary">עוד סבב</button></div>`}
@@ -101,7 +105,7 @@ async function swStart(){
   if(SW.sample)$('#swCount').insertAdjacentHTML('beforebegin','<p class="swsample">👗 הארון שלך עוד ריק, אז נשחק על ארון לדוגמה. ככל שתוסיפי בגדים, ההמלצות יתאימו גם לארון שלך.</p>');
   $('#swDeck').innerHTML=busy('הסטייליסטית מכינה לך לוקים…');SW.deck=[];SW.i=0;SW.round=[];
   try{const r=await askJSON(swipePrompt(),[],{temperature:1,fast:true});
-    SW.deck=arr(r?.looks).map(L=>({title:str(L?.title,80),style:STYLE_WORDS.includes(L?.style)?L.style:'',why:str(L?.why,200),
+    SW.deck=arr(r?.looks).map(L=>({title:str(L?.title,80),style:STYLE_WORDS.includes(L?.style)?L.style:'',why:noIds(str(L?.why,200)),
       items:arr(L?.itemIds).map(id=>swItems().find(i=>i.id===String(id))).filter(Boolean),
       new:L?.new&&L.new.name&&!isRejected(L.new.name)?{name:str(L.new.name,80),description:str(L.new.description,300),category:str(L.new.category,30),color:str(L.new.color,9),query:str(L.new.query,150)}:null}))
       .filter(L=>L.items.length||L.new).slice(0,8);

@@ -854,6 +854,7 @@ test('tinder for clothes: swipe looks (some with a new piece), learn a style DNA
   await a.page.waitForSelector('.dna');
   assert.match(await a.page.textContent('.dna'), /רומנטית/);
   assert.match(await a.page.textContent('.dna'), /חצאית סאטן ורודה/);
+  assert.doesNotMatch(await a.page.textContent('.dna'), /itm0000/, 'no item ids in the text');
   const dnaPrompt = a.gemini.prompts.find(t => /describe the client's style DNA/.test(t));
   assert.match(dnaPrompt, /LIKED: [^\n]*לוק עם חדש \(romantic\) \+ new: חצאית סאטן ורודה/);
   assert.match(dnaPrompt, /DISLIKED: [^\n]*לוק מהארון/);
