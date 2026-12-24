@@ -12,7 +12,13 @@ const swItems=()=>SW.sample?SAMPLE:S.items;
 const swWardrobe=()=>SW.sample?SAMPLE.map(i=>[i.id,i.name,i.category,i.color,'','',''].join(' | ')).join('\n'):wardrobeText();
 const swTile=i=>i.src?`<span class="tile"><img src="${esc(i.src)}" alt="${esc(i.name)}"></span>`:tile(i);
 const tasteOf=()=>P().taste||{likes:[],dislikes:[]};
-const tasteText=()=>{const t=P().taste;return t&&t.text?`\nCLIENT TASTE (learned from her swipes): ${t.text}`:''};
+// new pieces she swiped left on are never recommended again (unless she later loved a look with the same piece)
+const normName=s=>String(s||'').toLowerCase().replace(/[\s"'׳״.,\-–()]+/g,' ').trim();
+function rejected(){const t=P().taste;if(!t)return[];const liked=new Set(arr(t.likes).map(x=>normName(x.n)).filter(Boolean));
+  return[...new Set(arr(t.dislikes).map(x=>normName(x.n)).filter(n=>n&&!liked.has(n)))]}
+const isRejected=name=>{const n=normName(name);return!!n&&rejected().some(r=>r===n||(r.length>5&&(n.includes(r)||r.includes(n))))};
+const rejectText=()=>{const r=arr(P().taste?.dislikes).map(x=>x.n).filter(n=>n&&isRejected(n));return r.length?`\nNEVER recommend, suggest to buy or include these pieces, or near-identical ones; she rejected the looks with them: ${[...new Set(r)].join('; ')}.`:''};
+const tasteText=()=>{const t=P().taste;return(t&&t.text?`\nCLIENT TASTE (learned from her swipes): ${t.text}`:'')+rejectText()};
 const swipeList=a=>arr(a).slice(0,25).map(x=>`${x.t}${x.s?` (${x.s})`:''}${x.n?` + new: ${x.n}`:''}`).join('; ')||'none yet';
 const STYLE_WORDS=['minimalist','romantic','street','classic','boho','edgy','sporty','elegant','preppy','glam'];
 function swipePrompt(){const t=tasteOf();
@@ -20,7 +26,7 @@ function swipePrompt(){const t=tasteOf();
 ${skill()}
 ${SW.sample?'Her closet is still empty, so this round uses a SAMPLE closet (not hers) only to learn her taste.\n':''}WARDROBE (id | name | category | colors | style | seasons | occasions):
 ${swWardrobe()||'(empty)'}
-TASTE SO FAR: liked: ${swipeList(t.likes)}. Disliked: ${swipeList(t.dislikes)}.
+TASTE SO FAR: liked: ${swipeList(t.likes)}. Disliked: ${swipeList(t.dislikes)}.${rejectText()}
 Create 8 varied outfits. About half use only wardrobe ids. The others combine wardrobe ids with exactly ONE new piece she does not own (realistic, easy to buy, flattering for her body shape). If the wardrobe is small, use more new pieces.
 ${t.likes.length+t.dislikes.length<8?'Vary the styles widely so her swipes reveal her taste.':'Explore around the styles she liked, keep two surprises, and avoid what she disliked.'}
 style: one word from ${STYLE_WORDS.join(', ')}.
@@ -33,11 +39,11 @@ ${skill()}
 WARDROBE (id | name | category | colors | style | seasons | occasions):
 ${wardrobeText()||'(empty)'}
 LIKED: ${swipeList(t.likes)}
-DISLIKED: ${swipeList(t.dislikes)}
+DISLIKED: ${swipeList(t.dislikes)}${rejectText()}
 dna: 2-4 styles with percentages that add up to 100; style names in Hebrew, short (e.g. "מינימליסטית", "רומנטית", "קלאסית").
 summary: 2 warm sentences in Hebrew about her taste.
 taste: 1-2 sentences in English for a stylist (what she loves, what to avoid).
-buy: the 3 purchases that best fit her taste AND unlock the most outfits with what she already owns; prefer new pieces she liked.${S.items.length<3?' Her own closet is still (almost) empty and the swipes used a sample closet, so suggest versatile starter pieces for a capsule wardrobe in her taste, not tied to the sample items.':''} For each: name (Hebrew, specific), description (Hebrew), category (Hebrew), query (English shopping search starting with women/men), why (Hebrew: which of her items it pairs with and why it suits her).
+buy: the 5 purchases that best fit her taste AND unlock the most outfits with what she already owns; prefer new pieces she liked.${S.items.length<3?' Her own closet is still (almost) empty and the swipes used a sample closet, so suggest versatile starter pieces for a capsule wardrobe in her taste, not tied to the sample items.':''} For each: name (Hebrew, specific), description (Hebrew), category (Hebrew), query (English shopping search starting with women/men), why (Hebrew: which of her items it pairs with and why it suits her).
 Reply with only JSON: {"dna":[{"style":"","pct":0}],"summary":"","taste":"","buy":[{"name":"","description":"","category":"","query":"","why":""}]}`}
 const newTile=n=>`<span class="tile newtile"><i style="background:${hex(n.color)}"></i><b>${esc(n.name)}</b><small>✨ חדש, לא בארון</small></span>`;
 function swCard(L){return`<div class="swcard" tabindex="0" aria-label="${esc(L.title)}"><span class="swtag love">אהבתי ♥</span><span class="swtag nope">לא בשבילי</span>
@@ -70,7 +76,7 @@ async function swEnd(){
   box.innerHTML=busy('הסטייליסטית מנתחת את הטעם שלך…');
   try{const r=await askJSON(dnaPrompt(),[],{temperature:.5});
     const dna=arr(r?.dna).filter(d=>d?.style).slice(0,4).map(d=>({style:str(d.style,30),pct:Math.max(0,Math.min(100,Math.round(+d.pct||0)))}));
-    const buy=arr(r?.buy).filter(b=>b?.name).slice(0,3).map(b=>({name:str(b.name,80),description:str(b.description,300),category:str(b.category,30),query:str(b.query,150),why:str(b.why,300),dept:/^men\b/i.test(b.query||'')?'men':'women'}));
+    const buy=arr(r?.buy).filter(b=>b?.name&&!isRejected(b.name)).slice(0,3).map(b=>({name:str(b.name,80),description:str(b.description,300),category:str(b.category,30),query:str(b.query,150),why:str(b.why,300),dept:/^men\b/i.test(b.query||'')?'men':'women'}));
     S.profile={...S.profile,taste:{...tasteOf(),dna,summary:str(r?.summary,500),text:str(r?.taste,400),buy,at:Date.now()}};
     await dput('kv','profile',S.profile);track('taste_dna',{swipes:tasteOf().likes.length+tasteOf().dislikes.length});
     box.innerHTML=dnaHTML(true);renderTaste();
@@ -80,7 +86,7 @@ function dnaHTML(inSheet){const t=P().taste;if(!t||!arr(t.dna).length)return'';
   return`<div class="dna"><h3>ה-DNA הסגנוני שלך 🧬</h3>
   ${t.dna.map(d=>`<div class="dnarow"><span>${esc(d.style)}</span><div class="freebar"><i style="width:${d.pct}%"></i></div><b dir="ltr">${d.pct}%</b></div>`).join('')}
   ${t.summary?`<p>${esc(t.summary)}</p>`:''}
-  ${arr(t.buy).length?`<h3>מה כדאי לקנות</h3>${t.buy.map((b,k)=>`<div class="missing"><b>${esc(b.name)}</b><p class="small">${esc(b.description)}</p><p class="small muted">${esc(b.why)}</p><div class="row"><button data-swshop="${k}">חיפוש בחנויות</button></div><div class="prods"></div></div>`).join('')}`:''}
+  ${arr(t.buy).filter(b=>!isRejected(b.name)).length?`<h3>מה כדאי לקנות</h3>${t.buy.map((b,k)=>isRejected(b.name)?'':`<div class="missing"><b>${esc(b.name)}</b><p class="small">${esc(b.description)}</p><p class="small muted">${esc(b.why)}</p><div class="row"><button data-swshop="${k}">חיפוש בחנויות</button></div><div class="prods"></div></div>`).join('')}`:''}
   <p class="small muted">✨ הסטייליסטית תתחשב בטעם שלך בכל הלוקים ובהמלצות.</p>
   ${inSheet?'<div class="row"><button class="primary" data-swagain>עוד סבב</button><button data-close>סגירה</button></div>':''}</div>`}
 function renderTaste(){const el=$('#swTaste');if(!el)return;const t=P().taste,n=t?arr(t.likes).length+arr(t.dislikes).length:0;
@@ -97,7 +103,7 @@ async function swStart(){
   try{const r=await askJSON(swipePrompt(),[],{temperature:1,fast:true});
     SW.deck=arr(r?.looks).map(L=>({title:str(L?.title,80),style:STYLE_WORDS.includes(L?.style)?L.style:'',why:str(L?.why,200),
       items:arr(L?.itemIds).map(id=>swItems().find(i=>i.id===String(id))).filter(Boolean),
-      new:L?.new&&L.new.name?{name:str(L.new.name,80),description:str(L.new.description,300),category:str(L.new.category,30),color:str(L.new.color,9),query:str(L.new.query,150)}:null}))
+      new:L?.new&&L.new.name&&!isRejected(L.new.name)?{name:str(L.new.name,80),description:str(L.new.description,300),category:str(L.new.category,30),color:str(L.new.color,9),query:str(L.new.query,150)}:null}))
       .filter(L=>L.items.length||L.new).slice(0,8);
     if(!SW.deck.length)throw new Error('לא הצלחתי להכין לוקים. נסי שוב.');
     track('swipe_round',{cards:SW.deck.length});$('#swBtns').hidden=false;swShow();

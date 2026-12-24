@@ -889,3 +889,28 @@ test('tinder for clothes with an empty closet plays on the sample closet of real
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('tinder for clothes: a new piece she swiped left on is never recommended', async () => {
+  const a = await app({ gemini: {} });
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY, ['blobs', 'garm0001x', blob(img.resultB64, 'image/png')], ['items', 'itm00001', item('itm00001', 'garm0001x')], ['items', 'itm00002', item('itm00002', 'garm0001x')]]);
+  await a.open('stylist');
+  await a.page.click('[data-swstart]');
+  await a.page.waitForSelector('.swcard');
+  await a.page.click('[data-swyes]'); await a.page.waitForTimeout(300);
+  await a.page.click('[data-swno]'); await a.page.waitForTimeout(300);   // the look with the pink satin skirt
+  await a.page.click('[data-swyes]');
+  await a.page.waitForSelector('.dna');
+  // the mock recommends the pink satin skirt: it is filtered out, and the stylist was told never to suggest it
+  assert.doesNotMatch(await a.page.textContent('.dna'), /חצאית סאטן ורודה/);
+  assert.match(a.gemini.prompts.find(t => /style DNA/.test(t)), /NEVER recommend[^\n]*חצאית סאטן ורודה/);
+  await a.page.click('#panel .dna [data-close]');
+  assert.doesNotMatch(await a.page.textContent('#swTaste'), /חצאית סאטן ורודה/);
+  // every stylist request knows it, and the next swipe round does not bring it back
+  await a.page.click('#go'); await a.page.waitForSelector('#out .look');
+  assert.match(a.gemini.prompts.filter(t => /Create \d+ distinct/.test(t)).pop(), /NEVER recommend[^\n]*חצאית סאטן ורודה/);
+  await a.page.click('[data-swstart]'); await a.page.waitForSelector('.swcard');
+  assert.equal(await a.page.evaluate(() => SW.deck.some(L => L.new && /סאטן/.test(L.new.name))), false);
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});
