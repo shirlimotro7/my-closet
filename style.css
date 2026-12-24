@@ -499,3 +499,6 @@ html[dir="ltr"] .fold>summary::after{margin-inline:6px}
 @media (max-width:560px){#demoOut .look{grid-template-columns:1fr}}
 .demolink{color:var(--ink);text-decoration:underline;font-weight:700}
 .demogrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.firstbox{display:grid;gap:8px;margin-bottom:14px}
+.firstbox p{margin:0}
+.firstbox.ready{background:linear-gradient(120deg,rgba(255,61,154,.10),rgba(139,92,246,.10)),var(--paper)}

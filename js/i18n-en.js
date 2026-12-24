@@ -1,6 +1,14 @@
 'use strict';
 /* English for every Hebrew text in the app (see js/i18n.js). Keys are the Hebrew exactly as shown; {0},{1} stand for inserted values. */
-i18nLoad({"או לראות קודם איך הסטייליסטית עובדת, על ארון לדוגמה":"Or first see how the stylist works, on a sample closet",
+i18nLoad({"הסתרה":"Hide",
+"לקבל את הלוק הראשון":"Get my first look",
+"הסטייליסטית תרכיב לך לוקים מהבגדים שהעלית.":"The stylist will put together looks from the clothes you added.",
+"🎉 הארון מוכן ללוק הראשון שלך!":"🎉 Your closet is ready for your first look!",
+"כל תמונה של אאוטפיט מוסיפה כמה בגדים בבת אחת.":"Each outfit photo adds several items at once.",
+"התקדמות ללוק הראשון":"Progress to your first look",
+"עוד {0} בגדים ותקבלי את הלוק הראשון שלך ✨":"{0} more items and you'll get your first look ✨",
+"עוד בגד אחד ותקבלי את הלוק הראשון שלך ✨":"One more item and you'll get your first look ✨",
+"או לראות קודם איך הסטייליסטית עובדת, על ארון לדוגמה":"Or first see how the stylist works, on a sample closet",
 "חולצה":"Shirt",
 "טופ":"Top",
 "סוודר":"Sweater",

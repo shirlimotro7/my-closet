@@ -91,6 +91,26 @@ async function hydrate(root=document){await Promise.all([...root.querySelectorAl
 /* ======================= state ======================= */
 const S={items:[],boards:[],wear:[],profile:{...PROFILE0},settings:{key:'',mImage:'',mText:'',images:0,textCalls:0},f:{cat:'',q:'',season:'',occ:'',sort:'new'},anchor:null};
 const saveSettings=()=>dput('kv','settings',S.settings);
+/* new closets: progress to the first look (3 items), then one tap to get it */
+const FIRST_AT=3;
+function renderFirst(){
+  const n=S.items.length,done=localStorage.getItem('lookli-first-look')||localStorage.getItem('lookli-first-hide');
+  document.querySelectorAll('.firstlook').forEach(el=>{
+    const inCloset=!!el.closest('#v-closet');
+    if(done||(inCloset&&!n)){el.innerHTML='';return}
+    if(n<FIRST_AT){const left=FIRST_AT-n;
+      el.innerHTML=`<div class="box firstbox"><p><b>${left===1?'עוד בגד אחד ותקבלי את הלוק הראשון שלך ✨':`עוד ${left} בגדים ותקבלי את הלוק הראשון שלך ✨`}</b></p>
+        <div class="freebar" role="progressbar" aria-valuemin="0" aria-valuemax="${FIRST_AT}" aria-valuenow="${n}" aria-label="התקדמות ללוק הראשון"><i style="width:${Math.round(100*n/FIRST_AT)}%"></i></div>
+        <p class="small muted">כל תמונה של אאוטפיט מוסיפה כמה בגדים בבת אחת.</p></div>`;return}
+    if(!el.dataset.seen){el.dataset.seen=1;track('first_look_ready',{items:n})}
+    el.innerHTML=`<div class="box firstbox ready"><p><b>🎉 הארון מוכן ללוק הראשון שלך!</b></p><p class="small">הסטייליסטית תרכיב לך לוקים מהבגדים שהעלית.</p>
+      <div class="row"><button class="primary" data-firstgo>לקבל את הלוק הראשון</button><button data-firsthide>הסתרה</button></div></div>`;
+  });
+}
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-firstgo]')){location.hash='stylist';setTimeout(()=>{const g=document.getElementById('go');if(g&&!g.disabled)g.click()},250)}
+  if(e.target.closest('[data-firsthide]')){localStorage.setItem('lookli-first-hide','1');renderFirst()}
+});
 async function saveItem(it){await dput('items',it.id,it);const i=S.items.findIndex(x=>x.id===it.id);i<0?S.items.unshift(it):S.items[i]=it;renderCloset();renderToday()}
 async function removeItem(it){await ddel('items',it.id);for(const b of[it.img,it.cut,it.src])if(b)ddel('blobs',b).catch(()=>{});S.items=S.items.filter(x=>x.id!==it.id);renderCloset();renderToday()}
 async function saveBoard(b){await dput('boards',b.id,b);const i=S.boards.findIndex(x=>x.id===b.id);i<0?S.boards.unshift(b):S.boards[i]=b}

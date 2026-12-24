@@ -5,6 +5,7 @@ const looksStore={};
 function cleanLooks(r){return arr(r?.looks).map(L=>({title:str(L?.title,80),why:str(L?.why,400),tip:str(L?.tip,300),items:arr(L?.itemIds).map(id=>S.items.find(i=>i.id===String(id))).filter(Boolean),missing:L?.missing&&L.missing.name?{name:str(L.missing.name),description:str(L.missing.description,300),category:str(L.missing.category,30)}:null})).filter(L=>L.items.length)}
 function looksHTML(key,looks){
   looksStore[key]=looks;
+  if(looks.length&&!localStorage.getItem('lookli-first-look')){localStorage.setItem('lookli-first-look','1');track('first_look',{items:S.items.length,from:key.replace(/\d+$/,'')});setTimeout(renderFirst,0)}
   if(!looks.length)return'<div class="box"><p>לא הצלחתי להרכיב לוקים מהארון. נסי לשנות את הבקשה, או להוסיף עוד בגדים.</p></div>';
   return looks.map((L,k)=>`<article class="look"><div class="collage">${L.extra?`<span class="tile"><img src="${esc(L.extra)}" alt=""></span>`:''}${L.items.map(i=>tile(i)).join('')}</div>
   <div class="lookbody"><h3>${esc(L.title)}</h3><p>${esc(L.why)}</p>${L.tip?`<p class="tip">${esc(L.tip)}</p>`:''}

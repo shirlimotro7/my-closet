@@ -716,3 +716,23 @@ test('try-it-now demo on the home page: ready looks with no account and no AI ca
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('new closets: progress to the first look, one tap to get it, measured once', async () => {
+  const a = await app();
+  await a.ctx.addInitScript(() => { window.__ev = []; window.gtag = (...x) => window.__ev.push(x); });
+  await a.open('add');
+  assert.match(await a.page.textContent('#v-add .firstlook'), /עוד 3 בגדים/);
+  await seed(a.page, a.dbName, [KEY, ['blobs', 'garm0001x', blob(img.resultB64, 'image/png')], ['items', 'itm00001', item('itm00001', 'garm0001x')]]);
+  await a.open('closet');
+  assert.match(await a.page.textContent('#v-closet .firstlook'), /עוד 2 בגדים/);
+  await seed(a.page, a.dbName, [KEY, ['blobs', 'garm0001x', blob(img.resultB64, 'image/png')], ['items', 'itm00001', item('itm00001', 'garm0001x')], ['items', 'itm00002', item('itm00002', 'garm0001x')], ['items', 'itm00003', item('itm00003', 'garm0001x')]]);
+  await a.open('closet');
+  await a.page.click('#v-closet [data-firstgo]');
+  await a.page.waitForSelector('#out .look');
+  const names = (await a.page.evaluate(() => window.__ev)).filter(x => x[0] === 'event').map(x => x[1]);
+  assert.ok(names.includes('first_look_ready') && names.filter(n => n === 'first_look').length === 1, names.join());
+  await a.open('closet');
+  assert.equal((await a.page.textContent('#v-closet .firstlook')).trim(), '', 'the card is gone after the first look');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

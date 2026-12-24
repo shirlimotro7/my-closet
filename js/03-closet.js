@@ -25,6 +25,7 @@ $('#fSort').addEventListener('change',e=>{S.f.sort=e.target.value;renderCloset()
 $('#cats').addEventListener('click',e=>{const b=e.target.closest('[data-cat]');if(b){S.f.cat=b.dataset.cat;renderCloset()}});
 document.addEventListener('click',e=>{const c=e.target.closest('[data-item]');if(c&&!c.closest('.pick'))openItem(c.dataset.item)});
 function renderCloset(){
+  renderFirst();
   const all=S.items,f=S.f,ws=wearStats();
   const present=CATS.filter(c=>all.some(i=>i.category===c));
   $('#cats').innerHTML=[['','הכול'],...present.map(c=>[c,c])].map(([v,l])=>`<button class="chip" data-cat="${esc(v)}" aria-pressed="${f.cat===v}">${esc(l)}</button>`).join('');
