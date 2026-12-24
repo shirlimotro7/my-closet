@@ -584,6 +584,8 @@ test('holiday planner: weather for every city and day, one look per day, a packi
     prompt = t; const n = [...t.matchAll(/^(\d+) \| \d{4}-/gm)].length;
     r.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify({ summary: 'חם במלאגה וגשום במדריד', days: Array.from({ length: n }, (_, k) => ({ day: k + 1, title: 'לוק ' + (k + 1), itemIds: ['itm00001', 'itm00002'], why: 'מתאים', tip: '', missing: null })) }) }] } }] } }); });
   await a.open('today');
+  assert.equal(await a.page.$eval('#foldTrip', d => d.open), false, 'the holiday card starts closed when no trip is planned');
+  await a.page.click('#foldTrip > summary');
   await a.page.fill('#tripStops [data-tf=city]', 'מלאגה');
   await a.page.fill('#tripStops [data-tf=from]', day(1));
   await a.page.fill('#tripStops [data-tf=to]', day(2));
@@ -599,7 +601,19 @@ test('holiday planner: weather for every city and day, one look per day, a packi
   assert.ok(asked.includes('archive-api.open-meteo.com') && asked.includes('api.open-meteo.com'));
   assert.match(await a.page.locator('.tripday').first().textContent(), /מלאגה[\s\S]*16°–24°/);
   assert.match(await a.page.textContent('.tripsum'), /רשימת אריזה · 2 פריטים/);
+  // tidy results: only the first day is open, all can be opened and closed, and the results can be closed
+  assert.equal(await a.page.locator('.tripday[open]').count(), 1);
+  assert.equal(await a.page.isVisible('#tripForm'), false, 'the form folds away under the results');
+  await a.page.click('#tripAll');
+  assert.equal(await a.page.locator('.tripday[open]').count(), 20);
+  await a.page.click('#tripAll');
+  assert.equal(await a.page.locator('.tripday[open]').count(), 0);
+  await a.page.click('#tripClose');
+  assert.equal(await a.page.locator('.tripday').count(), 0);
+  assert.equal(await a.page.isVisible('#tripForm'), true);
   await a.open('today');
+  assert.equal(await a.page.$eval('#foldTrip', d => d.open), true, 'a planned trip opens its card');
+  assert.match(await a.page.textContent('#tripHint'), /מלאגה ← מדריד/);
   assert.equal(await a.page.inputValue('#tripStops .tripstop:nth-child(2) [data-tf=city]'), 'מדריד', 'the plan is remembered');
   assert.deepEqual(a.errors, []);
 });

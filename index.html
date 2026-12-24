@@ -26,7 +26,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Rubik:wght@500;700;800&family=Frank+Ruhl+Libre:wght@700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=76">
+<link rel="stylesheet" href="style.css?v=77">
 <script>try{var a=JSON.parse(localStorage.getItem('closet-a11y')||'{}'),c=document.documentElement.classList;if(a.big)c.add('a11y-big'+a.big);['contrast','still','links','font'].forEach(function(k){if(a[k])c.add('a11y-'+k)})}catch(e){}</script>
 </head>
 <body>
@@ -136,8 +136,8 @@
 <section id="v-today" hidden>
   <div class="today">
     <div class="todaycol">
-    <div class="box">
-      <h2>הלוק של היום</h2>
+    <details class="box fold" id="foldDay" open>
+      <summary><span class="fic" aria-hidden="true">☀️</span><span class="ftx"><h2>הלוק של היום</h2><small>לוק לפי מזג האוויר אצלך</small></span></summary>
       <div class="weather" id="weather"><p class="muted">בוחרים עיר, ומקבלים לוק לפי מזג האוויר.</p></div>
       <div class="two">
         <label>עיר<input id="dCity" placeholder="תל אביב"></label>
@@ -145,28 +145,30 @@
       </div>
       <button class="primary" id="daily">מה ללבוש היום?</button>
       <div id="dailyLooks" class="looks"></div>
-    </div>
-    <div class="box" id="tripBox">
-      <h2>🧳 אני טסה לחופשה</h2>
-      <p class="small muted">כותבים איפה תהיי בכל יום. הסטייליסטית בודקת את מזג האוויר בכל עיר ובכל יום, ומתאימה לוק לכל יום, רק מהארון שלך.</p>
-      <div id="tripStops"></div>
-      <button id="tripAdd" type="button">+ עוד עיר</button>
-      <label>מה בתוכנית? (לא חובה)<input id="tripNotes" placeholder="טיולים ברגל, ארוחת ערב יפה, יום בחוף"></label>
-      <button class="primary" id="tripGo">בניית לוקים לחופשה</button>
+    </details>
+    <details class="box fold" id="foldTrip">
+      <summary><span class="fic" aria-hidden="true">🧳</span><span class="ftx"><h2>אני טסה לחופשה</h2><small id="tripHint">לוק לכל יום, לפי מזג האוויר בכל עיר</small></span></summary>
+      <div id="tripForm">
+        <p class="small muted">כותבים איפה תהיי בכל יום. הסטייליסטית בודקת את מזג האוויר בכל עיר ובכל יום, ומתאימה לוק לכל יום, רק מהארון שלך.</p>
+        <div id="tripStops"></div>
+        <button id="tripAdd" type="button">+ עוד עיר</button>
+        <label>מה בתוכנית? (לא חובה)<input id="tripNotes" placeholder="טיולים ברגל, ארוחת ערב יפה, יום בחוף"></label>
+        <button class="primary" id="tripGo">בניית לוקים לחופשה</button>
+      </div>
       <div id="tripOut"></div>
+    </details>
     </div>
-    </div>
-    <div>
-      <div class="head"><div><h2>יומן לבוש</h2><p class="muted">מה לבשתי, ומה מחכה בארון.</p></div><button id="logToday" class="primary">מה לבשתי היום?</button></div>
+    <details class="box fold" id="foldLog" open>
+      <summary><span class="fic" aria-hidden="true">📒</span><span class="ftx"><h2>יומן לבוש</h2><small>מה לבשתי, ומה מחכה בארון</small></span></summary>
+      <button id="logToday" class="primary">מה לבשתי היום?</button>
       <div class="stats" id="stats"></div>
       <h3 class="sub">הכי נלבשים</h3>
       <div class="strip" id="topWorn"></div>
       <h3 class="sub">מחכים בארון</h3>
       <p class="note">פריטים שלא נלבשו 30 יום או יותר. לוחצים על פריט כדי לקבל לוק סביבו.</p>
       <div class="strip" id="idle"></div>
-      <h3 class="sub">היומן</h3>
-      <div id="log" class="log"></div>
-    </div>
+      <details class="sublog"><summary>היומן המלא</summary><div id="log" class="log"></div></details>
+    </details>
   </div>
 </section>
 
@@ -344,7 +346,7 @@
       </div>
       <label>מודל ליצירת צילומי קטלוג<select id="mImage"></select></label>
       <label>מודל לתגיות ולסטייליסטית<select id="mText"></select></label>
-      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 76</p>
+      <p class="note">המודלים נטענים מהחשבון שלך אחרי שמירת המפתח. גרסה 77</p>
     </div>
     <div class="box">
       <h2>שימוש</h2>
@@ -386,18 +388,18 @@
   <p class="small"><a href="legal/accessibility.html">הצהרת נגישות</a></p>
 </div>
 <div class="toast"><span id="toast"></span></div>
-<script src="firebase-config.js?v=76"></script>
-<script src="cloud.js?v=76"></script>
-<script src="js/01-core.js?v=76"></script>
-<script src="js/02-gemini.js?v=76"></script>
-<script src="js/03-closet.js?v=76"></script>
-<script src="js/04-shopping.js?v=76"></script>
-<script src="js/05-stylist.js?v=76"></script>
-<script src="js/06-boards.js?v=76"></script>
-<script src="js/07-tryon.js?v=76"></script>
-<script src="js/08-album.js?v=76"></script>
-<script src="js/09-settings.js?v=76"></script>
-<script src="js/10-main.js?v=76"></script>
-<script src="js/analytics.js?v=76" defer></script>
+<script src="firebase-config.js?v=77"></script>
+<script src="cloud.js?v=77"></script>
+<script src="js/01-core.js?v=77"></script>
+<script src="js/02-gemini.js?v=77"></script>
+<script src="js/03-closet.js?v=77"></script>
+<script src="js/04-shopping.js?v=77"></script>
+<script src="js/05-stylist.js?v=77"></script>
+<script src="js/06-boards.js?v=77"></script>
+<script src="js/07-tryon.js?v=77"></script>
+<script src="js/08-album.js?v=77"></script>
+<script src="js/09-settings.js?v=77"></script>
+<script src="js/10-main.js?v=77"></script>
+<script src="js/analytics.js?v=77" defer></script>
 </body>
 </html>

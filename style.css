@@ -449,3 +449,32 @@ body.onhome #tabs,body.onhome .hangers,body.onhome #bannerWrap{display:none!impo
 .tripsum{background:linear-gradient(135deg,#fff0f8,#eef9ff);border:1px solid var(--line);border-radius:18px;padding:14px;display:grid;gap:10px}
 .tripday h3{margin:4px 0 2px;font-size:17px}
 .tripday .look{grid-template-columns:minmax(0,1fr)}
+
+/* today page: cards that fold */
+.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:48px;margin:-4px 0}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary .fic{font-size:28px;line-height:1}
+.fold>summary .ftx{display:grid;gap:2px;flex:1;min-width:0}
+.fold>summary h2{margin:0}
+.fold>summary small{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fold>summary::after,.tripday>summary::after,.sublog>summary::after,.packlist>summary::after{content:'';flex:none;width:9px;height:9px;border-right:2.5px solid var(--mute);border-bottom:2.5px solid var(--mute);transform:translateY(-3px) rotate(45deg);transition:transform .2s;margin-inline:6px}
+.fold[open]>summary::after,.tripday[open]>summary::after,.sublog[open]>summary::after,.packlist[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+.fold:not([open]){gap:0}
+#tripForm{display:grid;gap:10px}
+#tripForm[hidden]{display:none}
+.resbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.resbar .row{gap:6px;margin:0}
+.resx{min-height:36px;padding:6px 12px;font-size:13px;border-radius:999px}
+.tripday{border:1px solid var(--line);border-radius:18px;background:var(--paper);overflow:hidden}
+.tripday>summary,.sublog>summary,.packlist>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:48px}
+.tripday>summary::-webkit-details-marker,.sublog>summary::-webkit-details-marker,.packlist>summary::-webkit-details-marker{display:none}
+.tripday>summary{padding:10px 12px}
+.tdh{display:grid;gap:2px;flex:1;min-width:0}
+.tdh b{font-size:15px}
+.tthumbs{display:flex;gap:4px;flex:none}
+.tthumbs .tile{width:34px;border-radius:8px}
+.tripday[open] .tthumbs{display:none}
+.tripday .look{border:0;border-radius:0;box-shadow:none;border-top:1px solid var(--line)}
+.sublog>summary,.packlist>summary{font-weight:800}
+.packlist{display:grid;gap:10px}
+.packlist[open]{gap:10px}

@@ -157,7 +157,7 @@ $('#daily').onclick=async e=>{
     $('#dailyLooks').innerHTML=busy('הסטייליסטית בוחרת לוק להיום…');
     const ws=wearStats();
     const r=await askJSON(looksPrompt({occ:$('#dOcc').value,weather:`${desc}, low ${w.lo}°C, high ${w.hi}°C, ${w.rain}% chance of rain, wind ${w.wind} km/h`,notes:`today is ${today()}. Prefer items not worn in the last few days; recently worn: ${S.items.filter(i=>daysSince(ws[i.id]?.last)<=3).map(i=>i.id).join(', ')||'none'}.`}),[],{temperature:.8,fast:true});
-    $('#dailyLooks').innerHTML=looksHTML('day',cleanLooks(r));hydrate($('#dailyLooks'));
+    $('#dailyLooks').innerHTML='<div class="resbar"><button type="button" class="resx" data-resx="#dailyLooks">✕ סגירה</button></div>'+looksHTML('day',cleanLooks(r));hydrate($('#dailyLooks'));
   }catch(err){$('#dailyLooks').innerHTML=`<div class="box"><p>${esc(err instanceof ApiErr&&!/NO_KEY/.test(err.message)&&/[א-ת]/.test(err.message)?err.message:friendly(err))}</p></div>`}
   b.disabled=false;
 };
@@ -167,7 +167,12 @@ const WD=['ראשון','שני','שלישי','רביעי','חמישי','שישי
 const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return today(d)};
 const wIcon=c=>c==null?'🌤️':c<=1?'☀️':c<=3?'⛅':c<=48?'🌫️':c<=67||(c>=80&&c<=82)?'🌧️':c<=77||(c>=85&&c<=86)?'❄️':'⛈️';
 const tripRows=()=>{const t=arr(P().trip);return t.length?t:[{city:'',from:'',to:''}]};
+const tripLine=t=>{const ok=arr(t).filter(s=>s.city&&s.from);if(!ok.length)return'';const d=s=>s?`${+s.slice(8)}.${+s.slice(5,7)}`:'';return'✈️ '+ok.map(s=>s.city).join(' ← ')+` · ${d(ok[0].from)}–${d(ok.at(-1).to||ok.at(-1).from)}`};
+const tripSoon=()=>arr(P().trip).some(s=>s.city&&(s.to||s.from)>=today());
+const tripHint=()=>{const line=tripLine(P().trip);$('#tripHint').textContent=tripSoon()&&line?line:'לוק לכל יום, לפי מזג האוויר בכל עיר'};
 function renderTrip(){
+  const soon=tripSoon();tripHint();
+  if(soon&&!renderTrip.done)$('#foldTrip').open=true;renderTrip.done=true;
   $('#tripStops').innerHTML=tripRows().map((s,k)=>`<div class="tripstop">
   <label>עיר<input data-tf="city" value="${esc(s.city)}" placeholder="${k?'מדריד':'מלאגה'}" maxlength="60"></label>
   <label>מתאריך<input type="date" data-tf="from" value="${esc(s.from)}"></label>
@@ -175,7 +180,7 @@ function renderTrip(){
   ${k?`<button type="button" class="tripx" data-tx="${k}" aria-label="הסרת העיר">×</button>`:''}</div>`).join('');
 }
 const readTrip=()=>$$('#tripStops .tripstop').map(r=>{const v=f=>r.querySelector(`[data-tf=${f}]`).value.trim();return{city:str(v('city'),60),from:v('from'),to:v('to')}});
-const saveTrip=()=>{S.profile.trip=readTrip();dput('kv','profile',S.profile)};
+const saveTrip=()=>{S.profile.trip=readTrip();dput('kv','profile',S.profile);tripHint()};
 $('#tripStops').addEventListener('change',saveTrip);
 $('#tripStops').addEventListener('click',e=>{const x=e.target.closest('[data-tx]');if(!x)return;const t=readTrip();t.splice(+x.dataset.tx,1);S.profile.trip=t;dput('kv','profile',S.profile);renderTrip()});
 $('#tripAdd').onclick=()=>{const t=readTrip(),last=t.at(-1);t.push({city:'',from:last?.to||'',to:''});S.profile.trip=t;dput('kv','profile',S.profile);renderTrip();$$('#tripStops [data-tf=city]').at(-1).focus()};
@@ -231,17 +236,25 @@ Reply with only JSON: {"summary":"","days":[{"day":1,"title":"","itemIds":[""],"
     const got=arr(r?.days);
     tripLooks=list.map((d,k)=>({...d,look:cleanLooks({looks:[got.find(x=>+x?.day===k+1)||got[k]]})[0]||null}));
     const pack=[...new Set(tripLooks.flatMap(t=>t.look?t.look.items:[]))];
-    out.innerHTML=`<div class="tripsum"><p>${esc(str(r?.summary,500))}</p>
-    ${pack.length?`<h3 class="sub">רשימת אריזה · ${pack.length} פריטים</h3><div class="strip">${pack.map(i=>`<button class="card" data-item="${esc(i.id)}">${tile(i)}<small>${esc(i.name)}</small></button>`).join('')}</div><button id="tripCopy" type="button">העתקת רשימת האריזה</button>`:''}</div>`
+    const thumbs=L=>L?`<span class="tthumbs">${L.items.slice(0,4).map(i=>tile(i)).join('')}</span>`:'';
+    out.innerHTML=`<div class="resbar"><span class="small muted">${esc(tripLine(stops))}</span><span class="row"><button type="button" class="resx" id="tripAll">פתיחת כל הימים</button><button type="button" class="resx" id="tripEdit">✎ עריכה</button><button type="button" class="resx" id="tripClose">✕ סגירה</button></span></div>
+    <div class="tripsum"><p>${esc(str(r?.summary,500))}</p>
+    ${pack.length?`<details class="packlist"><summary>🧺 רשימת אריזה · ${pack.length} פריטים</summary><div class="strip">${pack.map(i=>`<button class="card" data-item="${esc(i.id)}">${tile(i)}<small>${esc(i.name)}</small></button>`).join('')}</div><button id="tripCopy" type="button">העתקת רשימת האריזה</button></details>`:''}</div>`
     +tripLooks.map((t,k)=>{const w=t.w,dd=new Date(t.date+'T12:00:00');
-      return`<div class="tripday"><h3>יום ${WD[dd.getDay()]} · ${dd.getDate()}.${dd.getMonth()+1} · ${esc(t.places.join(' ← '))}</h3>
-      <p class="small muted">${w?`${wIcon(w.code)} ${esc(WMO[w.code]||'')} · <span dir="ltr">${w.lo}°–${w.hi}°</span>${w.rain!=null?` · סיכוי לגשם ${num(w.rain)}%`:''}${w.typical?' · לפי מזג האוויר בתאריך הזה בשנה שעברה':''}`:'אין נתוני מזג אוויר ליום הזה'}</p>
-      ${t.look?looksHTML('trip'+k,[t.look]):'<p class="small">לא הצלחתי להרכיב לוק ליום הזה.</p>'}</div>`}).join('');
+      return`<details class="tripday"${k?'':' open'}><summary><span class="tdh"><b>יום ${WD[dd.getDay()]} · ${dd.getDate()}.${dd.getMonth()+1} · ${esc(t.places.join(' ← '))}</b>
+      <span class="small muted">${w?`${wIcon(w.code)} ${esc(WMO[w.code]||'')} · <bdi dir="ltr">${w.lo}°–${w.hi}°</bdi>${w.rain!=null?` · סיכוי לגשם ${num(w.rain)}%`:''}${w.typical?' · לפי השנה שעברה':''}`:'אין נתוני מזג אוויר'}</span></span>${thumbs(t.look)}</summary>
+      ${t.look?looksHTML('trip'+k,[t.look]):'<p class="small">לא הצלחתי להרכיב לוק ליום הזה.</p>'}</details>`}).join('');
+    $('#tripForm').hidden=true;
     hydrate(out);
   }catch(err){out.innerHTML=`<p class="small">${esc(err instanceof ApiErr&&/[א-ת]/.test(err.message)&&!/NO_KEY/.test(err.message)?err.message:friendly(err))}</p>`}
   b.disabled=false;
 };
-$('#tripOut').addEventListener('click',e=>{if(!e.target.closest('#tripCopy'))return;
+$('#tripOut').addEventListener('click',e=>{
+  if(e.target.closest('#tripClose')){$('#tripOut').innerHTML='';$('#tripForm').hidden=false;$('#foldTrip').scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(e.target.closest('#tripEdit')){$('#tripForm').hidden=!$('#tripForm').hidden;return}
+  const all=e.target.closest('#tripAll');if(all){const ds=$$('#tripOut .tripday'),open=!ds.every(d=>d.open);ds.forEach(d=>d.open=open);all.textContent=open?'צמצום כל הימים':'פתיחת כל הימים';return}
+  if(!e.target.closest('#tripCopy'))return;
   const items=[...new Set(tripLooks.flatMap(t=>t.look?t.look.items:[]))];
   const text='🧳 רשימת אריזה\n'+items.map(i=>'☐ '+i.name).join('\n');
   navigator.clipboard?.writeText(text).then(()=>toast('הרשימה הועתקה'),()=>toast('לא הצלחתי להעתיק'))});
+document.addEventListener('click',e=>{const x=e.target.closest('[data-resx]');if(!x)return;const el=$(x.dataset.resx);if(el)el.innerHTML=''});
