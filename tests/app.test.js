@@ -869,3 +869,23 @@ test('tinder for clothes: swipe looks (some with a new piece), learn a style DNA
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('tinder for clothes with an empty closet plays on the sample closet of real catalog photos', async () => {
+  const a = await app();
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY]);
+  await a.open('stylist');
+  await a.page.click('[data-swstart]');
+  await a.page.waitForSelector('.swcard');
+  assert.match(await a.page.textContent('.swsample'), /ארון לדוגמה/);
+  const src = await a.page.getAttribute('.swcard .tile img', 'src');
+  assert.match(src, /^demo\/\w+\.jpg$/);
+  const p = a.gemini.prompts.find(t => /running a "swipe" game/.test(t));
+  assert.match(p, /SAMPLE closet/);
+  assert.match(p, /smpshirt \| חולצה מכופתרת לבנה/);
+  for (let i = 0; i < 3; i++) { await a.page.click('[data-swyes]'); await a.page.waitForTimeout(300); }
+  await a.page.waitForSelector('.dna');
+  assert.match(a.gemini.prompts.find(t => /style DNA/.test(t)), /starter pieces for a capsule wardrobe/);
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

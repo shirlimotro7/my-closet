@@ -536,3 +536,4 @@ html[dir="ltr"] .fold>summary::after{margin-inline:6px}
 .dnarow{display:grid;grid-template-columns:110px 1fr 44px;gap:8px;align-items:center}
 .dnarow .freebar{margin:0}
 .swbtns{direction:ltr}
+.swsample{margin:0;background:var(--soft);border-radius:14px;padding:10px 12px;font-size:14px}

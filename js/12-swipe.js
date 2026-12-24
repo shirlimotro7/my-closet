@@ -3,7 +3,14 @@
    Right = love, left = not for me. Every round the stylist learns her taste (a style DNA) and
    recommends what to buy, weighing the closet, the taste and how many outfits a piece unlocks.
    The taste is kept in the profile, and every stylist request takes it into account. */
-const SW={deck:[],i:0,round:[]};
+const SW={deck:[],i:0,round:[],sample:false};
+// a closet that is still (almost) empty plays on a sample closet: catalog photos the app made (demo/)
+const SAMPLE=[['smpshirt','shirt','חולצה מכופתרת לבנה','חולצה','לבן'],['smptop','top','חולצת ריב חומה','חולצה','חום'],['smpjeans','jeans','ג׳ינס כחול ישר','מכנסיים','כחול'],['smpskirt','skirt','חצאית מעטפת מג׳ינס','חצאית','כחול כהה'],
+  ['smpdress','dress','שמלת נקודות חומה','שמלה','חום'],['smpcoat','coat','מעיל צמר אפור','מעיל','אפור'],['smpboots','boots','מגפוני קרוקו חומים','נעליים','חום'],['smpsandals','sandals','סנדלים שחורים','נעליים','שחור']]
+  .map(([id,f,name,category,color])=>({id,name,category,src:`demo/${f}.jpg`,color}));
+const swItems=()=>SW.sample?SAMPLE:S.items;
+const swWardrobe=()=>SW.sample?SAMPLE.map(i=>[i.id,i.name,i.category,i.color,'','',''].join(' | ')).join('\n'):wardrobeText();
+const swTile=i=>i.src?`<span class="tile"><img src="${esc(i.src)}" alt="${esc(i.name)}"></span>`:tile(i);
 const tasteOf=()=>P().taste||{likes:[],dislikes:[]};
 const tasteText=()=>{const t=P().taste;return t&&t.text?`\nCLIENT TASTE (learned from her swipes): ${t.text}`:''};
 const swipeList=a=>arr(a).slice(0,25).map(x=>`${x.t}${x.s?` (${x.s})`:''}${x.n?` + new: ${x.n}`:''}`).join('; ')||'none yet';
@@ -11,8 +18,8 @@ const STYLE_WORDS=['minimalist','romantic','street','classic','boho','edgy','spo
 function swipePrompt(){const t=tasteOf();
   return`You are a personal stylist running a "swipe" game to learn the client's taste.
 ${skill()}
-WARDROBE (id | name | category | colors | style | seasons | occasions):
-${wardrobeText()||'(empty)'}
+${SW.sample?'Her closet is still empty, so this round uses a SAMPLE closet (not hers) only to learn her taste.\n':''}WARDROBE (id | name | category | colors | style | seasons | occasions):
+${swWardrobe()||'(empty)'}
 TASTE SO FAR: liked: ${swipeList(t.likes)}. Disliked: ${swipeList(t.dislikes)}.
 Create 8 varied outfits. About half use only wardrobe ids. The others combine wardrobe ids with exactly ONE new piece she does not own (realistic, easy to buy, flattering for her body shape). If the wardrobe is small, use more new pieces.
 ${t.likes.length+t.dislikes.length<8?'Vary the styles widely so her swipes reveal her taste.':'Explore around the styles she liked, keep two surprises, and avoid what she disliked.'}
@@ -30,11 +37,11 @@ DISLIKED: ${swipeList(t.dislikes)}
 dna: 2-4 styles with percentages that add up to 100; style names in Hebrew, short (e.g. "מינימליסטית", "רומנטית", "קלאסית").
 summary: 2 warm sentences in Hebrew about her taste.
 taste: 1-2 sentences in English for a stylist (what she loves, what to avoid).
-buy: the 3 purchases that best fit her taste AND unlock the most outfits with what she already owns; prefer new pieces she liked. For each: name (Hebrew, specific), description (Hebrew), category (Hebrew), query (English shopping search starting with women/men), why (Hebrew: which of her items it pairs with and why it suits her).
+buy: the 3 purchases that best fit her taste AND unlock the most outfits with what she already owns; prefer new pieces she liked.${S.items.length<3?' Her own closet is still (almost) empty and the swipes used a sample closet, so suggest versatile starter pieces for a capsule wardrobe in her taste, not tied to the sample items.':''} For each: name (Hebrew, specific), description (Hebrew), category (Hebrew), query (English shopping search starting with women/men), why (Hebrew: which of her items it pairs with and why it suits her).
 Reply with only JSON: {"dna":[{"style":"","pct":0}],"summary":"","taste":"","buy":[{"name":"","description":"","category":"","query":"","why":""}]}`}
 const newTile=n=>`<span class="tile newtile"><i style="background:${hex(n.color)}"></i><b>${esc(n.name)}</b><small>✨ חדש, לא בארון</small></span>`;
 function swCard(L){return`<div class="swcard" tabindex="0" aria-label="${esc(L.title)}"><span class="swtag love">אהבתי ♥</span><span class="swtag nope">לא בשבילי</span>
-  <div class="collage">${L.items.map(i=>tile(i)).join('')}${L.new?newTile(L.new):''}</div>
+  <div class="collage">${L.items.map(swTile).join('')}${L.new?newTile(L.new):''}</div>
   <h3>${esc(L.title)}</h3><p class="small">${esc(L.why)}</p></div>`}
 function swShow(){
   const box=$('#swDeck');if(!box)return;
@@ -84,10 +91,12 @@ async function swStart(){
     <p class="small muted">ימינה אם אהבת, שמאלה אם לא. חלק מהלוקים כוללים פריט חדש שאין לך, כדי שאדע גם מה כדאי לך לקנות.</p>
     <p class="small muted" id="swCount" aria-live="polite"></p><div id="swDeck" class="swdeck"></div>
     <div class="row swbtns" id="swBtns" hidden><button class="swno" data-swno aria-label="לא בשבילי">✕</button><button class="swyes primary" data-swyes aria-label="אהבתי">♥</button></div>`);
+  SW.sample=S.items.length<3;
+  if(SW.sample)$('#swCount').insertAdjacentHTML('beforebegin','<p class="swsample">👗 הארון שלך עוד ריק, אז נשחק על ארון לדוגמה. ככל שתוסיפי בגדים, ההמלצות יתאימו גם לארון שלך.</p>');
   $('#swDeck').innerHTML=busy('הסטייליסטית מכינה לך לוקים…');SW.deck=[];SW.i=0;SW.round=[];
   try{const r=await askJSON(swipePrompt(),[],{temperature:1,fast:true});
     SW.deck=arr(r?.looks).map(L=>({title:str(L?.title,80),style:STYLE_WORDS.includes(L?.style)?L.style:'',why:str(L?.why,200),
-      items:arr(L?.itemIds).map(id=>S.items.find(i=>i.id===String(id))).filter(Boolean),
+      items:arr(L?.itemIds).map(id=>swItems().find(i=>i.id===String(id))).filter(Boolean),
       new:L?.new&&L.new.name?{name:str(L.new.name,80),description:str(L.new.description,300),category:str(L.new.category,30),color:str(L.new.color,9),query:str(L.new.query,150)}:null}))
       .filter(L=>L.items.length||L.new).slice(0,8);
     if(!SW.deck.length)throw new Error('לא הצלחתי להכין לוקים. נסי שוב.');
@@ -108,7 +117,7 @@ i18nLoad({'טינדר לבגדים 🔥':'Tinder for clothes 🔥','סוויפ �
 'ה-DNA הסגנוני שלך 🧬':'Your style DNA 🧬','מה כדאי לקנות':'What to buy next','חיפוש בחנויות':'Search stores',
 '✨ הסטייליסטית תתחשב בטעם שלך בכל הלוקים ובהמלצות.':'✨ The stylist will take your taste into account in every look and suggestion.',
 'עוד סבב':'Another round','עוד סבב סוויפים 🔥':'Another swipe round 🔥','בואי נתחיל 🔥':'Let’s start 🔥','איפוס הטעם':'Reset my taste',
-'לאפס את הטעם שהסטייליסטית למדה?':'Reset the taste the stylist learned?','אופס':'Reset','לא הצלחתי להכין לוקים. נסי שוב.':'I could not prepare looks. Please try again.'});
+'לאפס את הטעם שהסטייליסטית למדה?':'Reset the taste the stylist learned?','👗 הארון שלך עוד ריק, אז נשחק על ארון לדוגמה. ככל שתוסיפי בגדים, ההמלצות יתאימו גם לארון שלך.':'👗 Your closet is still empty, so we’ll play on a sample closet. As you add clothes, the suggestions will fit your own closet too.','אופס':'Reset','לא הצלחתי להכין לוקים. נסי שוב.':'I could not prepare looks. Please try again.'});
 i18nLoad({'טינדר לבגדים 🔥':'कपड़ों का टिंडर 🔥','סוויפ ימינה על לוקים שאהבת ושמאלה על מה שלא. הסטייליסטית לומדת את הטעם שלך וממליצה מה לקנות.':'पसंद आए लुक पर दाएँ स्वाइप करें, बाकी पर बाएँ। स्टाइलिस्ट आपकी पसंद सीखती है और बताती है क्या ख़रीदें।',
 'ימינה אם אהבת, שמאלה אם לא. חלק מהלוקים כוללים פריט חדש שאין לך, כדי שאדע גם מה כדאי לך לקנות.':'पसंद आए तो दाएँ, नहीं तो बाएँ। कुछ लुक में ऐसा नया कपड़ा है जो आपके पास नहीं है, ताकि मैं जान सकूँ कि क्या ख़रीदना अच्छा रहेगा।',
 'אהבתי ♥':'पसंद ♥','לא בשבילי':'मेरे लिए नहीं','אהבתי':'पसंद','✨ חדש, לא בארון':'✨ नया, अलमारी में नहीं',
@@ -116,5 +125,5 @@ i18nLoad({'טינדר לבגדים 🔥':'कपड़ों का टिंड
 'ה-DNA הסגנוני שלך 🧬':'आपका स्टाइल DNA 🧬','מה כדאי לקנות':'आगे क्या ख़रीदें','חיפוש בחנויות':'स्टोर में खोजें',
 '✨ הסטייליסטית תתחשב בטעם שלך בכל הלוקים ובהמלצות.':'✨ स्टाइलिस्ट हर लुक और सुझाव में आपकी पसंद का ध्यान रखेगी।',
 'עוד סבב':'एक और राउंड','עוד סבב סוויפים 🔥':'स्वाइप का एक और राउंड 🔥','בואי נתחיל 🔥':'चलिए शुरू करें 🔥','איפוס הטעם':'मेरी पसंद रीसेट करें',
-'לאפס את הטעם שהסטייליסטית למדה?':'स्टाइलिस्ट की सीखी पसंद रीसेट करें?','אופס':'रीसेट हो गया','לא הצלחתי להכין לוקים. נסי שוב.':'लुक तैयार नहीं हो सके। फिर से कोशिश करें।'},'hi');
+'לאפס את הטעם שהסטייליסטית למדה?':'स्टाइलिस्ट की सीखी पसंद रीसेट करें?','👗 הארון שלך עוד ריק, אז נשחק על ארון לדוגמה. ככל שתוסיפי בגדים, ההמלצות יתאימו גם לארון שלך.':'👗 आपकी अलमारी अभी खाली है, इसलिए हम एक सैंपल अलमारी पर खेलेंगे। जैसे-जैसे आप कपड़े जोड़ेंगी, सुझाव आपकी अपनी अलमारी के हिसाब से भी होंगे।','אופס':'रीसेट हो गया','לא הצלחתי להכין לוקים. נסי שוב.':'लुक तैयार नहीं हो सके। फिर से कोशिश करें।'},'hi');
 renderTaste();
