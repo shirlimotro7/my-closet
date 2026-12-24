@@ -736,3 +736,22 @@ test('new closets: progress to the first look, one tap to get it, measured once'
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('variety: the stylist sees how often each item was suggested and the recent outfits, in a new order', async () => {
+  const a = await app();
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY, ['blobs', 'garm0001x', blob(img.resultB64, 'image/png')], ['items', 'itm00001', item('itm00001', 'garm0001x')], ['items', 'itm00002', item('itm00002', 'garm0001x')]]);
+  await a.open('stylist');
+  await a.page.click('#go');
+  await a.page.waitForSelector('#out .look');
+  await a.page.click('#go');
+  await a.page.waitForSelector('#out .look');
+  const p = a.gemini.prompts.filter(t => /WARDROBE \(id/.test(t));
+  assert.ok(p.length >= 2);
+  assert.match(p[0], /\| suggested\)/);
+  assert.doesNotMatch(p[0], /RECENTLY SUGGESTED OUTFITS/, 'nothing to avoid the first time');
+  assert.match(p[1], /RECENTLY SUGGESTED OUTFITS \(do not repeat[^\n]*\[itm0000/);
+  assert.match(p[1], /itm00001 \|[^\n]*\| [1-9]\d*\n|itm00001 \|[^\n]*\| [1-9]\d*$/m, 'the count went up');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

@@ -166,14 +166,27 @@ function normalize(r){const pick=(a,L)=>[...new Set(arr(a).map(String).filter(x=
 const P=()=>S.profile;
 const wardrobeText=()=>S.items.slice(0,300).map(i=>[i.id,i.name,i.category,arr(i.colors).map(c=>c.name).join('/'),arr(i.style).join('/'),arr(i.seasons).join('/'),arr(i.occasions).join('/')].join(' | ')).join('\n');
 const skill=()=>`STYLIST SKILL (follow these rules):\n${P().rules||DEFAULT_RULES}\n\nCLIENT STYLE PROFILE: ${P().style||'(not given)'}`;
+/* variety: the device remembers how often each item was suggested and the recent outfits,
+   and the stylist sees the wardrobe in a new order each time, so the same favourites do not repeat */
+const SUGG_KEY='lookli-sugg';
+function suggMem(){try{const m=JSON.parse(localStorage.getItem(SUGG_KEY)||'{}');return{n:m.n&&typeof m.n==='object'?m.n:{},recent:Array.isArray(m.recent)?m.recent:[]}}catch{return{n:{},recent:[]}}}
+function rememberLooks(looks){const m=suggMem();
+  for(const L of looks){const ids=arr(L.items).map(i=>i.id);ids.forEach(id=>m.n[id]=(m.n[id]||0)+1);if(ids.length)m.recent.unshift(ids)}
+  m.recent=m.recent.slice(0,15);const live=new Set(S.items.map(i=>i.id));for(const k in m.n)if(!live.has(k))delete m.n[k];
+  try{localStorage.setItem(SUGG_KEY,JSON.stringify(m))}catch{}}
+function looksWardrobe(){const m=suggMem(),list=S.items.slice(0,300).map(i=>[i,Math.random()]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
+  return list.map(i=>[i.id,i.name,i.category,arr(i.colors).map(c=>c.name).join('/'),arr(i.style).join('/'),arr(i.seasons).join('/'),arr(i.occasions).join('/'),m.n[i.id]||0].join(' | ')).join('\n')}
+function varietyText(){const m=suggMem();
+  return`VARIETY (important): the "suggested" column says how many times each item was already suggested to this client. Build at least two of the outfits around items suggested rarely (0-1 times) when they suit the request, mix categories and colors across the 3 outfits, and do not use the same main piece (top, dress or outer layer) in more than one outfit.${m.recent.length?`\nRECENTLY SUGGESTED OUTFITS (do not repeat these combinations; change at least two pieces): ${m.recent.slice(0,10).map(r=>'['+r.join(',')+']').join(' ')}`:''}`}
 function looksPrompt({occ,season,notes,weather,anchor}){
   const a=S.items.find(x=>x.id===anchor);
   return`You are a personal stylist who works only with the client's own wardrobe.
 ${skill()}
 REQUEST: occasion: ${occ||'any'}; season: ${season||'any'}; ${weather?`today's weather: ${weather}; `:''}notes: ${notes||'none'}
 ${a?`Every outfit MUST include item ${a.id} (${a.name}).`:''}
-WARDROBE (id | name | category | colors | style | seasons | occasions):
-${wardrobeText()}
+WARDROBE (id | name | category | colors | style | seasons | occasions | suggested):
+${looksWardrobe()}
+${varietyText()}
 
 Create 3 distinct outfits using ONLY ids from the wardrobe list. If the wardrobe cannot make a complete outfit, use what exists and describe the most important missing piece in "missing".
 "missing" is one purchasable piece that would clearly complete or elevate that outfit, or null.
