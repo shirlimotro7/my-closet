@@ -3,7 +3,8 @@
 /* ======================= Gemini ======================= */
 class ApiErr extends Error{}
 const isAbort=e=>e?.name==='AbortError'||/CANCELLED|aborted/i.test(e?.message||'');
-function friendly(e){const m=String(e?.message||e);
+function friendlyCode(e){const m=String(e?.message||e||'');return(m.match(/NO_CREDITS|NO_KEY|BUSY|AI_FAILED|SERVER_KEY|SERVER_BILLING|TOO_FAST|TEXT_LIMIT|SIGN_IN|CANCELLED|SAFETY|blocked|quota|billing/i)||['other'])[0]}
+function friendly(e){if(!/CANCELLED/.test(String(arguments[0]?.message||'')))track('problem',{kind:friendlyCode(arguments[0])});const m=String(e?.message||e);
   if(isAbort(e))return'החיפוש בוטל.';
   if(/API key not valid|API_KEY_INVALID/i.test(m))return'המפתח לא תקין. בדקי אותו בהגדרות.';
   if(/limit: ?0\b/i.test(m))return'המודל הזה לא כלול במסלול החינמי של החשבון שלך. צריך להפעיל חיוב (Set up billing) ב-Google AI Studio. ('+m.slice(0,90)+')';

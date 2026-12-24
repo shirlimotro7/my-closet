@@ -50,6 +50,8 @@ function safeHTML(h){
   return t.innerHTML;
 }
 const cleanWL=l=>arr(l).filter(w=>w&&typeof w==='object').map(w=>({...w,url:httpsOnly(w.url),image:httpsOnly(w.image)}));
+// anonymous usage events (Google Analytics): which feature was used, never photos, names or text
+function track(name,params){try{if(window.gtag)gtag('event',name,params||{})}catch(e){}}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;clearTimeout(tt);if(m)tt=setTimeout(()=>t.textContent='',3500)}
 // a friendly invitation instead of asking for a key: guests are invited to sign in for the free pictures
 const keyMsg=()=>CLOUD.uid?'':'🎁 כל משתמשת חדשה מקבלת <b>20 תמונות AI בחינם</b>! <a href="#settings">מתחברים עם Google</a> ומתחילים לעצב.';

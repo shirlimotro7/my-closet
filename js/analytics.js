@@ -12,4 +12,5 @@ if(GTAG_ID&&/^https:/.test(location.protocol)&&!/localhost|127\.0\.0\.1/.test(lo
   const g=document.createElement('script');g.async=true;g.src='https://www.googletagmanager.com/gtag/js?id='+GTAG_ID;document.head.append(g);
   window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments)};
   gtag('js',new Date());gtag('config',GTAG_ID);
+  if(/welcome\.html$/.test(location.pathname))gtag('event','login',{method:'Google'});
 }

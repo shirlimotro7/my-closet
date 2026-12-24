@@ -662,3 +662,21 @@ test('language: Hebrew in Israel, English elsewhere, and the visitor can switch'
   assert.equal(await a.page.getAttribute('[data-lang="he"]', 'aria-pressed'), 'true');
   assert.deepEqual(a.errors, []);
 });
+
+test('usage events are anonymous: the feature name only, never names, photos or text', async () => {
+  const a = await app();
+  await a.ctx.addInitScript(() => { window.__ev = []; window.gtag = (...x) => window.__ev.push(x); });
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY, ['blobs', 'garm0001x', blob(img.resultB64, 'image/png')], ['items', 'itm00001', item('itm00001', 'garm0001x', { name: 'מעיל סודי' })]]);
+  await a.open('stylist');
+  await a.page.fill('#sNotes', 'טקסט פרטי');
+  await a.page.click('#go');
+  await a.page.waitForSelector('#out .look');
+  await a.page.click('[data-worelook]');
+  const ev = await a.page.evaluate(() => window.__ev);
+  const names = ev.filter(x => x[0] === 'event').map(x => x[1]);
+  assert.ok(names.includes('view_tab') && names.includes('stylist_looks') && names.includes('wore_today'), names.join());
+  const all = JSON.stringify(ev);
+  assert.ok(!/מעיל סודי|טקסט פרטי|itm00001|data:image/.test(all), 'no content in the events');
+  assert.deepEqual(a.errors, []);
+});

@@ -80,7 +80,7 @@ async function runTry(ids,note){
     const imgs=[me];for(const it of items)imgs.push(await forApi(await dget('blobs',it.img),1024));
     const out=await genImage(tryPrompt(items,note),imgs,nearRatio(me.canvas.width,me.canvas.height));
     const r={id:newId(),img:await putBlob(out),me:T.me,itemIds:items.map(i=>i.id),note,at:Date.now(),saved:false};
-    T.list.unshift(r);await dput('kv','tryons',T.list);st.innerHTML='';renderTry();toast('המדידה מוכנה');
+    T.list.unshift(r);await dput('kv','tryons',T.list);st.innerHTML='';renderTry();toast('המדידה מוכנה');track('try_on',{source:'closet'});
     if(location.hash==='#tryon'&&sheet.hidden)openLook(r.id,true);else $('#tryRes').scrollIntoView({behavior:'smooth'});
   }catch(err){st.innerHTML=`<div class="box"><p>${esc(friendly(err))}</p></div>`}
   go.disabled=false;
@@ -109,7 +109,7 @@ async function runLook(){
     const out=await genImage(lookPrompt(note),[me,lk],nearRatio(me.canvas.width,me.canvas.height));
     if(!T.look.id)T.look.id=await putBlob(T.look.blob);
     const r={id:newId(),img:await putBlob(out),me:T.me,look:T.look.id,itemIds:[],note,at:Date.now(),saved:false};
-    T.list.unshift(r);await dput('kv','tryons',T.list);st.innerHTML='';renderTry();toast('המדידה מוכנה');
+    T.list.unshift(r);await dput('kv','tryons',T.list);st.innerHTML='';renderTry();toast('המדידה מוכנה');track('try_on',{source:'look'});
     if(location.hash==='#tryon'&&sheet.hidden)openLook(r.id,true);else $('#tryRes').scrollIntoView({behavior:'smooth'});
   }catch(err){st.innerHTML=`<div class="box"><p>${esc(friendly(err))}</p></div>`}
   go.disabled=false;

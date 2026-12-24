@@ -59,3 +59,7 @@ function restoreUI(){
 route();
 load().then(()=>{restoreUI();return startCloud()}).catch(err=>banner('לא הצלחתי לפתוח את האחסון בדפדפן: '+esc(err?.message||err)));
 navigator.storage?.persist?.().catch(()=>{});
+
+// which features people reach for (anonymous: the feature only)
+{const TAPS=[['#go','stylist_looks'],['#gapBtn','closet_analysis'],['#buyGo','buy_check'],['#daily','daily_look'],['#tripGo','trip_plan'],['#findGo','find_items'],['#lookFind','find_items'],['[data-tfind]','find_items'],['[data-shop],[data-gshop],[data-fs],[data-fsel]','shop_search'],['[data-savelook]','save_look'],['[data-worelook],#logToday','wore_today'],['[data-tryon]','try_on_start'],['[data-login]','login_click'],['[data-guest]','guest_peek'],['#tripCopy','packing_copy']];
+document.addEventListener('click',e=>{for(const[sel,name]of TAPS)if(e.target.closest(sel)){track(name);break}},true)}

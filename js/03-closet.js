@@ -6,7 +6,7 @@ function wearStats(){const m={};for(const w of S.wear)for(const e of arr(w.entri
 
 /* ======================= routing ======================= */
 const VIEWS=['home','closet','add','today','stylist','boards','tryon','shop','settings'];
-function route(){const h=location.hash.slice(1);let v=VIEWS.includes(h)?h:'closet';
+function route(){const h=location.hash.slice(1);let v=VIEWS.includes(h)?h:'closet';track('view_tab',{tab:v});
   VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);document.body.classList.toggle('onhome',v==='home');
   $$('#tabs a,.gear').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));
   if(v==='boards'&&!cur)renderBoards();
@@ -88,7 +88,7 @@ async function processFile(file,asIs=false,want=''){
     job.status(`יוצרת ${list.length===1?'צילום קטלוג':list.length+' צילומי קטלוג'}… (בערך חצי דקה לפריט)`);
     for(const raw of list){
       const it={...normalize(raw),id:newId(),created:Date.now(),src:srcId};
-      try{const b=await genImage(catalogPrompt(it),[src]);it.img=await putBlob(b);it.cut=await putBlob(await cutWhite(b));await saveItem(it);job.add(it);done++;
+      try{const b=await genImage(catalogPrompt(it),[src]);it.img=await putBlob(b);it.cut=await putBlob(await cutWhite(b));await saveItem(it);job.add(it);done++;track('add_item',{method:'photo'});
         job.status(`נוצרו ${done} מתוך ${list.length}…`)}
       catch(e){fail=e;if(e instanceof ApiErr&&/NO_KEY|key|quota|429|billing/i.test(e.message))break}
     }
@@ -103,7 +103,7 @@ async function saveAsIs(file,src,job,tags=null,name=''){
   let it={...normalize(tags||{name:name||'פריט חדש'}),id:newId(),created:Date.now(),asIs:true,untagged:!tags};
   it.img=await putBlob(keep);
   it.cut=await cutWhite(keep).then(putBlob).catch(()=>it.img);
-  await saveItem(it);job.add(it);
+  await saveItem(it);job.add(it);track('add_item',{method:'ready'});
   if(tags){job.status('נשמרה כמו שהיא, עם תגיות.','ok');return}
   if(!hasAI()){job.status('נשמרה בארון כמו שהיא.','ok');return}
   job.status('נשמרה בארון. האתר מוסיף תגיות…');
