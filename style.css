@@ -497,3 +497,5 @@ html[dir="ltr"] .fold>summary::after{margin-inline:6px}
 .demowait .bar{margin-top:8px}
 .democta{margin-top:4px}
 @media (max-width:560px){#demoOut .look{grid-template-columns:1fr}}
+.demolink{color:var(--ink);text-decoration:underline;font-weight:700}
+.demogrid{grid-template-columns:repeat(4,minmax(0,1fr))}

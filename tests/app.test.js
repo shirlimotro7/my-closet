@@ -702,7 +702,7 @@ test('language: Hindi in India, with English for anything not yet translated, an
   await a.ctx.close();
 });
 
-test.skip('try-it-now demo on the home page: ready looks with no account and no AI call', async () => {
+test('try-it-now demo on the home page: ready looks with no account and no AI call', async () => {
   const a = await app({ noUid: true });
   await a.open('home');
   await a.page.click('[data-demo-occ]');
