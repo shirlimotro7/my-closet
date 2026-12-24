@@ -832,3 +832,40 @@ test('body shape rules from measurements', async () => {
   assert.deepEqual(r, ['hourglass', 'pear', 'inverted', 'rectangle', 'apple']);
   await a.ctx.close();
 });
+
+test('tinder for clothes: swipe looks (some with a new piece), learn a style DNA, recommend buys, and teach the stylist', async () => {
+  const a = await app();
+  await a.ctx.addInitScript(() => { window.__ev = []; window.gtag = (...x) => window.__ev.push(x); });
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY, ['blobs', 'garm0001x', blob(img.resultB64, 'image/png')], ['items', 'itm00001', item('itm00001', 'garm0001x')], ['items', 'itm00002', item('itm00002', 'garm0001x')]]);
+  await a.open('stylist');
+  await a.page.click('[data-swstart]');
+  await a.page.waitForSelector('.swcard');
+  assert.match(await a.page.textContent('#swCount'), /1 \/ 3/);
+  await a.page.click('[data-swno]');
+  await a.page.waitForFunction(() => /2 \/ 3/.test(document.querySelector('#swCount').textContent));
+  assert.ok(await a.page.locator('.swcard .newtile').isVisible(), 'a new piece she does not own is on the card');
+  await a.page.click('[data-swyes]');
+  await a.page.waitForFunction(() => /3 \/ 3/.test(document.querySelector('#swCount').textContent));
+  // a real swipe gesture to the right
+  const box = await a.page.locator('.swcard').boundingBox();
+  await a.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await a.page.mouse.down();
+  await a.page.mouse.move(box.x + box.width / 2 + 160, box.y + box.height / 2, { steps: 8 }); await a.page.mouse.up();
+  await a.page.waitForSelector('.dna');
+  assert.match(await a.page.textContent('.dna'), /רומנטית/);
+  assert.match(await a.page.textContent('.dna'), /חצאית סאטן ורודה/);
+  const dnaPrompt = a.gemini.prompts.find(t => /describe the client's style DNA/.test(t));
+  assert.match(dnaPrompt, /LIKED: [^\n]*לוק עם חדש \(romantic\) \+ new: חצאית סאטן ורודה/);
+  assert.match(dnaPrompt, /DISLIKED: [^\n]*לוק מהארון/);
+  await a.page.click('#panel .dna [data-close]');
+  // the taste stays on the stylist page and goes into every stylist request
+  assert.match(await a.page.textContent('#swTaste'), /ה-DNA הסגנוני שלך/);
+  await a.page.click('#go');
+  await a.page.waitForSelector('#out .look');
+  const p = a.gemini.prompts.filter(t => /WARDROBE \(id/.test(t) && /Create \d+ distinct/.test(t)).pop();
+  assert.match(p, /CLIENT TASTE \(learned from her swipes\): loves soft romantic pieces/);
+  const names = (await a.page.evaluate(() => window.__ev)).filter(x => x[0] === 'event').map(x => x[1]);
+  assert.ok(names.includes('swipe_round') && names.includes('taste_dna'), names.join());
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

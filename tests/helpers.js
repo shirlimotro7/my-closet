@@ -70,6 +70,14 @@ function geminiMock(img, opts = {}) {
       const ids = [...t.matchAll(/^(\w+) \|/gm)].map(m => m[1]);
       return route.fulfill(reply({ looks: [{ title: 'לוק', itemIds: ids.slice(0, 3), why: 'מתאים', tip: 'טיפ', missing: null }] }));
     }
+    if (/running a "swipe" game/.test(t)) {
+      const ids = [...t.matchAll(/^(\w+) \|/gm)].map(m => m[1]).filter(x => x !== 'id');
+      return route.fulfill(reply({ looks: [
+        { title: 'לוק מהארון', style: 'classic', itemIds: ids.slice(0, 2), new: null, why: 'קלאסי' },
+        { title: 'לוק עם חדש', style: 'romantic', itemIds: ids.slice(0, 1), new: { name: 'חצאית סאטן ורודה', description: 'מידי', category: 'חצאית', color: '#ff8fc0', query: 'women pink satin skirt' }, why: 'רומנטי' },
+        { title: 'לוק שלישי', style: 'street', itemIds: ids.slice(1, 2), new: null, why: 'רחוב' }] }));
+    }
+    if (/describe the client's style DNA/.test(t)) return route.fulfill(reply({ dna: [{ style: 'רומנטית', pct: 60 }, { style: 'קלאסית', pct: 40 }], summary: 'את אוהבת רכות', taste: 'loves soft romantic pieces', buy: [{ name: 'חצאית סאטן ורודה', description: 'מידי', category: 'חצאית', query: 'women pink satin skirt', why: 'עם החולצה הלבנה' }] }));
     if (/clothing the client loved/.test(t)) return route.fulfill(reply(opts.detect || { dept: 'women', items: [
       { name: 'חולצה לבנה', description: '', category: '', query: 'white shirt', brand: '', color: 'white' },
       { name: 'מכנסיים כחולים', description: '', category: '', query: 'blue pants', brand: '', color: 'blue' }] }));
