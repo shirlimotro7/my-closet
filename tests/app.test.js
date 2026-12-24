@@ -701,3 +701,18 @@ test('language: Hindi in India, with English for anything not yet translated, an
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test.skip('try-it-now demo on the home page: ready looks with no account and no AI call', async () => {
+  const a = await app({ noUid: true });
+  await a.open('home');
+  await a.page.click('[data-demo-occ]');
+  await a.page.waitForSelector('#demoOut .look');
+  assert.equal(await a.page.locator('#demoOut .look').count(), 2);
+  assert.ok(await a.page.locator('#demoOut [data-login]').isVisible(), 'sign-in invitation under the looks');
+  assert.equal(a.calls ? a.calls.length : 0, 0, 'no AI call');
+  await a.open('closet');
+  await a.page.click('[data-demo]');
+  await a.page.waitForFunction(() => location.hash === '#home');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

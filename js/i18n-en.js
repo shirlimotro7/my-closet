@@ -1,6 +1,7 @@
 'use strict';
 /* English for every Hebrew text in the app (see js/i18n.js). Keys are the Hebrew exactly as shown; {0},{1} stand for inserted values. */
-i18nLoad({"חולצה":"Shirt",
+i18nLoad({"או לראות קודם איך הסטייליסטית עובדת, על ארון לדוגמה":"Or first see how the stylist works, on a sample closet",
+"חולצה":"Shirt",
 "טופ":"Top",
 "סוודר":"Sweater",
 "ז׳קט":"Jacket",

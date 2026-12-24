@@ -1,5 +1,6 @@
 /* Hindi for every Hebrew text in the app (see js/i18n.js). Keys are the Hebrew exactly as shown; {0},{1} stand for inserted values. */
-i18nLoad({"חולצה":"शर्ट",
+i18nLoad({"או לראות קודם איך הסטייליסטית עובדת, על ארון לדוגמה":"या पहले देखें कि स्टाइलिस्ट कैसे काम करती है, एक सैंपल अलमारी पर",
+"חולצה":"शर्ट",
 "טופ":"टॉप",
 "סוודר":"स्वेटर",
 "ז׳קט":"जैकेट",
