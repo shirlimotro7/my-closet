@@ -791,3 +791,44 @@ test('variety: a good look may come back, but only after a few other requests', 
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('body shape from tape measurements: result, flattering pieces, and the stylist takes it into account', async () => {
+  const a = await app();
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY, ['blobs', 'garm0001x', blob(img.resultB64, 'image/png')], ['items', 'itm00001', item('itm00001', 'garm0001x')], ['items', 'itm00002', item('itm00002', 'garm0001x')]]);
+  await a.open('stylist');
+  await a.page.click('[data-bodytab="tape"]');
+  await a.page.fill('#bB', '88'); await a.page.fill('#bW', '68'); await a.page.fill('#bJ', '84'); await a.page.fill('#bH', '104');
+  await a.page.click('#bodyCalc');
+  await a.page.waitForSelector('.bodyres');
+  assert.match(await a.page.textContent('.bodyres'), /מבנה הגוף שלך: אגס/);
+  assert.match(await a.page.textContent('.bodyres'), /חצאית בגזרת A/);
+  const sz = await a.page.textContent('.bodysizes');
+  assert.match(sz, /חולצות ועליוניות: S/); assert.match(sz, /מכנסיים וחצאיות: L/); assert.match(sz, /W32/);
+  await a.page.click('#go');
+  await a.page.waitForSelector('#out .look');
+  const p = a.gemini.prompts.filter(t => /WARDROBE \(id/.test(t)).pop();
+  assert.match(p, /CLIENT BODY SHAPE: pear/);
+  assert.match(p, /hips 104 cm/);
+  assert.match(p, /Never mention weight/);
+  // kept after a reload, and can be deleted
+  await a.page.reload(); await a.open('stylist');
+  assert.match(await a.page.textContent('.bodyres'), /אגס/);
+  await a.page.click('[data-bodydel]');
+  await a.page.waitForSelector('#bodyCalc', { state: 'attached' });
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});
+
+test('body shape rules from measurements', async () => {
+  const a = await app();
+  await a.open('stylist');
+  const r = await a.page.evaluate(() => [
+    bodyFromTape({ b: 92, w: 68, j: 84, h: 94 }),
+    bodyFromTape({ b: 88, w: 68, j: 84, h: 104 }),
+    bodyFromTape({ b: 104, w: 80, j: 88, h: 92 }),
+    bodyFromTape({ b: 90, w: 80, j: 86, h: 92 }),
+    bodyFromTape({ b: 104, w: 98, j: 100, h: 100 })]);
+  assert.deepEqual(r, ['hourglass', 'pear', 'inverted', 'rectangle', 'apple']);
+  await a.ctx.close();
+});

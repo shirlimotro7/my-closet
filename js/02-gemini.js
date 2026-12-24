@@ -165,7 +165,7 @@ function normalize(r){const pick=(a,L)=>[...new Set(arr(a).map(String).filter(x=
   return{name:str(r?.name||'פריט',80),category:CATS.includes(r?.category)?r.category:'אחר',colors:arr(r?.colors).slice(0,3).map(c=>({name:str(c?.name,20),hex:hex(c?.hex)})),pattern:str(r?.pattern,30),material:str(r?.material,30),style:pick(r?.style,STYLES),seasons:pick(r?.seasons,SEASONS),occasions:pick(r?.occasions,OCC),description:str(r?.description,240),visual:str(r?.visual,600),notes:''}}
 const P=()=>S.profile;
 const wardrobeText=()=>S.items.slice(0,300).map(i=>[i.id,i.name,i.category,arr(i.colors).map(c=>c.name).join('/'),arr(i.style).join('/'),arr(i.seasons).join('/'),arr(i.occasions).join('/')].join(' | ')).join('\n');
-const skill=()=>`STYLIST SKILL (follow these rules):\n${P().rules||DEFAULT_RULES}\n\nCLIENT STYLE PROFILE: ${P().style||'(not given)'}`;
+const skill=()=>`STYLIST SKILL (follow these rules):\n${P().rules||DEFAULT_RULES}\n\nCLIENT STYLE PROFILE: ${P().style||'(not given)'}${typeof bodyText==='function'?bodyText():''}`;
 /* variety: the device remembers the last 30 looks it showed. A look shown in the last 4 requests (12 looks)
    is not shown again; after that a good combination may come back. How often an item appears in those 30
    looks tells the stylist which pieces to rest, and the wardrobe comes in a new order each time. */
