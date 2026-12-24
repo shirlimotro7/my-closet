@@ -163,11 +163,12 @@ $('#daily').onclick=async e=>{
 };
 
 /* ======================= trip: a look for every day of a holiday ======================= */
+const ARW=LANG==='en'?' → ':' ← ';
 const WD=['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
 const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return today(d)};
 const wIcon=c=>c==null?'🌤️':c<=1?'☀️':c<=3?'⛅':c<=48?'🌫️':c<=67||(c>=80&&c<=82)?'🌧️':c<=77||(c>=85&&c<=86)?'❄️':'⛈️';
 const tripRows=()=>{const t=arr(P().trip);return t.length?t:[{city:'',from:'',to:''}]};
-const tripLine=t=>{const ok=arr(t).filter(s=>s.city&&s.from);if(!ok.length)return'';const d=s=>s?`${+s.slice(8)}.${+s.slice(5,7)}`:'';return'✈️ '+ok.map(s=>s.city).join(' ← ')+` · ${d(ok[0].from)}–${d(ok.at(-1).to||ok.at(-1).from)}`};
+const tripLine=t=>{const ok=arr(t).filter(s=>s.city&&s.from);if(!ok.length)return'';const d=s=>s?(LANG==='en'?`${+s.slice(5,7)}/${+s.slice(8)}`:`${+s.slice(8)}.${+s.slice(5,7)}`):'';return'✈️ '+ok.map(s=>s.city).join(ARW)+` · ${d(ok[0].from)}–${d(ok.at(-1).to||ok.at(-1).from)}`};
 const tripSoon=()=>arr(P().trip).some(s=>s.city&&(s.to||s.from)>=today());
 const tripHint=()=>{const line=tripLine(P().trip);$('#tripHint').textContent=tripSoon()&&line?line:'לוק לכל יום, לפי מזג האוויר בכל עיר'};
 function renderTrip(){
@@ -241,7 +242,7 @@ Reply with only JSON: {"summary":"","days":[{"day":1,"title":"","itemIds":[""],"
     <div class="tripsum"><p>${esc(str(r?.summary,500))}</p>
     ${pack.length?`<details class="packlist"><summary>🧺 רשימת אריזה · ${pack.length} פריטים</summary><div class="strip">${pack.map(i=>`<button class="card" data-item="${esc(i.id)}">${tile(i)}<small>${esc(i.name)}</small></button>`).join('')}</div><button id="tripCopy" type="button">העתקת רשימת האריזה</button></details>`:''}</div>`
     +tripLooks.map((t,k)=>{const w=t.w,dd=new Date(t.date+'T12:00:00');
-      return`<details class="tripday"${k?'':' open'}><summary><span class="tdh"><b>יום ${WD[dd.getDay()]} · ${dd.getDate()}.${dd.getMonth()+1} · ${esc(t.places.join(' ← '))}</b>
+      return`<details class="tripday"${k?'':' open'}><summary><span class="tdh"><b>יום ${WD[dd.getDay()]} · ${dd.getDate()}.${dd.getMonth()+1} · ${esc(t.places.join(ARW))}</b>
       <span class="small muted">${w?`${wIcon(w.code)} ${esc(WMO[w.code]||'')} · <bdi dir="ltr">${w.lo}°–${w.hi}°</bdi>${w.rain!=null?` · סיכוי לגשם ${num(w.rain)}%`:''}${w.typical?' · לפי השנה שעברה':''}`:'אין נתוני מזג אוויר'}</span></span>${thumbs(t.look)}</summary>
       ${t.look?looksHTML('trip'+k,[t.look]):'<p class="small">לא הצלחתי להרכיב לוק ליום הזה.</p>'}</details>`}).join('');
     $('#tripForm').hidden=true;

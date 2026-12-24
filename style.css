@@ -478,3 +478,10 @@ body.onhome #tabs,body.onhome .hangers,body.onhome #bannerWrap{display:none!impo
 .sublog>summary,.packlist>summary{font-weight:800}
 .packlist{display:grid;gap:10px}
 .packlist[open]{gap:10px}
+
+.langbtn{font-weight:700}
+html[dir="ltr"] .fold>summary::after{margin-inline:6px}
+/* the top bar wraps on small phones instead of squeezing the tagline */
+.brand{flex-wrap:wrap}
+.brand>div:first-child{flex:1 1 210px;min-width:0}
+@media(max-width:430px){.topbtns{gap:6px}.topbtns .gear{padding:7px 11px}}

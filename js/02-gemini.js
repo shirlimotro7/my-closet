@@ -23,7 +23,7 @@ function friendly(e){const m=String(e?.message||e);
   return'משהו השתבש: '+m.slice(0,140)}
 // free mode: the request goes to the app's server, which uses the owner's key and counts credits
 async function gemFree(model,body,kind){
-  const{__retried,__signal,...send}=body;
+  const{__retried,__signal,__en,...send}=body;
   if(__signal?.aborted)throw new ApiErr('CANCELLED');
   let r;
   try{r=await CLOUD.ai({kind,model,body:send})}
@@ -42,7 +42,14 @@ function setFree(c){
   if(typeof renderFree==='function')renderFree();
   bannerOff();
 }
+// in English the prompts ask for English, while list values (categories etc.) stay as the app stores them
+function inLang(body){
+  if(LANG!=='en'||body.__en)return body;
+  const c=arr(body.contents).map(m=>({...m,parts:arr(m.parts).map(p=>p.text?{...p,text:p.text.replace(/\bHebrew\b/g,'English').replace(/ that ship to Israel/g,' that ship internationally').replace(/"ships to Israel"/g,'"ships internationally"')+'\nLANGUAGE: write every free-text field (names, titles, descriptions, reasons, tips, summaries) in English. Any value that must come from a list given above (category, styles, seasons, occasions) is copied exactly as written in that list, even when it is in Hebrew.'}:p)}));
+  return{...body,contents:c,__en:1};
+}
 async function gem(model,body,kind='text',tries=0){
+  if(kind==='text')body=inLang(body);
   if(!S.settings.key){if(useFree())return gemFree(model,body,kind);throw new ApiErr('NO_KEY')}
   try{return await gemOnce(model,body)}catch(e){
     if(isAbort(e)||body.__signal?.aborted)throw new ApiErr('CANCELLED');
@@ -59,7 +66,7 @@ async function gem(model,body,kind='text',tries=0){
   }
 }
 async function gemOnce(model,body){
-  const{__retried,__signal,...send}=body;const r=await fetch(`${API}/models/${model}:generateContent`,{method:'POST',signal:__signal,headers:{'Content-Type':'application/json','x-goog-api-key':S.settings.key},body:JSON.stringify(send)});
+  const{__retried,__signal,__en,...send}=body;const r=await fetch(`${API}/models/${model}:generateContent`,{method:'POST',signal:__signal,headers:{'Content-Type':'application/json','x-goog-api-key':S.settings.key},body:JSON.stringify(send)});
   const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new ApiErr(j.error?.message||('HTTP '+r.status));
   const c=j.candidates?.[0];

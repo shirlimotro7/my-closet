@@ -45,3 +45,6 @@ npx -y firebase-tools@latest deploy --only functions --project my-closet-11165
 npx -y firebase-tools@latest functions:secrets:set NOTIFY_URL --project my-closet-11165
 ```
 and deploy the functions.
+
+### Languages
+Hebrew in Israel, English elsewhere: `js/i18n.js` decides from the browser's time zone (Asia/Jerusalem) and languages, or the visitor's choice (the language button, or `?lang=en` / `?lang=he`). In English it swaps every Hebrew text that reaches the page for its translation in `js/i18n-en.js` (keys are the Hebrew as shown, `{0}` stands for inserted values), and the AI is asked to answer in English. A new Hebrew text in the app needs a line in `js/i18n-en.js`; the "language" test fails while any Hebrew is left on the main screens in English.

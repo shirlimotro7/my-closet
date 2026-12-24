@@ -165,7 +165,7 @@ addEventListener('online',()=>CLOUD.flush().catch(()=>{}));
 $('#deleteAll').onclick=async e=>{
   const b=e.currentTarget,signed=!!CLOUD.uid;
   if(!confirm(signed?'למחוק לצמיתות את החשבון ואת כל המידע (בגדים, לוקים, מדידות ותמונות) מהמכשיר ומהענן?':'למחוק לצמיתות את כל המידע מהמכשיר הזה?'))return;
-  if(prompt('כדי לאשר, כתבי: מחיקה')?.trim()!=='מחיקה'){toast('המחיקה בוטלה');return}
+  if(!['מחיקה',tr('מחיקה')].map(w=>w.toLowerCase()).includes((prompt('כדי לאשר, כתבי: מחיקה')||'').trim().toLowerCase())){toast('המחיקה בוטלה');return}
   b.disabled=true;$('#deleteNote').textContent='מוחקת…';
   try{
     if(signed)await CLOUD.deleteAccount();

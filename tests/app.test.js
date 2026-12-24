@@ -617,3 +617,41 @@ test('holiday planner: weather for every city and day, one look per day, a packi
   assert.equal(await a.page.inputValue('#tripStops .tripstop:nth-child(2) [data-tf=city]'), 'מדריד', 'the plan is remembered');
   assert.deepEqual(a.errors, []);
 });
+
+test('language: Hebrew in Israel, English elsewhere, and the visitor can switch', async () => {
+  const heb = page => page.evaluate(() => { const out = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (/[\u0590-\u05FF]/.test(n.nodeValue) && !n.parentElement.closest('[translate=no],script,style,textarea')) out.push(n.nodeValue.trim());
+    document.querySelectorAll('[placeholder],[aria-label],[title],[alt]').forEach(e => ['placeholder', 'aria-label', 'title', 'alt'].forEach(k => { const v = e.getAttribute(k); if (v && /[\u0590-\u05FF]/.test(v)) out.push(k + ': ' + v); }));
+    return out; });
+  // in Israel (Israeli time zone) the site is in Hebrew, even with an English browser
+  const il = await app({ lang: 'auto', timezoneId: 'Asia/Jerusalem', locale: 'en-US' });
+  await il.open('home');
+  assert.equal(await il.page.evaluate(() => [document.documentElement.lang, document.documentElement.dir].join()), 'he,rtl');
+  assert.match(await il.page.textContent('#v-home'), /הארון שלך/);
+  await il.ctx.close();
+  // abroad: English, left to right, on every screen
+  const a = await app({ lang: 'auto', timezoneId: 'Europe/London', locale: 'en-GB' });
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY, ['blobs', 'garm0001x', blob(img.resultB64, 'image/png')], ['items', 'itm00001', item('itm00001', 'garm0001x', { name: 'Jeans' })]]);
+  for (const tab of ['home', 'closet', 'add', 'today', 'stylist', 'boards', 'tryon', 'shop', 'settings']) {
+    await a.open(tab);
+    assert.deepEqual(await heb(a.page), [], 'no Hebrew left on ' + tab);
+  }
+  assert.equal(await a.page.evaluate(() => [document.documentElement.lang, document.documentElement.dir].join()), 'en,ltr');
+  assert.match(await a.page.getAttribute('.legallinks a', 'href'), /privacy-en\.html/, 'the English legal pages');
+  // a message made in code is translated too
+  await a.page.evaluate(() => toast('נשמר'));
+  assert.equal(await a.page.textContent('#toast'), 'Saved');
+  // the AI is asked to answer in English
+  await a.open('stylist');
+  await a.page.click('#go');
+  await a.page.waitForSelector('#out .look');
+  assert.match(a.gemini.prompts.at(-1), /LANGUAGE: write every free-text field[^]*in English/);
+  // switching to Hebrew is remembered
+  await a.page.click('#langBtn');
+  await a.page.waitForTimeout(800);
+  await a.open('home');
+  assert.equal(await a.page.evaluate(() => document.documentElement.dir), 'rtl');
+  assert.equal(await a.page.textContent('#langBtn'), 'English');
+  assert.deepEqual(a.errors, []);
+});

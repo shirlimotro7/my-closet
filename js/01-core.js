@@ -6,15 +6,15 @@ const SEASONS=['אביב','קיץ','סתיו','חורף'];
 const OCC=['יומיומי','עבודה','ערב','אירוע חגיגי','דייט','ספורט','חופשה וחוף','בית'];
 const STYLES=['קלאסי','מינימליסטי','קז׳ואל','רומנטי','בוהו','ספורטיבי','אדג׳י','אלגנטי','וינטג׳','טרנדי','סטריט'];
 const STORES={'זארה':'zara.com/il','פול אנד בר':'pullandbear.com/il','טרמינל איקס':'terminalx.com','ברשקה':'bershka.com/il','מנגו':'mango.com/il','H&M':'hm.com/il','קסטרו':'castro.com','פוקס':'fox.co.il','סטרדיווריוס':'stradivarius.com/il','מאסימו דוטי':'massimodutti.com/il','סטורי':'','פלאן בי':'','רונן חן':'','רנואר':'renuar.co.il','ASOS':'asos.com','אמזון':'amazon.com','Amazon':'amazon.com','שיין':'shein.com','Shein':'shein.com','Revolve':'revolve.com','Nordstrom':'nordstrom.com'};
-const DEFAULT_RULES=`1. לוק שלם הוא שמלה או אוברול, או חלק עליון וחלק תחתון. מוסיפים נעליים אם יש בארון, ושכבה עליונה כשקריר.
+const DEFAULT_RULES=trLines(`1. לוק שלם הוא שמלה או אוברול, או חלק עליון וחלק תחתון. מוסיפים נעליים אם יש בארון, ושכבה עליונה כשקריר.
 2. פלטה: עד שלושה צבעים עיקריים, בסיס ניטרלי אחד, ולכל היותר צבע מודגש אחד. חזרה על צבע (למשל בתיק ובנעליים) מחברת את הלוק.
 3. פרופורציות: פריט רחב לצד פריט צמוד. מכנסיים או חצאית בגזרה גבוהה הולכים עם חלק עליון קצר או מוכנס.
 4. רמת הלבוש מתאימה לאירוע, והבדים מתאימים לעונה ולמזג האוויר.
 5. שילוב של טקסטורה מחוספסת ועדינה מוסיף עניין.
 6. אקססוריז: אחד או שניים בכל לוק, לא יותר.
 7. שלוש הצעות שונות: אחת בטוחה, אחת מעניינת ואחת נועזת.
-8. ממליצים לקנות פריט רק כשהוא באמת משלים או משדרג את הלוק.`;
-const PROFILE0={style:'',stores:'זארה, פול אנד בר, טרמינל איקס',budget:'',rules:DEFAULT_RULES,city:''};
+8. ממליצים לקנות פריט רק כשהוא באמת משלים או משדרג את הלוק.`);
+const PROFILE0={style:'',stores:LANG==='en'?'Zara, H&M, Mango, ASOS':'זארה, פול אנד בר, טרמינל איקס',budget:'',rules:DEFAULT_RULES,city:''};
 // newest version first; "preview" builds only when nothing stable exists
 const IMG_PREF=[/^gemini-([\d.]+)-flash-image$/,/^gemini-([\d.]+)-flash-image/,/^gemini-([\d.]+)-.*image/];
 const TXT_PREF=[/^gemini-([\d.]+)-flash$/,/^gemini-([\d.]+)-flash-lite$/,/^gemini-([\d.]+)-flash/,/^gemini-flash-latest$/,/^gemini-([\d.]+)/];
@@ -30,7 +30,7 @@ const str=(v,n=80)=>String(v??'').slice(0,n);
 const arr=v=>Array.isArray(v)?v:[];
 const pad=n=>String(n).padStart(2,'0');
 const today=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const heDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'})};
+const heDate=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(LANG==='en'?'en-US':'he-IL',{weekday:'long',day:'numeric',month:'long'})};
 const daysSince=s=>{if(!s)return Infinity;const[y,m,d]=s.split('-').map(Number);return Math.floor((Date.now()-new Date(y,m-1,d))/864e5)};
 const MOBILE=/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&matchMedia('(pointer:coarse)').matches);
 const ANDROID=/Android/i.test(navigator.userAgent);
@@ -110,3 +110,6 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElemen
 document.getElementById('a11yPanel').addEventListener('click',e=>{const b=e.target.closest('[data-a11y]');if(!b)return;const k=b.dataset.a11y;
   if(k==='reset')for(const x of Object.keys(a11y))delete a11y[x];else if(k==='big')a11y.big=((a11y.big||0)+1)%4;else a11y[k]=!a11y[k];applyA11y()});
 applyA11y();
+
+// the language button: the other language, and how it looks in each
+{const b=document.getElementById('langBtn');if(b){if(LANG==='en'){b.textContent='עברית';b.lang='he'}b.onclick=()=>setLang(LANG==='en'?'he':'en')}}

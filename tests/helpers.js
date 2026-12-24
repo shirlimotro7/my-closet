@@ -107,8 +107,10 @@ function firebaseMock(data, uid = 'u1') {
 async function launch() { return chromium.launch(); }
 
 // a fresh app context. cloud: in-memory account data (or null for a guest)
-async function newApp(browser, base, img, { cloud = null, gemini = {}, viewport = { width: 390, height: 844 }, noUid = false } = {}) {
-  const ctx = await browser.newContext({ viewport });
+async function newApp(browser, base, img, { cloud = null, gemini = {}, viewport = { width: 390, height: 844 }, noUid = false, lang = 'he', timezoneId, locale } = {}) {
+  const ctx = await browser.newContext({ viewport, ...(timezoneId ? { timezoneId } : {}), ...(locale ? { locale } : {}) });
+  // tests run in Hebrew unless they ask for English, or for 'auto' to test the detection
+  if (lang !== 'auto') await ctx.addInitScript(l => { if (!localStorage.getItem('lookli-lang')) localStorage.setItem('lookli-lang', l); }, lang);
   const g = geminiMock(img, gemini);
   const errors = [];
   let fb = null;
