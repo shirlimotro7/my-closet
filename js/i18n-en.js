@@ -686,4 +686,4 @@ i18nLoad({"חולצה":"Shirt",
 "🎁 20 תמונות AI במתנה":"🎁 20 free AI images",
 "הארון שלך מוכן. עוד רגע נכנסים…":"Your closet is ready. Taking you in…",
 "לארון שלי":"To my closet"});
-i18nStart();
+if(window.i18nStart)i18nStart();

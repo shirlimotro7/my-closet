@@ -14,7 +14,7 @@
   window.LANG=pick;
   if(pick==='en'){
     const h=document.documentElement;h.lang='en';h.dir='ltr';h.classList.add('i18n-wait');
-    document.write('<style>html.i18n-wait body{visibility:hidden}</style><script src="'+(document.currentScript.src.replace(/i18n\.js/,'i18n-en.js'))+'"><\/script>');
+    const st=document.createElement('style');st.textContent='html.i18n-wait body{visibility:hidden}';document.head.appendChild(st);
   }
 })();
 const HE_RX=/[\u0590-\u05FF]/;
@@ -68,4 +68,4 @@ const trLines=s=>window.LANG==='en'?tr(s).replace(/ (?=\d+\. )/g,'\n'):s;
     const op=window.prompt;window.prompt=(m,d)=>op.call(window,tr(m),d==null?d:tr(d));
   };
 })();
-function setLang(l){try{localStorage.setItem('lookli-lang',l)}catch(e){}const u=new URL(location.href);u.searchParams.delete('lang');location.href=u.pathname+u.search+u.hash;setTimeout(()=>location.reload(),50)}
+function setLang(l){try{localStorage.setItem('lookli-lang',l)}catch(e){}const u=new URL(location.href);u.searchParams.set('lang',l);location.replace(u.pathname+u.search+u.hash)}
