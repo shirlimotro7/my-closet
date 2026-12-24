@@ -166,23 +166,24 @@ function normalize(r){const pick=(a,L)=>[...new Set(arr(a).map(String).filter(x=
 const P=()=>S.profile;
 const wardrobeText=()=>S.items.slice(0,300).map(i=>[i.id,i.name,i.category,arr(i.colors).map(c=>c.name).join('/'),arr(i.style).join('/'),arr(i.seasons).join('/'),arr(i.occasions).join('/')].join(' | ')).join('\n');
 const skill=()=>`STYLIST SKILL (follow these rules):\n${P().rules||DEFAULT_RULES}\n\nCLIENT STYLE PROFILE: ${P().style||'(not given)'}`;
-/* variety: the device remembers how often each item was suggested and the recent outfits,
-   and the stylist sees the wardrobe in a new order each time, so the same favourites do not repeat */
-const SUGG_KEY='lookli-sugg';
-function suggMem(){try{const m=JSON.parse(localStorage.getItem(SUGG_KEY)||'{}');return{n:m.n&&typeof m.n==='object'?m.n:{},recent:Array.isArray(m.recent)?m.recent:[]}}catch{return{n:{},recent:[]}}}
+/* variety: the device remembers the last 30 looks it showed. A look shown in the last 4 requests (12 looks)
+   is not shown again; after that a good combination may come back. How often an item appears in those 30
+   looks tells the stylist which pieces to rest, and the wardrobe comes in a new order each time. */
+const SUGG_KEY='lookli-sugg',SUGG_KEEP=30,SUGG_BLOCK=12;
+function suggMem(){let recent=[];try{const m=JSON.parse(localStorage.getItem(SUGG_KEY)||'{}');if(Array.isArray(m.recent))recent=m.recent.filter(Array.isArray)}catch{}
+  const n={};recent.forEach(r=>r.forEach(id=>n[id]=(n[id]||0)+1));return{n,recent,block:recent.slice(0,SUGG_BLOCK)}}
 function rememberLooks(looks){const m=suggMem();
-  for(const L of looks){const ids=arr(L.items).map(i=>i.id);ids.forEach(id=>m.n[id]=(m.n[id]||0)+1);if(ids.length)m.recent.unshift(ids)}
-  m.recent=m.recent.slice(0,15);const live=new Set(S.items.map(i=>i.id));for(const k in m.n)if(!live.has(k))delete m.n[k];
-  try{localStorage.setItem(SUGG_KEY,JSON.stringify(m))}catch{}}
+  for(const L of looks){const ids=arr(L.items).map(i=>i.id);if(ids.length)m.recent.unshift(ids)}
+  try{localStorage.setItem(SUGG_KEY,JSON.stringify({recent:m.recent.slice(0,SUGG_KEEP)}))}catch{}}
 function looksWardrobe(){const m=suggMem(),list=S.items.slice(0,300).map(i=>[i,Math.random()]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
   return list.map(i=>[i.id,i.name,i.category,arr(i.colors).map(c=>c.name).join('/'),arr(i.style).join('/'),arr(i.seasons).join('/'),arr(i.occasions).join('/'),m.n[i.id]||0].join(' | ')).join('\n')}
 function varietyText(){const m=suggMem();
-  return`VARIETY (important): the "suggested" column says how many times each item was already suggested to this client. Build at least two of the outfits around items suggested rarely (0-1 times) when they suit the request, mix categories and colors across the 3 outfits, and do not use the same main piece (top, dress or outer layer) in more than one outfit.${m.recent.length?`\nRECENTLY SUGGESTED OUTFITS (do not repeat these combinations; change at least two pieces): ${m.recent.slice(0,10).map(r=>'['+r.join(',')+']').join(' ')}`:''}`}
+  return`VARIETY (important): the "suggested" column says how many of the client's recent looks already used each item. Build at least two of the outfits around items used rarely (0-1 times) when they suit the request, mix categories and colors across the outfits, and do not use the same main piece (top, dress or outer layer) in more than one outfit. A great combination may return later, but not now.${m.block.length?`\nRECENTLY SHOWN OUTFITS (do not repeat these combinations now; change at least two pieces): ${m.block.map(r=>'['+r.join(',')+']').join(' ')}`:''}`}
 // out of the options the stylist made, show the ones least like what was already shown (and not alike each other)
 function pickFresh(looks,k=3){
   const m=suggMem(),ids=L=>arr(L.items).map(i=>i.id);
   const sim=(a,b)=>{const B=new Set(b);const same=new Set(a.filter(x=>B.has(x))).size;return same/Math.max(1,new Set([...a,...b]).size)};
-  const scored=looks.map((L,i)=>({L,i,old:Math.max(0,...m.recent.map(r=>sim(ids(L),r))),use:ids(L).reduce((t,id)=>t+(m.n[id]||0),0)/Math.max(1,ids(L).length)}))
+  const scored=looks.map((L,i)=>({L,i,old:Math.max(0,...m.block.map(r=>sim(ids(L),r))),use:ids(L).reduce((t,id)=>t+(m.n[id]||0),0)/Math.max(1,ids(L).length)}))
     .sort((a,b)=>a.old-b.old||a.use-b.use||a.i-b.i);
   const out=[];
   // first: new combinations, not alike each other; then fill up if the closet is too small for that

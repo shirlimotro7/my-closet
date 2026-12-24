@@ -749,8 +749,8 @@ test('variety: the stylist sees how often each item was suggested and the recent
   const p = a.gemini.prompts.filter(t => /WARDROBE \(id/.test(t));
   assert.ok(p.length >= 2);
   assert.match(p[0], /\| suggested\)/);
-  assert.doesNotMatch(p[0], /RECENTLY SUGGESTED OUTFITS/, 'nothing to avoid the first time');
-  assert.match(p[1], /RECENTLY SUGGESTED OUTFITS \(do not repeat[^\n]*\[itm0000/);
+  assert.doesNotMatch(p[0], /RECENTLY SHOWN OUTFITS/, 'nothing to avoid the first time');
+  assert.match(p[1], /RECENTLY SHOWN OUTFITS \(do not repeat[^\n]*\[itm0000/);
   assert.match(p[1], /itm00001 \|[^\n]*\| [1-9]\d*\n|itm00001 \|[^\n]*\| [1-9]\d*$/m, 'the count went up');
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
@@ -760,7 +760,7 @@ test('variety: a look already shown is replaced by a new one when the stylist of
   const a = await app();
   await a.open('stylist');
   const r = await a.page.evaluate(() => {
-    localStorage.setItem('lookli-sugg', JSON.stringify({ n: { a: 3, b: 3 }, recent: [['a', 'b']] }));
+    localStorage.setItem('lookli-sugg', JSON.stringify({ recent: [['a', 'b'], ['a', 'b'], ['a', 'b']] }));
     const L = (...ids) => ({ title: ids.join(''), items: ids.map(id => ({ id })) });
     const out = pickFresh([L('a', 'b'), L('a', 'c'), L('d', 'e'), L('f', 'g'), L('d', 'e', 'h')]);
     return out.map(x => x.title);
@@ -768,6 +768,26 @@ test('variety: a look already shown is replaced by a new one when the stylist of
   assert.equal(r.length, 3);
   assert.ok(!r.includes('ab'), 'the look shown last time is not shown again: ' + r);
   assert.ok(!(r.includes('de') && r.includes('deh')), 'two almost identical looks are not shown together: ' + r);
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});
+
+test('variety: a good look may come back, but only after a few other requests', async () => {
+  const a = await app();
+  await a.open('stylist');
+  const r = await a.page.evaluate(() => {
+    const L = (...ids) => ({ title: ids.join(''), items: ids.map(id => ({ id })) });
+    const fill = n => Array.from({ length: n }, (_, i) => ['x' + i, 'y' + i]);
+    localStorage.setItem('lookli-sugg', JSON.stringify({ recent: [...fill(5), ['a', 'b']] }));
+    const soon = pickFresh([L('a', 'b'), L('c', 'd'), L('e', 'f'), L('g', 'h')]).map(x => x.title);
+    localStorage.setItem('lookli-sugg', JSON.stringify({ recent: [...fill(13), ['a', 'b']] }));
+    const later = pickFresh([L('a', 'b'), L('c', 'd'), L('e', 'f')], 3).map(x => x.title);
+    rememberLooks(Array.from({ length: 40 }, (_, i) => L('z' + i)));
+    return { soon, later, kept: JSON.parse(localStorage.getItem('lookli-sugg')).recent.length };
+  });
+  assert.ok(!r.soon.includes('ab'), 'shown a moment ago: not again ' + r.soon);
+  assert.ok(r.later.includes('ab'), 'shown long ago: may come back ' + r.later);
+  assert.equal(r.kept, 30, 'only the last 30 looks are remembered');
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
