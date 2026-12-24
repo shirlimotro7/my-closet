@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://lookliapp.com/</loc></url>
+  <url><loc>https://lookliapp.com/en/</loc></url>
+  <url><loc>https://lookliapp.com/legal/privacy-en.html</loc></url>
+  <url><loc>https://lookliapp.com/legal/terms-en.html</loc></url>
+  <url><loc>https://lookliapp.com/legal/accessibility-en.html</loc></url>
   <url><loc>https://lookliapp.com/legal/accessibility.html</loc></url>
   <url><loc>https://lookliapp.com/legal/privacy.html</loc></url>
   <url><loc>https://lookliapp.com/legal/terms.html</loc></url>
