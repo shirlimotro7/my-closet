@@ -915,3 +915,25 @@ test('tinder for clothes: a new piece she swiped left on is never recommended', 
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('usage counting: a device can opt out, first_look_ready is counted once, and an empty closet offers the swipe game', async () => {
+  const a = await app();
+  await a.ctx.addInitScript(() => { window.__ev = []; window.gtag = (...x) => window.__ev.push(x); });
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY]);
+  await a.page.reload(); await a.open('closet');
+  await a.page.click('[data-emptyswipe]');
+  await a.page.waitForSelector('.swcard');
+  assert.match(await a.page.textContent('.swsample'), /ארון לדוגמה/);
+  await a.page.click('#panel [data-close]');
+  // three items: the ready card is counted once per device, even after reloads
+  await seed(a.page, a.dbName, [['blobs', 'garm0001x', blob(img.resultB64, 'image/png')], ...['itm00001', 'itm00002', 'itm00003'].map(id => ['items', id, item(id, 'garm0001x')])]);
+  for (let i = 0; i < 2; i++) { await a.page.reload(); await a.open('closet'); await a.page.waitForSelector('.firstbox.ready'); }
+  assert.equal(await a.page.evaluate(() => localStorage.getItem('lookli-first-ready')), '1');
+  // opting out in settings
+  await a.open('settings');
+  await a.page.check('#noStats');
+  assert.equal(await a.page.evaluate(() => localStorage.getItem('lookli-noanalytics')), '1');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

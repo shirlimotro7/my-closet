@@ -102,7 +102,7 @@ function renderFirst(){
       el.innerHTML=`<div class="box firstbox"><p><b>${left===1?'עוד בגד אחד ותקבלי את הלוק הראשון שלך ✨':`עוד ${left} בגדים ותקבלי את הלוק הראשון שלך ✨`}</b></p>
         <div class="freebar" role="progressbar" aria-valuemin="0" aria-valuemax="${FIRST_AT}" aria-valuenow="${n}" aria-label="התקדמות ללוק הראשון"><i style="width:${Math.round(100*n/FIRST_AT)}%"></i></div>
         <p class="small muted">כל תמונה של אאוטפיט מוסיפה כמה בגדים בבת אחת.</p></div>`;return}
-    if(!el.dataset.seen){el.dataset.seen=1;track('first_look_ready',{items:n})}
+    if(!localStorage.getItem('lookli-first-ready')){localStorage.setItem('lookli-first-ready','1');track('first_look_ready',{items:n})}
     el.innerHTML=`<div class="box firstbox ready"><p><b>🎉 הארון מוכן ללוק הראשון שלך!</b></p><p class="small">הסטייליסטית תרכיב לך לוקים מהבגדים שהעלית.</p>
       <div class="row"><button class="primary" data-firstgo>לקבל את הלוק הראשון</button><button data-firsthide>הסתרה</button></div></div>`;
   });

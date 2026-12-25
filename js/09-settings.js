@@ -217,3 +217,6 @@ document.addEventListener('click',async e=>{
   }
   drawRecover(await orphanIds());
 });
+
+{const c=document.getElementById('noStats');if(c){c.checked=localStorage.getItem('lookli-noanalytics')==='1';
+  c.addEventListener('change',()=>{if(c.checked){track('stats_off');localStorage.setItem('lookli-noanalytics','1')}else localStorage.removeItem('lookli-noanalytics');toast(c.checked?'השימוש שלך במכשיר הזה לא ייספר':'השימוש ייספר שוב, באופן אנונימי')})}}

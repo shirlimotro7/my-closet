@@ -537,3 +537,7 @@ html[dir="ltr"] .fold>summary::after{margin-inline:6px}
 .dnarow .freebar{margin:0}
 .swbtns{direction:ltr}
 .swsample{margin:0;background:var(--soft);border-radius:14px;padding:10px 12px;font-size:14px}
+.multitip{font-size:13px;font-weight:700;background:#c6ff3d;color:#1d1a33;border-radius:999px;padding:4px 10px}
+.emptyswipe{display:grid;gap:6px;justify-items:center;margin:14px auto 4px;padding:14px;border-radius:var(--r);background:var(--soft);max-width:420px}
+.emptyswipe p{margin:0}
+.check{display:flex;gap:10px;align-items:center;font-weight:700;min-height:44px}.check input{width:22px;height:22px;flex:none}

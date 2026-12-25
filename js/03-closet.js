@@ -34,7 +34,7 @@ function renderCloset(){
   const n=i=>ws[i.id]?.n||0;
   list=[...list].sort(f.sort==='least'?(a,b)=>n(a)-n(b)||num(a.created)-num(b.created):f.sort==='most'?(a,b)=>n(b)-n(a):(a,b)=>num(b.created)-num(a.created));
   $('#count').textContent=all.length?`${all.length} פריטים`+(list.length!==all.length?` · מוצגים ${list.length}`:''):'';
-  if(!all.length){$('#grid').innerHTML=`<div class="empty" style="grid-column:1/-1"><h3>הארון עוד ריק</h3><p class="muted">מעלים תמונה שלך לבושה, כותבים מה לחלץ, ומקבלים צילום קטלוג.</p><a class="btn primary" href="#add">הוספת בגד ראשון</a><p class="small"><a class="demolink" href="#home" data-demo>או לראות קודם איך הסטייליסטית עובדת, על ארון לדוגמה</a></p></div>`;return}
+  if(!all.length){$('#grid').innerHTML=`<div class="empty" style="grid-column:1/-1"><h3>הארון עוד ריק</h3><p class="muted">מעלים תמונה שלך לבושה, כותבים מה לחלץ, ומקבלים צילום קטלוג.</p><a class="btn primary" href="#add">הוספת בגד ראשון</a>${hasAI()?'<div class="emptyswipe"><p><b>אין עדיין בגדים? בינתיים אפשר לשחק 🔥</b></p><p class="small muted">טינדר לבגדים על ארון לדוגמה: עושים סוויפ ללוקים, והסטייליסטית לומדת את הטעם שלך ואומרת מה כדאי לקנות.</p><button class="primary" data-emptyswipe>לשחק בטינדר לבגדים</button></div>':''}<p class="small"><a class="demolink" href="#home" data-demo>או לראות קודם איך הסטייליסטית עובדת, על ארון לדוגמה</a></p></div>`;return}
   $('#grid').innerHTML=list.length?list.map(i=>`<button class="card" data-item="${esc(i.id)}">${tile(i)}<b>${esc(i.name)}</b><small>${esc(i.category)}${n(i)?` · נלבש ${n(i)} פעמים`:''}</small><span class="dots">${arr(i.colors).map(c=>`<i style="background:${hex(c.hex)}"></i>`).join('')}</span></button>`).join(''):'<p class="muted">אין פריטים שמתאימים לסינון.</p>';
   hydrate($('#grid'));
 }
