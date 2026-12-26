@@ -43,19 +43,22 @@ function renderCloset(){
 function takeFiles(files){
   const list=[...files].filter(f=>/^image\//.test(f.type)||/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name));
   if(!list.length)return;
+  let first=null;
   for(const f of list){
     const c=document.createElement('div');c.className='pcard';const u=URL.createObjectURL(f);
-    c.innerHTML=`<img alt=""><div class="f"><label>מה לחלץ, או שם הבגד<input class="want" placeholder="למשל: המעיל האפור"></label>
-      <div class="row"><button class="primary go1">יצירת צילום קטלוג</button><button class="go2">הוספה כמו שהיא</button></div>
+    c.innerHTML=`<img alt=""><div class="f"><label>רק בגד מסוים? (לא חובה)<input class="want" placeholder="ריק = כל הבגדים בתמונה"></label>
+      <div class="row"><button class="primary go1">זיהוי הבגדים בתמונה</button><button class="go2">הוספה כמו שהיא</button></div>
       <p class="note">"הוספה כמו שהיא" שומרת את התמונה בדיוק כמו שהיא, בלי עיבוד. <button class="rm small" style="min-height:32px;padding:0 10px">הסרה</button></p></div>`;
     c.querySelector('img').src=u;
     const done=()=>{URL.revokeObjectURL(u);c.remove();$('#allBar').hidden=$('#pending').children.length<2};
     c.run=(a=false)=>{if(!a&&!hasAI()){toast(friendly(new ApiErr('NO_KEY')));return}const w=c.querySelector('.want').value;done();processFile(f,a,w)};
     c.querySelector('.go1').onclick=()=>c.run(false);c.querySelector('.go2').onclick=()=>c.run(true);c.querySelector('.rm').onclick=done;
     c.querySelector('.want').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();c.run()}});
-    $('#pending').append(c);
+    $('#pending').append(c);first=first||c;
   }
   $('#allBar').hidden=$('#pending').children.length<2;
+  // the button that starts the detection is right in view, and focused
+  requestAnimationFrame(()=>{first?.scrollIntoView({behavior:'smooth',block:'center'});first?.querySelector('.go1')?.focus({preventScroll:true})});
 }
 $('#runAll').onclick=()=>[...$('#pending').children].forEach(c=>c.run(false));
 $('#files').addEventListener('change',e=>{takeFiles(e.target.files);e.target.value=''});
@@ -72,7 +75,7 @@ function addJob(){
     status:(m,cls='')=>{const s=el.querySelector('.st');s.textContent=m;s.className='st '+cls;if(cls)el.querySelector('.bar')?.remove()},
     // several items found: she picks which ones go into the closet (all are picked to start with)
     pick:list=>new Promise(res=>{const f=el.querySelector('.found');el.querySelector('.bar')?.remove();
-      f.innerHTML=`<fieldset class="pick"><legend>אלה הבגדים שמצאתי. מה להעלות לארון?</legend>${list.map((x,k)=>`<label class="check"><input type="checkbox" value="${k}" checked> <span><b>${esc(str(x.name,80)||'בגד')}</b>${x.description?`<small class="muted"> · ${esc(str(x.description,120))}</small>`:''}</span></label>`).join('')}
+      f.innerHTML=`<fieldset class="pick"><legend>${list.length===1?'זה הבגד שמצאתי. להעלות אותו לארון?':'אלה הבגדים שמצאתי. מה להעלות לארון?'}</legend>${list.map((x,k)=>`<label class="check"><input type="checkbox" value="${k}" checked> <span><b>${esc(str(x.name,80)||'בגד')}</b>${x.description?`<small class="muted"> · ${esc(str(x.description,120))}</small>`:''}</span></label>`).join('')}
         <div class="row"><button class="primary" data-pickgo>העלאה לארון (${list.length})</button><button data-pickno>ביטול</button></div></fieldset>`;
       const go=f.querySelector('[data-pickgo]'),boxes=[...f.querySelectorAll('input')];
       const upd=()=>{const n=boxes.filter(b=>b.checked).length;go.textContent=`העלאה לארון (${n})`;go.disabled=!n};
@@ -94,7 +97,7 @@ async function processFile(file,asIs=false,want=''){
     let list=arr(res?.items);
     if(res?.productPhoto===true)return await saveAsIs(file,src,job,list[0]);
     if(!list.length){job.status(want?`לא מצאתי בתמונה: ${want}`:'לא זוהו בגדים בתמונה.','err');return}
-    if(list.length>1){job.status(`מצאתי ${list.length} בגדים בתמונה.`);list=await job.pick(list);
+    if(!want){job.status(list.length===1?'מצאתי בגד אחד בתמונה.':`מצאתי ${list.length} בגדים בתמונה.`);list=await job.pick(list);
       if(!list.length){job.status('לא נבחרו בגדים, ושום דבר לא נוסף לארון.','ok');return}}
     const srcId=await putBlob(await toBlob(src.canvas,'image/jpeg',.85));
     let done=0,fail=null;
