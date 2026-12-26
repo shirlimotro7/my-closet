@@ -8,7 +8,7 @@ const PICK_GROUPS=[['חלק עליון',['חולצה','טופ','סוודר']],['
 const pickTabs=()=>`<div class="chips pktabs" role="group" aria-label="סוג פריט">${[['','הכול'],...PICK_GROUPS.map(g=>[g[0],g[0]]),['אחר','אחר']].filter(([g])=>!g||S.items.some(i=>groupOf(i)===g)).map(([g,l])=>`<button class="chip" data-ptab="${esc(g)}" aria-pressed="${!g}">${esc(l)}</button>`).join('')}</div>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ptab]');if(!b)return;const root=b.closest('.panel')||document;root.querySelectorAll('[data-ptab]').forEach(c=>c.setAttribute('aria-pressed',c===b));root.querySelectorAll('.pick .card').forEach(c=>{const it=S.items.find(i=>i.id===(c.dataset.pick||c.querySelector('input')?.value));c.hidden=!!b.dataset.ptab&&(!it||groupOf(it)!==b.dataset.ptab)})});
 function groupOf(it){const c=it.category||'',t=[it.name,it.visual,...arr(it.styles)].join(' ');if(/קרדיגן|cardigan|blazer|בלייזר/i.test(t)&&!['שמלה','אוברול'].includes(c))return'מעיל, ג׳קט או קרדיגן';return(PICK_GROUPS.find(g=>g[1].includes(c))||['אחר'])[0]}
-function goTry(ids){T.sel=[...new Set(ids)].filter(id=>S.items.some(i=>i.id===id));location.hash='tryon';openMode('closet');$('#tryNote').value='';renderTry();setTimeout(()=>{$('#mode-closet').scrollIntoView({behavior:'smooth',block:'start'});if(T.me&&hasAI()&&T.sel.length)runTry(T.sel,'');else if(!T.me)toast('קודם מוסיפים ובוחרים דמות, ואז לוחצים על הלבשה')},250)}
+function goTry(ids){T.sel=[...new Set(ids)].filter(id=>S.items.some(i=>i.id===id));location.hash='tryon';openMode('closet');$('#tryNote').value='';renderTry();setTimeout(()=>{$('#mode-closet').scrollIntoView({behavior:'smooth',block:'start'});if(T.me&&hasAI()&&T.sel.length){const p=T.people.find(x=>x.img===T.me);if(p&&T.people.length>1)toast(`מודדים על: ${p.name}`);runTry(T.sel,'')}else if(!T.me)toast('קודם מוסיפים ובוחרים דמות, ואז לוחצים על הלבשה')},250)}
 function renderTry(){
   const cur=T.people.find(x=>x.img===T.me);
   $('#people').innerHTML=T.people.map(x=>`<button class="person" data-person="${esc(x.img)}" aria-pressed="${x.img===T.me}"><span class="arch"><img data-blob="${esc(x.img)}" alt=""></span><small>${esc(x.name)}</small></button>`).join('')
@@ -64,9 +64,11 @@ function tryPrompt(items,note){
 ${items.map((it,k)=>`${k+2}. ${it.name}${it.category?` (${it.category})`:''}${it.visual?` - ${it.visual}`:''}`).join('\n')}
 Create one photorealistic photo of the SAME person from image 1 wearing exactly these clothing items.
 ${KEEP_ME}
+- Images 2 to ${items.length+1} are used ONLY for the garments. Some of them may show a model, a mannequin or another person wearing the item: ignore that person completely and never take their face, hair, skin, body or pose.
 - Replace only the clothes that these items cover; keep the person's other clothes as they are, unless they would clash with how the new items are worn.
 - Copy each garment exactly: same color, pattern, fabric, texture, length, cut and details. Fit it naturally to the body, with realistic folds and shadows.
-- Do not add text, logos, watermarks or extra people.${note?`\nUser note: ${note}`:''}`;
+- Do not add text, logos, watermarks or extra people.${note?`\nUser note: ${note}`:''}
+Before you answer, check: the face and body are those of the person in image 1, not of anyone in the clothing images and not a new person.`;
 }
 async function runTry(ids,note){
   if(!hasAI()){toast(friendly(new ApiErr('NO_KEY')));return}

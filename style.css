@@ -541,9 +541,6 @@ html[dir="ltr"] .fold>summary::after{margin-inline:6px}
 .emptyswipe{display:grid;gap:6px;justify-items:center;margin:14px auto 4px;padding:14px;border-radius:var(--r);background:var(--soft);max-width:420px}
 .emptyswipe p{margin:0}
 .check{display:flex;gap:10px;align-items:center;font-weight:700;min-height:44px}.check input{width:22px;height:22px;flex:none}
-.pick{border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin:8px 0 0;display:grid;gap:4px}
-.pick legend{font-weight:700;padding:0 4px}
-.pick{flex:1}
 
 /* ---------- clean sage theme: flat surfaces, no gradients ---------- */
 body{background:var(--bg)!important}
@@ -558,3 +555,15 @@ body{background:var(--bg)!important}
 .mirror{background:var(--soft)!important;border-color:var(--line)!important}
 .mirror::after{display:none}
 .fold{grid-template-columns:minmax(0,1fr)}
+.picktitle{margin:0 0 8px}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.pickitem{position:relative;display:grid;gap:4px;padding:6px;background:#fff;border:3px solid var(--line);border-radius:16px;cursor:pointer;min-height:auto;font-weight:600;color:var(--ink)}
+.pickitem img{width:100%;aspect-ratio:3/4;object-fit:contain;border-radius:10px}
+.pickitem small{font-size:12px;line-height:1.25}
+.pickitem[aria-pressed="true"]{border-color:var(--acc);box-shadow:0 0 0 3px rgba(79,115,96,.25)}
+.pickv{position:absolute;top:8px;inset-inline-start:8px;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;display:none;place-items:center;font-size:15px;font-weight:800}
+.pickitem[aria-pressed="true"] .pickv{display:grid}
+.pickbox{display:grid;gap:10px;margin-top:4px}
+.job .found:has(.pickbox){display:block}
+.job:has(.pickbox){grid-template-columns:minmax(0,1fr)}
+.job:has(.pickbox)>img{display:none}

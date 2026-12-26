@@ -73,16 +73,20 @@ function addJob(){
   $('#jobs').prepend(el);
   return{thumb:c=>{el.querySelector('img').src=c.toDataURL('image/jpeg',.6)},
     status:(m,cls='')=>{const s=el.querySelector('.st');s.textContent=m;s.className='st '+cls;if(cls)el.querySelector('.bar')?.remove()},
-    // several items found: she picks which ones go into the closet (all are picked to start with)
-    pick:list=>new Promise(res=>{const f=el.querySelector('.found');el.querySelector('.bar')?.remove();
-      f.innerHTML=`<fieldset class="pick"><legend>${list.length===1?'זה הבגד שמצאתי. להעלות אותו לארון?':'אלה הבגדים שמצאתי. מה להעלות לארון?'}</legend>${list.map((x,k)=>`<label class="check"><input type="checkbox" value="${k}" checked> <span><b>${esc(str(x.name,80)||'בגד')}</b>${x.description?`<small class="muted"> · ${esc(str(x.description,120))}</small>`:''}</span></label>`).join('')}
-        <div class="row"><button class="primary" data-pickgo>העלאה לארון (${list.length})</button><button data-pickno>ביטול</button></div></fieldset>`;
-      const go=f.querySelector('[data-pickgo]'),boxes=[...f.querySelectorAll('input')];
-      const upd=()=>{const n=boxes.filter(b=>b.checked).length;go.textContent=`העלאה לארון (${n})`;go.disabled=!n};
-      boxes.forEach(b=>b.addEventListener('change',upd));
-      go.onclick=()=>{const sel=boxes.filter(b=>b.checked).map(b=>list[+b.value]);f.innerHTML='';res(sel)};
-      f.querySelector('[data-pickno]').onclick=()=>{f.innerHTML='';res([])};
-      go.focus()}),
+    // catalog photos made: she taps the ones that go into the closet (a tapped photo gets a colored frame)
+    pick:made=>new Promise(res=>{const f=el.querySelector('.found');el.querySelector('.bar')?.remove();
+      const urls=made.map(m=>URL.createObjectURL(m.blob));
+      f.innerHTML=`<div class="pickbox"><p class="picktitle"><b>${made.length===1?'זה הבגד שמצאתי. לחצי עליו כדי לבחור אותו:':'אלה הבגדים שמצאתי. לחצי על מה שתרצי להעלות לארון:'}</b></p>
+        <div class="pickgrid">${made.map((m,k)=>`<button type="button" class="pickitem" aria-pressed="false" data-k="${k}"><img src="${urls[k]}" alt="${esc(m.it.name)}"><span class="pickv" aria-hidden="true">✓</span><small>${esc(m.it.name)}</small></button>`).join('')}</div>
+        <div class="row"><button class="primary" data-pickgo disabled>העלאה לארון (0)</button><button data-pickall>בחירת הכול</button><button data-pickno>ביטול</button></div></div>`;
+      const go=f.querySelector('[data-pickgo]'),its=[...f.querySelectorAll('.pickitem')];
+      const upd=()=>{const n=its.filter(b=>b.getAttribute('aria-pressed')==='true').length;go.textContent=`העלאה לארון (${n})`;go.disabled=!n};
+      its.forEach(b=>b.onclick=()=>{b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')==='true'?'false':'true');upd()});
+      f.querySelector('[data-pickall]').onclick=()=>{its.forEach(b=>b.setAttribute('aria-pressed','true'));upd()};
+      const end=sel=>{urls.forEach(u=>URL.revokeObjectURL(u));f.innerHTML='';res(sel)};
+      go.onclick=()=>end(its.filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>made[+b.dataset.k]));
+      f.querySelector('[data-pickno]').onclick=()=>end([]);
+      f.closest('.job').scrollIntoView({behavior:'smooth',block:'start'})}),
     add:it=>{const w=document.createElement('div');w.innerHTML=tile(it);const t=w.firstChild;t.dataset.item=it.id;t.style.cursor='pointer';el.querySelector('.found').append(t);hydrate(t)}}
 }
 async function processFile(file,asIs=false,want=''){
@@ -97,18 +101,24 @@ async function processFile(file,asIs=false,want=''){
     let list=arr(res?.items);
     if(res?.productPhoto===true)return await saveAsIs(file,src,job,list[0]);
     if(!list.length){job.status(want?`לא מצאתי בתמונה: ${want}`:'לא זוהו בגדים בתמונה.','err');return}
-    if(!want){job.status(list.length===1?'מצאתי בגד אחד בתמונה.':`מצאתי ${list.length} בגדים בתמונה.`);list=await job.pick(list);
-      if(!list.length){job.status('לא נבחרו בגדים, ושום דבר לא נוסף לארון.','ok');return}}
     const srcId=await putBlob(await toBlob(src.canvas,'image/jpeg',.85));
-    let done=0,fail=null;
+    let done=0,fail=null;const made=[];
     job.status(`יוצרת ${list.length===1?'צילום קטלוג':list.length+' צילומי קטלוג'}… (בערך חצי דקה לפריט)`);
     for(const raw of list){
       const it={...normalize(raw),id:newId(),created:Date.now(),src:srcId};
-      try{const b=await genImage(catalogPrompt(it),[src]);it.img=await putBlob(b);it.cut=await putBlob(await cutWhite(b));await saveItem(it);job.add(it);done++;track('add_item',{method:'photo'});
-        job.status(`נוצרו ${done} מתוך ${list.length}…`)}
+      try{const b=await genImage(catalogPrompt(it),[src]);
+        if(want){it.img=await putBlob(b);it.cut=await putBlob(await cutWhite(b));await saveItem(it);job.add(it);track('add_item',{method:'photo'})}
+        else made.push({it,blob:b});
+        done++;job.status(`נוצרו ${done} מתוך ${list.length}…`)}
       catch(e){fail=e;if(e instanceof ApiErr&&/NO_KEY|key|quota|429|billing/i.test(e.message))break}
     }
-    job.status(fail?`נוצרו ${done} מתוך ${list.length}. ${friendly(fail)}`:`הושלם: ${done} פריטים נוספו לארון.`,fail?'err':'ok');
+    if(want){job.status(fail?`נוצרו ${done} מתוך ${list.length}. ${friendly(fail)}`:`הושלם: ${done} פריטים נוספו לארון.`,fail?'err':'ok');return}
+    if(!made.length){job.status(fail?friendly(fail):'לא זוהו בגדים בתמונה.','err');return}
+    job.status(fail?`נוצרו ${done} מתוך ${list.length}. ${friendly(fail)}`:'');
+    const chosen=await job.pick(made);
+    if(!chosen.length){job.status('לא נבחרו בגדים, ושום דבר לא נוסף לארון.','ok');return}
+    for(const {it,blob} of chosen){it.img=await putBlob(blob);it.cut=await putBlob(await cutWhite(blob));await saveItem(it);job.add(it);track('add_item',{method:'photo'})}
+    job.status(chosen.length===1?'הושלם: פריט אחד נוסף לארון.':`הושלם: ${chosen.length} פריטים נוספו לארון.`,'ok');
   }catch(e){job.status(`שלב "${step}" נכשל. ${friendly(e)}`,'err')}
 }
 // keep the photo exactly as it is: save first, add tags after

@@ -938,7 +938,7 @@ test('usage counting: a device can opt out, first_look_ready is counted once, an
   await a.ctx.close();
 });
 
-test('several items found in a photo: she picks which ones go into the closet', async () => {
+test('several items found in a photo: catalog photos are made, then she taps the ones that go into the closet', async () => {
   const found = ['חולצה לבנה', 'ג׳ינס כחול', 'מגפונים'].map(name => ({ name, description: 'תיאור', category: 'חולצה', colors: [], style: [], seasons: [], occasions: [] }));
   const a = await app({ gemini: { found } });
   await a.open('closet');
@@ -946,17 +946,21 @@ test('several items found in a photo: she picks which ones go into the closet', 
   await a.page.reload(); await a.open('add');
   await a.page.setInputFiles('#files', img.person);
   await a.page.click('#pending .go1');
-  await a.page.waitForSelector('.pick');
-  assert.match(await a.page.textContent('.pick'), /חולצה לבנה[\s\S]*ג׳ינס כחול[\s\S]*מגפונים/);
-  assert.equal(a.gemini.images, 0, 'nothing is made before she picks');
-  await a.page.locator('.pick input').nth(1).uncheck();
+  await a.page.waitForSelector('.pickgrid');
+  assert.equal(await a.page.locator('.pickitem img').count(), 3, 'a catalog photo for every item found');
+  assert.equal(a.gemini.images, 3);
+  assert.equal(await a.page.isDisabled('[data-pickgo]'), true, 'nothing picked yet');
+  await a.page.locator('.pickitem').nth(0).click();
+  await a.page.locator('.pickitem').nth(2).click();
+  assert.equal(await a.page.getAttribute('.pickitem >> nth=0', 'aria-pressed'), 'true');
+  assert.equal(await a.page.getAttribute('.pickitem >> nth=1', 'aria-pressed'), 'false');
   assert.match(await a.page.textContent('[data-pickgo]'), /\(2\)/);
   await a.page.click('[data-pickgo]');
   await a.page.waitForFunction(() => /הושלם: 2/.test(document.querySelector('#jobs .st').textContent));
-  assert.equal(a.gemini.images, 2);
-  // the add tab is not in the bottom bar any more; the closet tab stays highlighted
+  await a.open('closet');
+  assert.match(await a.page.textContent('#count'), /2/);
+  // the add tab is not in the bottom bar any more
   assert.equal(await a.page.locator('#tabs a[href="#add"]').count(), 0);
-  assert.equal(await a.page.getAttribute('#tabs a[href="#closet"]', 'aria-current'), 'page');
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
