@@ -81,10 +81,28 @@ function renderAccount(){
   :`<p class="small">כרגע הארון נשמר רק במכשיר הזה. כשמתחברים עם Google, הארון נשמר בחשבון שלך ואפשר לפתוח אותו מכל מכשיר.</p>
     <div class="row"><button class="primary gbtn" data-login>התחברות עם Google</button></div>`;
 }
+// Google blocks sign-in inside the built-in browsers of Facebook, Instagram, WhatsApp, TikTok…: explain how to open the site in a real browser
+const INAPP=(()=>{const u=navigator.userAgent||'';const m=u.match(/FBAN|FBAV|FB_IAB|FBIOS|Instagram|WhatsApp|TikTok|musical_ly|BytedanceWebview|Snapchat|Line\/|LinkedInApp|Twitter|Pinterest/i);return m?m[0].replace(/FBAN|FBAV|FB_IAB|FBIOS/i,'Facebook').replace(/musical_ly|BytedanceWebview/i,'TikTok').replace(/\/$/,''):''})();
+const IOS=/iPhone|iPad|iPod/i.test(navigator.userAgent||'');
+function inappSheet(){
+  const url=location.origin+location.pathname;
+  const android=!IOS?`<a class="btn primary" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end">פתיחה בכרום</a>`:'';
+  openSheet(`<div class="sheethead"><h2>פותחים בדפדפן ומתחברים</h2><button data-close>סגירה</button></div>
+    <p>האתר נפתח בתוך ${esc(INAPP)}, ו-Google לא מאפשרת להתחבר מתוך דפדפן כזה. זה לוקח 5 שניות:</p>
+    <ol class="steps"><li>לוחצים על <b>⋯</b> ${IOS?'(או על סמל השיתוף) ':''}בפינת המסך</li><li>בוחרים <b>${IOS?'פתיחה בספארי':'פתיחה בדפדפן'}</b></li><li>מתחברים עם Google</li></ol>
+    <div class="row">${android}<button class="${android?'':'primary'}" data-copylink="${esc(url)}">העתקת הקישור</button></div>
+    <p class="small muted">אפשר גם להעתיק את הקישור ולהדביק אותו ב${IOS?'ספארי':'כרום'}.</p>`);
+  track('inapp_login',{app:INAPP});
+}
+if(INAPP){const h=document.querySelector('#v-home .hero .cta');h&&h.insertAdjacentHTML('afterend','<p class="inappbar">💡 כדי להתחבר, פתחי את האתר בדפדפן: לוחצים על ⋯ ובוחרים "פתיחה בדפדפן". <a href="#" data-inapphelp>איך?</a></p>');
+  document.addEventListener('click',e=>{if(e.target.closest('[data-inapphelp]')){e.preventDefault();inappSheet()}});track('inapp_visit',{app:INAPP})}
+document.addEventListener('click',async e=>{const c=e.target.closest('[data-copylink]');if(!c)return;
+  try{await navigator.clipboard.writeText(c.dataset.copylink);toast('הקישור הועתק')}catch(err){prompt('העתיקי את הקישור:',c.dataset.copylink)}});
 async function doLogin(b){
+  if(INAPP){inappSheet();return}
   if(b)b.disabled=true;
   try{const u=await CLOUD.signIn();if(u){localStorage.removeItem('closet-guest');location.href='welcome.html'}}
-  catch(e){const c=e?.code||'';toast(/popup-closed|cancelled/.test(c)?'ההתחברות בוטלה':/unauthorized-domain/.test(c)?'הדומיין לא מאושר ב-Firebase (Authorized domains).':'ההתחברות נכשלה: '+(c||e?.message||e));if(b)b.disabled=false}
+  catch(e){const c=e?.code||'';track('login_fail',{code:String(c||e?.message||'unknown').slice(0,60)});if(/disallowed|web-storage|operation-not-supported|internal-error/.test(c)){if(b)b.disabled=false;inappSheet();return}toast(/popup-closed|cancelled/.test(c)?'ההתחברות בוטלה':/unauthorized-domain/.test(c)?'הדומיין לא מאושר ב-Firebase (Authorized domains).':'ההתחברות נכשלה: '+(c||e?.message||e));if(b)b.disabled=false}
 }
 document.addEventListener('click',async e=>{
   const l=e.target.closest('[data-login]');if(l){doLogin(l);return}

@@ -554,6 +554,7 @@ test('home page: a first visit shows what Lookli is, and "peek without an accoun
   assert.equal(await a.page.evaluate(() => location.hash), '#home');
   assert.equal(await a.page.$eval('#tabs', e => getComputedStyle(e).display), 'none');
   assert.equal(await a.page.locator('#v-home [data-login]').count(), 2);
+  assert.ok(await a.page.locator('#v-home .hero [data-demo]').isVisible(), 'try it without signing up, right in the first screen');
   await a.page.click('#v-home [data-guest]');
   await a.page.waitForSelector('#v-closet:not([hidden])', { timeout: 8000 });
   assert.equal(await a.page.evaluate(() => location.hash), '#closet');
@@ -711,7 +712,7 @@ test('try-it-now demo on the home page: ready looks with no account and no AI ca
   assert.ok(await a.page.locator('#demoOut [data-login]').isVisible(), 'sign-in invitation under the looks');
   assert.equal(a.calls ? a.calls.length : 0, 0, 'no AI call');
   await a.open('closet');
-  await a.page.click('[data-demo]');
+  await a.page.click('#v-closet [data-demo]');
   await a.page.waitForFunction(() => location.hash === '#home');
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
@@ -963,4 +964,20 @@ test('several items found in a photo: catalog photos are made, then she taps the
   assert.equal(await a.page.locator('#tabs a[href="#add"]').count(), 0);
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
+});
+
+test('inside the Facebook / Instagram built-in browser, sign-in explains how to open the site in a real browser', async () => {
+  const ctx = await browser.newContext({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/480.0]', viewport: { width: 390, height: 844 }, timezoneId: 'Asia/Jerusalem' });
+  await ctx.addInitScript(() => { window.__ev = []; window.gtag = (...x) => window.__ev.push(x); });
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto(srv.url + '?fresh=1');
+  await page.waitForSelector('#v-home:not([hidden])', { timeout: 8000 });
+  assert.match(await page.textContent('.inappbar'), /פתחי את האתר בדפדפן/);
+  await page.click('#v-home .hero [data-login]');
+  await page.waitForSelector('#panel [data-copylink]');
+  assert.match(await page.textContent('#panel'), /Facebook[\s\S]*פתיחה בספארי/);
+  const ev = (await page.evaluate(() => window.__ev)).filter(x => x[0] === 'event').map(x => x[1]);
+  assert.ok(ev.includes('inapp_login') && ev.includes('inapp_visit'), ev.join());
+  assert.deepEqual(errors, []);
+  await ctx.close();
 });

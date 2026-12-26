@@ -567,3 +567,5 @@ body{background:var(--bg)!important}
 .job .found:has(.pickbox){display:block}
 .job:has(.pickbox){grid-template-columns:minmax(0,1fr)}
 .job:has(.pickbox)>img{display:none}
+.steps{margin:0;padding-inline-start:22px;display:grid;gap:6px;font-size:16px}
+.inappbar{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px;margin-top:10px}
