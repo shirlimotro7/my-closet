@@ -8,7 +8,7 @@ function wearStats(){const m={};for(const w of S.wear)for(const e of arr(w.entri
 const VIEWS=['home','closet','add','today','stylist','boards','tryon','shop','settings'];
 function route(){const h=location.hash.slice(1);let v=VIEWS.includes(h)?h:'closet';track('view_tab',{tab:v});
   VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);document.body.classList.toggle('onhome',v==='home');
-  $$('#tabs a,.gear').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));
+  $$('#tabs a,.gear').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+(v==='add'?'closet':v)?'page':'false'));
   if(v==='boards'&&!cur)renderBoards();
   scrollTo(0,0)}
 addEventListener('hashchange',route);
@@ -70,6 +70,16 @@ function addJob(){
   $('#jobs').prepend(el);
   return{thumb:c=>{el.querySelector('img').src=c.toDataURL('image/jpeg',.6)},
     status:(m,cls='')=>{const s=el.querySelector('.st');s.textContent=m;s.className='st '+cls;if(cls)el.querySelector('.bar')?.remove()},
+    // several items found: she picks which ones go into the closet (all are picked to start with)
+    pick:list=>new Promise(res=>{const f=el.querySelector('.found');el.querySelector('.bar')?.remove();
+      f.innerHTML=`<fieldset class="pick"><legend>אלה הבגדים שמצאתי. מה להעלות לארון?</legend>${list.map((x,k)=>`<label class="check"><input type="checkbox" value="${k}" checked> <span><b>${esc(str(x.name,80)||'בגד')}</b>${x.description?`<small class="muted"> · ${esc(str(x.description,120))}</small>`:''}</span></label>`).join('')}
+        <div class="row"><button class="primary" data-pickgo>העלאה לארון (${list.length})</button><button data-pickno>ביטול</button></div></fieldset>`;
+      const go=f.querySelector('[data-pickgo]'),boxes=[...f.querySelectorAll('input')];
+      const upd=()=>{const n=boxes.filter(b=>b.checked).length;go.textContent=`העלאה לארון (${n})`;go.disabled=!n};
+      boxes.forEach(b=>b.addEventListener('change',upd));
+      go.onclick=()=>{const sel=boxes.filter(b=>b.checked).map(b=>list[+b.value]);f.innerHTML='';res(sel)};
+      f.querySelector('[data-pickno]').onclick=()=>{f.innerHTML='';res([])};
+      go.focus()}),
     add:it=>{const w=document.createElement('div');w.innerHTML=tile(it);const t=w.firstChild;t.dataset.item=it.id;t.style.cursor='pointer';el.querySelector('.found').append(t);hydrate(t)}}
 }
 async function processFile(file,asIs=false,want=''){
@@ -84,6 +94,8 @@ async function processFile(file,asIs=false,want=''){
     let list=arr(res?.items);
     if(res?.productPhoto===true)return await saveAsIs(file,src,job,list[0]);
     if(!list.length){job.status(want?`לא מצאתי בתמונה: ${want}`:'לא זוהו בגדים בתמונה.','err');return}
+    if(list.length>1){job.status(`מצאתי ${list.length} בגדים בתמונה.`);list=await job.pick(list);
+      if(!list.length){job.status('לא נבחרו בגדים, ושום דבר לא נוסף לארון.','ok');return}}
     const srcId=await putBlob(await toBlob(src.canvas,'image/jpeg',.85));
     let done=0,fail=null;
     job.status(`יוצרת ${list.length===1?'צילום קטלוג':list.length+' צילומי קטלוג'}… (בערך חצי דקה לפריט)`);

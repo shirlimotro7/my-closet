@@ -937,3 +937,26 @@ test('usage counting: a device can opt out, first_look_ready is counted once, an
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('several items found in a photo: she picks which ones go into the closet', async () => {
+  const found = ['חולצה לבנה', 'ג׳ינס כחול', 'מגפונים'].map(name => ({ name, description: 'תיאור', category: 'חולצה', colors: [], style: [], seasons: [], occasions: [] }));
+  const a = await app({ gemini: { found } });
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY]);
+  await a.page.reload(); await a.open('add');
+  await a.page.setInputFiles('#files', img.person);
+  await a.page.click('#pending .go1');
+  await a.page.waitForSelector('.pick');
+  assert.match(await a.page.textContent('.pick'), /חולצה לבנה[\s\S]*ג׳ינס כחול[\s\S]*מגפונים/);
+  assert.equal(a.gemini.images, 0, 'nothing is made before she picks');
+  await a.page.locator('.pick input').nth(1).uncheck();
+  assert.match(await a.page.textContent('[data-pickgo]'), /\(2\)/);
+  await a.page.click('[data-pickgo]');
+  await a.page.waitForFunction(() => /הושלם: 2/.test(document.querySelector('#jobs .st').textContent));
+  assert.equal(a.gemini.images, 2);
+  // the add tab is not in the bottom bar any more; the closet tab stays highlighted
+  assert.equal(await a.page.locator('#tabs a[href="#add"]').count(), 0);
+  assert.equal(await a.page.getAttribute('#tabs a[href="#closet"]', 'aria-current'), 'page');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

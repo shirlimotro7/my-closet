@@ -78,6 +78,7 @@ function geminiMock(img, opts = {}) {
         { title: 'לוק שלישי', style: 'street', itemIds: ids.slice(1, 2), new: null, why: 'רחוב' }] }));
     }
     if (/describe the client's style DNA/.test(t)) return route.fulfill(reply({ dna: [{ style: 'רומנטית', pct: 60 }, { style: 'קלאסית', pct: 40 }], summary: 'את אוהבת רכות', taste: 'loves soft romantic pieces', buy: [{ name: 'חצאית סאטן ורודה', description: 'מידי', category: 'חצאית', query: 'women pink satin skirt', why: 'עם החולצה הלבנה (itm00001) והמכנסיים itm00002.' }] }));
+    if (/You are a fashion cataloguer/.test(t) && opts.found) return route.fulfill(reply({ productPhoto: false, items: opts.found }));
     if (/clothing the client loved/.test(t)) return route.fulfill(reply(opts.detect || { dept: 'women', items: [
       { name: 'חולצה לבנה', description: '', category: '', query: 'white shirt', brand: '', color: 'white' },
       { name: 'מכנסיים כחולים', description: '', category: '', query: 'blue pants', brand: '', color: 'blue' }] }));
