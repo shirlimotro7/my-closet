@@ -13,7 +13,7 @@ const SAMPLE=[['smpshirt','shirt','חולצה מכופתרת לבנה','חולצ
   ['smpdress','dress','שמלת נקודות חומה','שמלה','חום'],['smpcoat','coat','מעיל צמר אפור','מעיל','אפור'],['smpboots','boots','מגפוני קרוקו חומים','נעליים','חום'],['smpsandals','sandals','סנדלים שחורים','נעליים','שחור'],['smpmom','jeans2','ג׳ינס מום כחול כהה','מכנסיים','כחול כהה'],['smplight','jeans3','ג׳ינס ישר בהיר','מכנסיים','תכלת']]
   .map(([id,f,name,category,color])=>({id,name,category,src:`demo/${f}.jpg`,color}));
 const swItems=()=>SW.sample?SAMPLE:S.items;
-const swWardrobe=()=>SW.sample?SAMPLE.map(i=>[i.id,i.name,i.category,i.color,'','',''].join(' | ')).join('\n'):wardrobeText();
+const swWardrobe=()=>SW.sample?SAMPLE.map(i=>[i.id,i.name,i.category,i.color,i.id==='smpdress'?'נקודות':'חלק','','',''].join(' | ')).join('\n'):wardrobeText();
 const swTile=i=>i.src?`<span class="tile"><img src="${esc(i.src)}" alt="${esc(i.name)}"></span>`:tile(i);
 const tasteOf=()=>P().taste||{likes:[],dislikes:[]};
 // new pieces she swiped left on are never recommended again (unless she later loved a look with the same piece)
@@ -28,7 +28,7 @@ const STYLE_WORDS=['minimalist','romantic','street','classic','boho','edgy','spo
 function swipePrompt(){const t=tasteOf();
   return`You are a personal stylist running a "swipe" game to learn the client's taste.
 ${skill()}
-${SW.sample?'Her closet is still empty, so this round uses a SAMPLE closet (not hers) only to learn her taste.\n':''}WARDROBE (id | name | category | colors | style | seasons | occasions):
+${SW.sample?'Her closet is still empty, so this round uses a SAMPLE closet (not hers) only to learn her taste.\n':''}WARDROBE (id | name | category | colors | pattern | style | seasons | occasions):
 ${swWardrobe()||'(empty)'}
 TASTE SO FAR: liked: ${swipeList(t.likes)}. Disliked: ${swipeList(t.dislikes)}.${rejectText()}
 Create 8 varied outfits. About half use only wardrobe ids. The others combine wardrobe ids with exactly ONE new piece she does not own (realistic, easy to buy, flattering for her body shape). If the wardrobe is small, use more new pieces.
@@ -40,7 +40,7 @@ Reply with only JSON: {"looks":[{"title":"","style":"","itemIds":[""],"new":null
 function dnaPrompt(){const t=tasteOf();
   return`From these swipes, describe the client's style DNA and what she should buy next.
 ${skill()}
-WARDROBE (id | name | category | colors | style | seasons | occasions):
+WARDROBE (id | name | category | colors | pattern | style | seasons | occasions):
 ${wardrobeText()||'(empty)'}
 LIKED: ${swipeList(t.likes)}
 DISLIKED: ${swipeList(t.dislikes)}${rejectText()}
@@ -104,11 +104,13 @@ async function swStart(){
   SW.sample=S.items.length<3;
   if(SW.sample)$('#swCount').insertAdjacentHTML('beforebegin','<p class="swsample">👗 הארון שלך עוד ריק, אז נשחק על ארון לדוגמה. ככל שתוסיפי בגדים, ההמלצות יתאימו גם לארון שלך.</p>');
   $('#swDeck').innerHTML=busy('הסטייליסטית מכינה לך לוקים…');SW.deck=[];SW.i=0;SW.round=[];
-  try{const r=await askJSON(swipePrompt(),[],{temperature:1,fast:true});
+  try{const r=await askJSON(swipePrompt(),[],{temperature:.8,fast:true});
     SW.deck=arr(r?.looks).map(L=>({title:str(L?.title,80),style:STYLE_WORDS.includes(L?.style)?L.style:'',why:noIds(str(L?.why,200)),
       items:arr(L?.itemIds).map(id=>swItems().find(i=>i.id===String(id))).filter(Boolean),
       new:L?.new&&L.new.name&&!isRejected(L.new.name)?{name:str(L.new.name,80),description:str(L.new.description,300),category:str(L.new.category,30),color:str(L.new.color,9),query:str(L.new.query,150)}:null}))
-      .filter(L=>L.items.length||L.new).slice(0,8);
+      .filter(L=>L.items.length||L.new);
+    {const ok=SW.deck.filter(L=>L.items.filter(i=>typeof patterned==='function'&&patterned(i)).length<2);if(ok.length)SW.deck=ok}
+    SW.deck=SW.deck.slice(0,8);
     if(!SW.deck.length)throw new Error('לא הצלחתי להכין לוקים. נסי שוב.');
     track('swipe_round',{cards:SW.deck.length});$('#swBtns').hidden=false;swShow();
   }catch(err){$('#swDeck').innerHTML=`<div class="box"><p>${esc(err instanceof ApiErr?friendly(err):err.message||friendly(err))}</p></div>`}
@@ -149,4 +151,6 @@ i18nLoad({"לנסות בלי הרשמה ↓": "Try it without signing up ↓", "
 i18nLoad({"לנסות בלי הרשמה ↓": "बिना साइन अप किए आज़माएँ ↓", "להציץ בארון בלי חשבון": "बिना अकाउंट अलमारी देखें", "פותחים בדפדפן ומתחברים": "साइन इन के लिए ब्राउज़र में खोलें", "לוחצים על": "टैप करें", "(או על סמל השיתוף)": "(या शेयर आइकन)", "בפינת המסך": "स्क्रीन के कोने में", "בוחרים": "चुनें", "פתיחה בספארי": "Safari में खोलें", "פתיחה בדפדפן": "ब्राउज़र में खोलें", "מתחברים עם Google": "Google से साइन इन करें", "פתיחה בכרום": "Chrome में खोलें", "העתקת הקישור": "लिंक कॉपी करें", "הקישור הועתק": "लिंक कॉपी हो गया", "העתיקי את הקישור:": "लिंक कॉपी करें:", "איך?": "कैसे?", "האתר נפתח בתוך {0}, ו-Google לא מאפשרת להתחבר מתוך דפדפן כזה. זה לוקח 5 שניות:": "साइट {0} के अंदर खुली है, और Google ऐसे ब्राउज़र से साइन इन नहीं करने देता। इसमें 5 सेकंड लगते हैं:", "אפשר גם להעתיק את הקישור ולהדביק אותו ב{0}.": "आप लिंक कॉपी करके {0} में भी पेस्ट कर सकती हैं।", "💡 כדי להתחבר, פתחי את האתר בדפדפן: לוחצים על ⋯ ובוחרים \"פתיחה בדפדפן\".": "💡 साइन इन के लिए साइट को ब्राउज़र में खोलें: ⋯ पर टैप करें और \"ब्राउज़र में खोलें\" चुनें।", "ספארי": "Safari", "כרום": "Chrome"},'hi');
 i18nLoad({"עוד רגע… לחצי שוב על ההתחברות":"One moment… tap sign in again"});
 i18nLoad({"עוד רגע… לחצי שוב על ההתחברות":"एक पल… फिर से साइन इन पर टैप करें"},'hi');
+i18nLoad({"בחרי מה לבשת": "Pick what you wore", "שמירה ביומן ({0})": "Save to diary ({0})", "אישור ({0})": "OK ({0})"});
+i18nLoad({"בחרי מה לבשת": "चुनें आपने क्या पहना", "שמירה ביומן ({0})": "डायरी में सहेजें ({0})", "אישור ({0})": "ठीक है ({0})"},'hi');
 renderTaste();

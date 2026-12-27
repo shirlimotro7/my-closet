@@ -193,7 +193,8 @@ $('#logToday').onclick=()=>{
   if(!S.items.length){toast('הארון ריק. קודם מוסיפים בגדים.');return}
   openSheet(`<div class="sheethead"><h2>מה לבשתי היום?</h2><button data-close>סגירה</button></div>
   ${pickTabs()}<div class="pick">${S.items.map(i=>`<label class="card">${tile(i)}<input type="checkbox" value="${esc(i.id)}"><small>${esc(i.name)}</small></label>`).join('')}</div>
-  <div class="row" style="margin-top:14px"><button class="primary" id="logSave">שמירה ביומן</button></div>`);
+  <div class="savebar"><button class="primary" id="logSave" disabled>בחרי מה לבשת</button></div>`);
+  pickCount('#logSave',n=>n?`שמירה ביומן (${n})`:'בחרי מה לבשת');
   $('#logSave').onclick=async()=>{const ids=$$('.pick input:checked').map(x=>x.value);if(!ids.length){toast('בחרי לפחות פריט אחד');return}await logWear(ids);closeSheet();toast('נשמר ביומן')};
 };
 function renderToday(){

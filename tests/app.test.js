@@ -981,3 +981,23 @@ test('inside the Facebook / Instagram built-in browser, sign-in explains how to 
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('stylist quality: one patterned piece per look, patterns are in the wardrobe list, and a clashing look is never shown', async () => {
+  const a = await app();
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY, ['blobs', 'garm0001x', blob(img.resultB64, 'image/png')],
+    ['items', 'itm00001', item('itm00001', 'garm0001x', { name: 'מכנסי פסים אדום לבן', pattern: 'פסים' })],
+    ['items', 'itm00002', item('itm00002', 'garm0001x', { name: 'חולצת פסים שחור אפור', pattern: 'פסים' })],
+    ['items', 'itm00003', item('itm00003', 'garm0001x', { name: 'חולצה לבנה', pattern: 'חלק' })]]);
+  await a.open('stylist');
+  await a.page.click('#go'); await a.page.waitForSelector('#out .look');
+  const p = a.gemini.prompts.filter(t => /Create \d+ distinct/.test(t)).pop();
+  assert.match(p, /QUALITY BAR/); assert.match(p, /At most ONE patterned piece/);
+  assert.match(p, /itm00001 \| מכנסי פסים אדום לבן \| [^|]* \| [^|]* \| פסים/);
+  const r = await a.page.evaluate(() => clashFree([
+    { title: 'clash', items: [S.items.find(i => i.id === 'itm00001'), S.items.find(i => i.id === 'itm00002')] },
+    { title: 'fine', items: [S.items.find(i => i.id === 'itm00001'), S.items.find(i => i.id === 'itm00003')] }]).map(L => L.title));
+  assert.deepEqual(r, ['fine']);
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

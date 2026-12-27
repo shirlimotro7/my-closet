@@ -164,8 +164,14 @@ Requirements:
 function normalize(r){const pick=(a,L)=>[...new Set(arr(a).map(String).filter(x=>L.includes(x)))];
   return{name:str(r?.name||'פריט',80),category:CATS.includes(r?.category)?r.category:'אחר',colors:arr(r?.colors).slice(0,3).map(c=>({name:str(c?.name,20),hex:hex(c?.hex)})),pattern:str(r?.pattern,30),material:str(r?.material,30),style:pick(r?.style,STYLES),seasons:pick(r?.seasons,SEASONS),occasions:pick(r?.occasions,OCC),description:str(r?.description,240),visual:str(r?.visual,600),notes:''}}
 const P=()=>S.profile;
-const wardrobeText=()=>S.items.slice(0,300).map(i=>[i.id,i.name,i.category,arr(i.colors).map(c=>c.name).join('/'),arr(i.style).join('/'),arr(i.seasons).join('/'),arr(i.occasions).join('/')].join(' | ')).join('\n');
+const wardrobeText=()=>S.items.slice(0,300).map(i=>[i.id,i.name,i.category,arr(i.colors).map(c=>c.name).join('/'),i.pattern||'',arr(i.style).join('/'),arr(i.seasons).join('/'),arr(i.occasions).join('/')].join(' | ')).join('\n');
 const skill=()=>`STYLIST SKILL (follow these rules):\n${P().rules||DEFAULT_RULES}\n\nCLIENT STYLE PROFILE: ${P().style||'(not given)'}${typeof bodyText==='function'?bodyText():''}${typeof tasteText==='function'?tasteText():''}
+
+QUALITY BAR (always, above variety and above any other rule): every outfit must look good, the kind a professional stylist would show in a magazine.
+- At most ONE patterned piece per outfit (stripes, checks, florals, dots, animal print, graphics). Everything else in the outfit is solid. Never pair stripes with stripes, or one print with another.
+- Colors must be harmonious: neutrals plus at most one accent color, or tones of one color family. Never put two loud colors that clash next to each other (for example red with pink or orange, or a red-and-white piece with a black-and-grey patterned piece).
+- If the pattern column is empty, judge the pattern from the item's name.
+- If there are not enough good combinations for the request, repeat good pieces instead of inventing an odd outfit.
 In any text written for the client, call her items by their names and never write item ids.`;
 /* variety: the device remembers the last 30 looks it showed. A look shown in the last 4 requests (12 looks)
    is not shown again; after that a good combination may come back. How often an item appears in those 30
@@ -177,7 +183,7 @@ function rememberLooks(looks){const m=suggMem();
   for(const L of looks){const ids=arr(L.items).map(i=>i.id);if(ids.length)m.recent.unshift(ids)}
   try{localStorage.setItem(SUGG_KEY,JSON.stringify({recent:m.recent.slice(0,SUGG_KEEP)}))}catch{}}
 function looksWardrobe(){const m=suggMem(),list=S.items.slice(0,300).map(i=>[i,Math.random()]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]);
-  return list.map(i=>[i.id,i.name,i.category,arr(i.colors).map(c=>c.name).join('/'),arr(i.style).join('/'),arr(i.seasons).join('/'),arr(i.occasions).join('/'),m.n[i.id]||0].join(' | ')).join('\n')}
+  return list.map(i=>[i.id,i.name,i.category,arr(i.colors).map(c=>c.name).join('/'),i.pattern||'',arr(i.style).join('/'),arr(i.seasons).join('/'),arr(i.occasions).join('/'),m.n[i.id]||0].join(' | ')).join('\n')}
 function varietyText(){const m=suggMem();
   return`VARIETY (important): the "suggested" column says how many of the client's recent looks already used each item. Build at least two of the outfits around items used rarely (0-1 times) when they suit the request, mix categories and colors across the outfits, and do not use the same main piece (top, dress or outer layer) in more than one outfit. A great combination may return later, but not now.${m.block.length?`\nRECENTLY SHOWN OUTFITS (do not repeat these combinations now; change at least two pieces): ${m.block.map(r=>'['+r.join(',')+']').join(' ')}`:''}`}
 // out of the options the stylist made, show the ones least like what was already shown (and not alike each other)
@@ -197,7 +203,7 @@ function looksPrompt({occ,season,notes,weather,anchor,count=3}){
 ${skill()}
 REQUEST: occasion: ${occ||'any'}; season: ${season||'any'}; ${weather?`today's weather: ${weather}; `:''}notes: ${notes||'none'}
 ${a?`Every outfit MUST include item ${a.id} (${a.name}).`:''}
-WARDROBE (id | name | category | colors | style | seasons | occasions | suggested):
+WARDROBE (id | name | category | colors | pattern | style | seasons | occasions | suggested):
 ${looksWardrobe()}
 ${varietyText()}
 

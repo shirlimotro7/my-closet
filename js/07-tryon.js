@@ -7,6 +7,10 @@ const nearRatio=(w,h)=>RATIOS.reduce((b,r)=>{const[a,c]=r.split(':').map(Number)
 const PICK_GROUPS=[['חלק עליון',['חולצה','טופ','סוודר']],['חלק תחתון',['חצאית','מכנסיים','ג׳ינס']],['מעיל, ג׳קט או קרדיגן',['ז׳קט','מעיל']],['שמלות ואוברולים',['שמלה','אוברול','בגד ים']],['נעליים',['נעליים']],['אקססוריז',['תיק','כובע','צעיף','חגורה','תכשיט','משקפיים']]];
 const pickTabs=()=>`<div class="chips pktabs" role="group" aria-label="סוג פריט">${[['','הכול'],...PICK_GROUPS.map(g=>[g[0],g[0]]),['אחר','אחר']].filter(([g])=>!g||S.items.some(i=>groupOf(i)===g)).map(([g,l])=>`<button class="chip" data-ptab="${esc(g)}" aria-pressed="${!g}">${esc(l)}</button>`).join('')}</div>`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ptab]');if(!b)return;const root=b.closest('.panel')||document;root.querySelectorAll('[data-ptab]').forEach(c=>c.setAttribute('aria-pressed',c===b));root.querySelectorAll('.pick .card').forEach(c=>{const it=S.items.find(i=>i.id===(c.dataset.pick||c.querySelector('input')?.value));c.hidden=!!b.dataset.ptab&&(!it||groupOf(it)!==b.dataset.ptab)})});
+// a picker sheet: the save button stays in view and says how many items are picked
+function pickCount(btn,label,always=false){const root=$('#panel'),b=root.querySelector(btn);if(!b)return;
+  const upd=()=>{const n=root.querySelectorAll('.pick input:checked').length;b.textContent=label(n);if(!always)b.disabled=!n};
+  root.querySelectorAll('.pick input').forEach(x=>x.addEventListener('change',upd));upd()}
 function groupOf(it){const c=it.category||'',t=[it.name,it.visual,...arr(it.styles)].join(' ');if(/קרדיגן|cardigan|blazer|בלייזר/i.test(t)&&!['שמלה','אוברול'].includes(c))return'מעיל, ג׳קט או קרדיגן';return(PICK_GROUPS.find(g=>g[1].includes(c))||['אחר'])[0]}
 function goTry(ids){T.sel=[...new Set(ids)].filter(id=>S.items.some(i=>i.id===id));location.hash='tryon';openMode('closet');$('#tryNote').value='';renderTry();setTimeout(()=>{$('#mode-closet').scrollIntoView({behavior:'smooth',block:'start'});if(T.me&&hasAI()&&T.sel.length){const p=T.people.find(x=>x.img===T.me);if(p&&T.people.length>1)toast(`מודדים על: ${p.name}`);runTry(T.sel,'')}else if(!T.me)toast('קודם מוסיפים ובוחרים דמות, ואז לוחצים על הלבשה')},250)}
 function renderTry(){
@@ -51,7 +55,8 @@ $('#tryPick').onclick=()=>{
   openSheet(`<div class="sheethead"><h2>מה למדוד?</h2><button data-close>סגירה</button></div>
   ${pickTabs()}
   <div class="pick">${S.items.map(i=>`<label class="card" data-g="${esc(groupOf(i))}">${tile(i)}<input type="checkbox" value="${esc(i.id)}"${T.sel.includes(i.id)?' checked':''}><small>${esc(i.name)}</small></label>`).join('')}</div>
-  <div class="row" style="margin-top:14px"><button class="primary" id="pickSave">אישור</button></div>`);
+  <div class="savebar"><button class="primary" id="pickSave">אישור</button></div>`);
+  pickCount('#pickSave',n=>n?`אישור (${n})`:'אישור',true);
   $('#pickSave').onclick=()=>{T.sel=$$('.pick input:checked').map(x=>x.value);closeSheet();renderTry()};
 };
 $('#trySel').addEventListener('click',e=>{const b=e.target.closest('[data-unsel]');if(b){T.sel=T.sel.filter(x=>x!==b.dataset.unsel);renderTry()}});

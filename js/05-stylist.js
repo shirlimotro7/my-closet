@@ -9,12 +9,12 @@ function renderAnchor(){
 const needItems=()=>{if(!S.items.length){toast('קודם צריך להוסיף בגדים לארון.');return false}if(!hasAI()){toast(friendly(new ApiErr('NO_KEY')));return false}return true};
 async function showOut(btn,msg,fn,anyCloset){if(!anyCloset&&!needItems())return;btn.disabled=true;$('#out').innerHTML=busy(msg);$('#out').scrollIntoView({behavior:'smooth',block:'start'});
   try{$('#out').innerHTML=await fn();hydrate($('#out'))}catch(err){$('#out').innerHTML=`<div class="box"><p>${esc(friendly(err))}</p></div>`}btn.disabled=false}
-$('#go').onclick=e=>showOut(e.currentTarget,'הסטייליסטית בוחרת בגדים מהארון…',async()=>looksHTML('ev',pickFresh(cleanLooks(await askJSON(looksPrompt({occ:$('#sOcc').value,season:$('#sSeason').value,notes:$('#sNotes').value.trim(),anchor:S.anchor,count:5}),[],{temperature:1,fast:true})))));
+$('#go').onclick=e=>showOut(e.currentTarget,'הסטייליסטית בוחרת בגדים מהארון…',async()=>looksHTML('ev',pickFresh(cleanLooks(await askJSON(looksPrompt({occ:$('#sOcc').value,season:$('#sSeason').value,notes:$('#sNotes').value.trim(),anchor:S.anchor,count:5}),[],{temperature:.8,fast:true})))));
 let gaps=[];
 $('#gapBtn').onclick=e=>showOut(e.currentTarget,'האתר מנתח את הארון…',async()=>{
   const r=await askJSON(`You are a personal stylist. Analyse this wardrobe and find the 3-5 purchases that would unlock the most new outfits for this client.
 ${skill()}
-WARDROBE (id | name | category | colors | style | seasons | occasions):
+WARDROBE (id | name | category | colors | pattern | style | seasons | occasions):
 ${wardrobeText()}
 Write in Hebrew. summary: 2-3 sentences on the wardrobe's character and what it lacks. For each gap: name (a specific item), description (cut, color, material), category, why (which existing items it pairs with).
 dept: "women" or "men", judged from the wardrobe (whose wardrobe is it).
@@ -118,7 +118,7 @@ $('#buyGo').onclick=e=>showOut(e.currentTarget,'בודקת את הבגד מול 
   const img=await forApi(buyBlob,1280);
   const r=await askJSON(`The image shows a clothing item the client is considering buying (a product photo or a store screenshot). Extra info from the client: ${$('#buyNote').value.trim()||'none'}.
 ${skill()}
-WARDROBE (id | name | category | colors | style | seasons | occasions):
+WARDROBE (id | name | category | colors | pattern | style | seasons | occasions):
 ${wardrobeText()}
 Identify the item, then judge it against the wardrobe: does it fill a gap, how many owned items it pairs with, and whether the client already owns something nearly identical.
 verdict: "buy", "maybe" or "skip". Write all text in Hebrew.
@@ -156,7 +156,7 @@ $('#daily').onclick=async e=>{
     $('#weather').innerHTML=`<b>${w.hi}°</b><div><strong>${esc(w.place)}</strong><br><span class="small muted">${esc(desc)} · בין ${w.lo}° ל-${w.hi}° · סיכוי לגשם ${num(w.rain)}%</span></div>`;
     $('#dailyLooks').innerHTML=busy('הסטייליסטית בוחרת לוק להיום…');
     const ws=wearStats();
-    const r=await askJSON(looksPrompt({occ:$('#dOcc').value,weather:`${desc}, low ${w.lo}°C, high ${w.hi}°C, ${w.rain}% chance of rain, wind ${w.wind} km/h`,notes:`today is ${today()}. Prefer items not worn in the last few days; recently worn: ${S.items.filter(i=>daysSince(ws[i.id]?.last)<=3).map(i=>i.id).join(', ')||'none'}.`,count:5}),[],{temperature:1,fast:true});
+    const r=await askJSON(looksPrompt({occ:$('#dOcc').value,weather:`${desc}, low ${w.lo}°C, high ${w.hi}°C, ${w.rain}% chance of rain, wind ${w.wind} km/h`,notes:`today is ${today()}. Prefer items not worn in the last few days; recently worn: ${S.items.filter(i=>daysSince(ws[i.id]?.last)<=3).map(i=>i.id).join(', ')||'none'}.`,count:5}),[],{temperature:.8,fast:true});
     $('#dailyLooks').innerHTML='<div class="resbar"><button type="button" class="resx" data-resx="#dailyLooks">✕ סגירה</button></div>'+looksHTML('day',pickFresh(cleanLooks(r)));hydrate($('#dailyLooks'));
   }catch(err){$('#dailyLooks').innerHTML=`<div class="box"><p>${esc(err instanceof ApiErr&&!/NO_KEY/.test(err.message)&&/[א-ת]/.test(err.message)?err.message:friendly(err))}</p></div>`}
   b.disabled=false;
@@ -226,7 +226,7 @@ ${skill()}
 TRIP PLAN (day | date | weekday | place | weather):
 ${plan}
 Client's notes about the trip: ${str($('#tripNotes').value.trim(),300)||'none'}
-WARDROBE (id | name | category | colors | style | seasons | occasions):
+WARDROBE (id | name | category | colors | pattern | style | seasons | occasions):
 ${wardrobeText()}
 
 Plan exactly one outfit for each day (${list.length} days), using ONLY ids from the wardrobe list. Dress for that day's weather and place.

@@ -2,7 +2,12 @@
 /* Look cards, shopping list and online product search. */
 /* ======================= looks rendering ======================= */
 const looksStore={};
-function cleanLooks(r){return arr(r?.looks).map(L=>({title:str(L?.title,80),why:str(L?.why,400),tip:str(L?.tip,300),items:arr(L?.itemIds).map(id=>S.items.find(i=>i.id===String(id))).filter(Boolean),missing:L?.missing&&L.missing.name?{name:str(L.missing.name),description:str(L.missing.description,300),category:str(L.missing.category,30)}:null})).filter(L=>L.items.length)}
+// a look with two patterned pieces (stripes with stripes, a print with another print) is never shown, if there is any other option
+const PLAIN=/^\s*$|חלק|אחיד|solid|plain|none|ללא/i,PAT_NAME=/פסים|משבצ|פרחונ|נקוד|מנומר|הדפס|דוגמ|striped|stripes|check|plaid|floral|dots|print|leopard|zebra/i;
+const patterned=i=>!PLAIN.test(i.pattern||'')||PAT_NAME.test(i.name||'');
+function clashFree(looks){const ok=looks.filter(L=>L.items.filter(patterned).length<2);return ok.length?ok:looks}
+function cleanLooksRaw(r){return arr(r?.looks).map(L=>({title:str(L?.title,80),why:str(L?.why,400),tip:str(L?.tip,300),items:arr(L?.itemIds).map(id=>S.items.find(i=>i.id===String(id))).filter(Boolean),missing:L?.missing&&L.missing.name?{name:str(L.missing.name),description:str(L.missing.description,300),category:str(L.missing.category,30)}:null})).filter(L=>L.items.length)}
+function cleanLooks(r){return clashFree(cleanLooksRaw(r))}
 function looksHTML(key,looks){
   looksStore[key]=looks;if(looks.length)rememberLooks(looks);
   if(looks.length&&!localStorage.getItem('lookli-first-look')){localStorage.setItem('lookli-first-look','1');track('first_look',{items:S.items.length,from:key.replace(/\d+$/,'')});setTimeout(renderFirst,0)}
