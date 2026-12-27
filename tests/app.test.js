@@ -1001,3 +1001,22 @@ test('stylist quality: one patterned piece per look, patterns are in the wardrob
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('what I wore today: picked items are marked, and the save button stays in view with the count', async () => {
+  const a = await app();
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY, ['blobs', 'garm0001x', blob(img.resultB64, 'image/png')], ...Array.from({ length: 14 }, (_, k) => { const id = 'itm000' + String(k).padStart(2, '0'); return ['items', id, item(id, 'garm0001x')]; })]);
+  await a.open('today');
+  await a.page.click('#logToday');
+  await a.page.waitForSelector('#logSave');
+  assert.equal(await a.page.isDisabled('#logSave'), true);
+  await a.page.locator('#panel .pick .card').nth(0).click();
+  await a.page.locator('#panel .pick .card').nth(3).click();
+  assert.match(await a.page.textContent('#logSave'), /\(2\)/);
+  const box = await a.page.locator('#logSave').boundingBox();
+  assert.ok(box && box.y + box.height <= 844, 'the save button is on the screen without scrolling');
+  await a.page.click('#logSave');
+  await a.page.waitForFunction(() => document.querySelector('#log .entry'));
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});
