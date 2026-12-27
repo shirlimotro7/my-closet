@@ -1020,3 +1020,24 @@ test('what I wore today: picked items are marked, and the save button stays in v
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('security: a backup file from someone else brings only photos and plain ids', async () => {
+  const a = await app();
+  await a.open('settings');
+  const bad = { app: 'my-closet', v: 1, blobs: { 'goodimg1': { type: 'image/svg+xml', data: img.resultB64 }, '"><img src=x onerror=alert(1)>': { type: 'image/png', data: img.resultB64 } },
+    items: [{ id: 'itm00009', name: '<img src=x onerror=window.__pwned=1>', category: 'חולצה', img: 'goodimg1', cut: 'goodimg1', colors: [{ name: 'x', hex: 'red;background:url(https://evil.example/)' }] }, { id: '../../x', name: 'bad id' }],
+    wishlist: [{ id: 'w1', url: 'javascript:alert(1)', title: 't' }] };
+  const p = require('path').join(require('os').tmpdir(), 'evil-backup.json');
+  require('fs').writeFileSync(p, JSON.stringify(bad));
+  await a.page.setInputFiles('#restore', p);
+  await a.page.waitForFunction(() => /השחזור הושלם/.test(document.querySelector('#bkMsg').textContent));
+  const r = await a.page.evaluate(async () => ({ types: await Promise.all((await dkeys('blobs')).map(async k => [k, (await dget('blobs', k)).type])), ids: S.items.map(i => i.id), hex: S.items[0]?.colors?.[0]?.hex, wl: arr(await dget('kv', 'wishlist')).map(w => w.url) }));
+  assert.deepEqual(r.types, [['goodimg1', 'image/jpeg']]);
+  assert.deepEqual(r.ids, ['itm00009']);
+  assert.equal(r.hex, '#999999');
+  assert.deepEqual(r.wl, ['']);
+  await a.open('closet');
+  assert.equal(await a.page.evaluate(() => window.__pwned), undefined, 'an item name is never run as code');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

@@ -53,15 +53,17 @@ $('#backup').onclick=async()=>{
 $('#restore').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const d=JSON.parse(await f.text());if(d.app!=='my-closet')throw 0;
-    for(const[k,v]of Object.entries(d.blobs||{}))await dput('blobs',k,b64Blob(v.data,v.type));
-    for(const i of arr(d.items))await dput('items',i.id,i);
-    for(const b of arr(d.boards))await dput('boards',b.id,b);
-    for(const w of arr(d.wear))await dput('wear',w.id,w);
+    // a backup file can come from anyone: keep only photos and plain ids
+    const okId=x=>typeof x==='string'&&/^[\w-]{1,64}$/.test(x),okImg=t=>/^image\/(jpeg|png|webp|gif)$/.test(t||'')?t:'image/jpeg';
+    for(const[k,v]of Object.entries(d.blobs||{}))if(okId(k)&&typeof v?.data==='string')await dput('blobs',k,b64Blob(v.data,okImg(v.type)));
+    for(const i of arr(d.items))if(okId(i?.id))await dput('items',i.id,{...i,colors:arr(i.colors).map(c=>({name:str(c?.name,20),hex:hex(c?.hex)}))});
+    for(const b of arr(d.boards))if(okId(b?.id))await dput('boards',b.id,b);
+    for(const w of arr(d.wear))if(okId(w?.id))await dput('wear',w.id,w);
     if(d.profile)await dput('kv','profile',d.profile);
     if(d.me)await dput('kv','me',d.me);
     if(Array.isArray(d.people))await dput('kv','people',d.people);
     if(Array.isArray(d.tryons))await dput('kv','tryons',d.tryons);
-    if(Array.isArray(d.wishlist))await dput('kv','wishlist',d.wishlist);
+    if(Array.isArray(d.wishlist))await dput('kv','wishlist',cleanWL(d.wishlist));
     if(Array.isArray(d.lookcats))await dput('kv','lookcats',d.lookcats);
     await load();$('#bkMsg').textContent='השחזור הושלם.';}
   catch{$('#bkMsg').textContent='הקובץ הזה לא גיבוי של הארון.'}

@@ -1,4 +1,6 @@
 'use strict';
+// never inside another site's frame (clickjacking): GitHub Pages cannot send a frame header, so the page leaves the frame
+if(window.top!==window.self){try{window.top.location.replace(location.href)}catch(e){document.documentElement.innerHTML=''}}
 /* Constants, small helpers, IndexedDB storage and app state. */
 /* ======================= constants ======================= */
 const CATS=['חולצה','טופ','סוודר','ז׳קט','מעיל','שמלה','חצאית','מכנסיים','ג׳ינס','אוברול','נעליים','תיק','כובע','צעיף','חגורה','תכשיט','משקפיים','בגד ים','אחר'];
