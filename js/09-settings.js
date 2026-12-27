@@ -102,7 +102,7 @@ async function doLogin(b){
   if(INAPP){inappSheet();return}
   if(b)b.disabled=true;
   try{const u=await CLOUD.signIn();if(u){localStorage.removeItem('closet-guest');location.href='welcome.html'}}
-  catch(e){const c=e?.code||'';track('login_fail',{code:String(c||e?.message||'unknown').slice(0,60)});if(/disallowed|web-storage|operation-not-supported|internal-error/.test(c)){if(b)b.disabled=false;inappSheet();return}toast(/popup-closed|cancelled/.test(c)?'ההתחברות בוטלה':/unauthorized-domain/.test(c)?'הדומיין לא מאושר ב-Firebase (Authorized domains).':'ההתחברות נכשלה: '+(c||e?.message||e));if(b)b.disabled=false}
+  catch(e){const c=e?.code||'';if(c==='tap-again'){if(b)b.disabled=false;toast('עוד רגע… לחצי שוב על ההתחברות');track('login_retry');return}track('login_fail',{code:String(c||e?.message||'unknown').slice(0,60)});if(/disallowed|web-storage|operation-not-supported|internal-error/.test(c)){if(b)b.disabled=false;inappSheet();return}toast(/popup-closed|cancelled/.test(c)?'ההתחברות בוטלה':/unauthorized-domain/.test(c)?'הדומיין לא מאושר ב-Firebase (Authorized domains).':'ההתחברות נכשלה: '+(c||e?.message||e));if(b)b.disabled=false}
 }
 document.addEventListener('click',async e=>{
   const l=e.target.closest('[data-login]');if(l){doLogin(l);return}

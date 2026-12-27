@@ -38,10 +38,13 @@ window.CLOUD=(()=>{
 
   /* ---------- account ---------- */
   async function signIn(){
-    await init();const{auth,au}=fb;const p=new auth.GoogleAuthProvider();p.setCustomParameters?.({prompt:'select_account'});
+    // the sign-in window must open right on the tap: if the sign-in code was still loading, ask for one more tap
+    // (falling back to a redirect does not work in Safari and newer Chrome, which block the sign-in page's storage on another domain)
+    if(!fb){await init();const e=new Error('TAP_AGAIN');e.code='tap-again';throw e}
+    const{auth,au}=fb;const p=new auth.GoogleAuthProvider();p.setCustomParameters?.({prompt:'select_account'});
     let cred;
     try{cred=await auth.signInWithPopup(au,p)}
-    catch(e){if(/popup-blocked|operation-not-supported/.test(e?.code||'')){await auth.signInWithRedirect(au,p);return null}throw e}
+    catch(e){if(/popup-blocked/.test(e?.code||'')){const t=new Error('TAP_AGAIN');t.code='tap-again';throw t}throw e}
     user=cred.user;await afterSignIn();return user;
   }
   async function afterSignIn(){
