@@ -1041,3 +1041,53 @@ test('security: a backup file from someone else brings only photos and plain ids
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('language: the United States sees English, India Hindi, Israel Hebrew', async () => {
+  const cases = [['America/New_York', 'en-US', 'en'], ['America/Los_Angeles', 'en-US', 'en'], ['Asia/Kolkata', 'en-IN', 'hi'], ['Asia/Kolkata', 'hi-IN', 'hi'], ['Asia/Jerusalem', 'he-IL', 'he'], ['Asia/Jerusalem', 'en-US', 'he'], ['Europe/London', 'en-GB', 'en']];
+  for (const [tz, loc, want] of cases) {
+    const a = await app({ lang: 'auto', timezoneId: tz, locale: loc, noUid: true });
+    await a.page.goto(srv.url + '?fresh=1');
+    await a.page.waitForSelector('#v-home:not([hidden])', { timeout: 8000 });
+    await a.page.waitForTimeout(400);
+    const r = await a.page.evaluate(() => [window.LANG, document.documentElement.lang || 'he', document.querySelector('#v-home .hero h2').textContent]);
+    assert.equal(r[0], want, `${tz} ${loc}`);
+    if (want === 'he') assert.match(r[2], /הארון שלך/); else assert.doesNotMatch(r[2], /[\u0590-\u05FF]/, `${tz}: no Hebrew left`);
+    if (want === 'hi') assert.match(r[2], /[\u0900-\u097F]/);
+    await a.ctx.close();
+  }
+});
+
+test('feedback question: from the second visit, in the site language, once per device, the answer counted anonymously', async () => {
+  for (const [lang, rx] of [['he', /מה עצר אותך מלהעלות בגדים/], ['en', /What stopped you from adding clothes/], ['hi', /कपड़े जोड़ने से/]]) {
+    const a = await app({ lang });
+    await a.ctx.addInitScript(() => { window.__SURVEY_DELAY = 0; window.__ev = []; window.gtag = (...x) => window.__ev.push(x); localStorage.setItem('lookli-visits', '1'); });
+    await a.open('closet');
+    await seed(a.page, a.dbName, [KEY]);
+    await a.page.evaluate(() => sessionStorage.clear());
+    await a.page.reload();
+    await a.page.waitForSelector('.survey', { timeout: 8000 });
+    assert.match(await a.page.textContent('.survey'), rx);
+    if (lang !== 'he') assert.doesNotMatch(await a.page.textContent('.survey'), /[\u0590-\u05FF]/);
+    await a.page.click('[data-survey="time"]');
+    const ev = (await a.page.evaluate(() => window.__ev)).filter(x => x[0] === 'event' && x[1] === 'survey_answer');
+    assert.deepEqual(ev[0][2], { kind: 'empty', reason: 'time' });
+    await a.page.evaluate(() => sessionStorage.clear()); await a.page.reload(); await a.page.waitForTimeout(800);
+    assert.equal(await a.page.locator('.survey').count(), 0, 'asked only once');
+    assert.deepEqual(a.errors, []);
+    await a.ctx.close();
+  }
+});
+
+test('feedback question for a guest who came back: why she did not sign up', async () => {
+  const a = await app();
+  await a.ctx.addInitScript(() => { window.__SURVEY_DELAY = 1e9; localStorage.setItem('lookli-visits', '2'); });
+  await a.open('home');
+  await a.page.evaluate(() => { window.CLOUD = { ...CLOUD, enabled: true, uid: '' }; lookliSurvey(); });
+  await a.page.waitForSelector('.survey');
+  assert.match(await a.page.textContent('.survey'), /מה עצר אותך מלהירשם/);
+  await a.page.click('[data-survey-x]');
+  assert.equal(await a.page.locator('.survey').count(), 0);
+  assert.equal(await a.page.evaluate(() => localStorage.getItem('lookli-survey')), 'closed');
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});
