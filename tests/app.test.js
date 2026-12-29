@@ -1091,3 +1091,19 @@ test('feedback question for a guest who came back: why she did not sign up', asy
   assert.deepEqual(a.errors, []);
   await a.ctx.close();
 });
+
+test('swipe: a closet photo the browser cannot show is left out of the card (no broken-image box)', async () => {
+  const a = await app();
+  await a.open('closet');
+  await seed(a.page, a.dbName, [KEY, ['blobs', 'garm0001x', blob(img.resultB64, 'image/png')], ['blobs', 'brokenx1', blob(Buffer.from('not a picture').toString('base64'), 'image/jpeg')],
+    ['items', 'itm00001', item('itm00001', 'brokenx1')], ['items', 'itm00002', item('itm00002', 'garm0001x')], ['items', 'itm00003', item('itm00003', 'garm0001x')]]);
+  await a.open('stylist');
+  await a.page.click('[data-swstart]');
+  await a.page.waitForSelector('.swcard');
+  await a.page.waitForTimeout(1000);
+  const r = await a.page.evaluate(() => [...document.querySelectorAll('.swcard .collage img')].map(im => [im.getAttribute('src') ? 1 : 0, im.naturalWidth]));
+  assert.ok(r.length >= 1, 'the good photos stay');
+  assert.ok(r.every(([s, w]) => s && w > 0), 'no broken image left: ' + JSON.stringify(r));
+  assert.deepEqual(a.errors, []);
+  await a.ctx.close();
+});

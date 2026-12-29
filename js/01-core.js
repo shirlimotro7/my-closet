@@ -88,7 +88,7 @@ CLOUD.setLocal(RAW);
 async function putBlob(b){const id=newId();const plain=b instanceof File?new Blob([await b.arrayBuffer()],{type:b.type||'image/jpeg'}):b;await dput('blobs',id,plain);return id}
 const fetching=new Map();
 async function blobUrl(id){if(!id)return'';if(urls.has(id))return urls.get(id);let b=await dget('blobs',id);if(!b&&CLOUD.uid){if(!fetching.has(id))fetching.set(id,CLOUD.getBlob(id).finally(()=>setTimeout(()=>fetching.delete(id),60000)));b=await fetching.get(id)}if(!b)return'';const u=URL.createObjectURL(b);urls.set(id,u);return u}
-async function hydrate(root=document){await Promise.all([...root.querySelectorAll('img[data-blob]')].map(async im=>{const id=im.dataset.blob;im.removeAttribute('data-blob');const u=await blobUrl(id);if(u)im.src=u;else im.classList.add('noimg')}))}
+async function hydrate(root=document){await Promise.all([...root.querySelectorAll('img[data-blob]')].map(async im=>{const id=im.dataset.blob;im.removeAttribute('data-blob');const u=await blobUrl(id);if(u){im.addEventListener('error',()=>{im.removeAttribute('src');im.classList.add('noimg');im.dispatchEvent(new Event('noimg',{bubbles:true}))},{once:true});im.src=u}else im.classList.add('noimg')}))}
 
 /* ======================= state ======================= */
 const S={items:[],boards:[],wear:[],profile:{...PROFILE0},settings:{key:'',mImage:'',mText:'',images:0,textCalls:0},f:{cat:'',q:'',season:'',occ:'',sort:'new'},anchor:null};

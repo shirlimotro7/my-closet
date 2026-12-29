@@ -62,7 +62,7 @@ function swCard(L){return`<div class="swcard" tabindex="0" aria-label="${esc(L.t
 function swShow(){
   const box=$('#swDeck');if(!box)return;
   if(SW.i>=SW.deck.length){swEnd();return}
-  box.innerHTML=swCard(SW.deck[SW.i]);{const card=box.firstElementChild;hydrate(box).then(()=>{if(box.firstElementChild!==card)return;box.querySelectorAll('.collage img.noimg').forEach(im=>im.closest('.tile').remove());if(!box.querySelector('.collage .tile')){SW.i++;swShow()}});}$('#swCount').innerHTML=`<bdi dir="ltr">${SW.i+1} / ${SW.deck.length}</bdi>`;
+  box.innerHTML=swCard(SW.deck[SW.i]);{const card=box.firstElementChild;const drop=()=>{if(box.firstElementChild!==card)return;box.querySelectorAll('.collage img.noimg').forEach(im=>im.closest('.tile')?.remove());if(!box.querySelector('.collage .tile')){SW.i++;swShow()}};card.addEventListener('noimg',drop);hydrate(box).then(()=>{if(box.firstElementChild!==card)return;box.querySelectorAll('.collage img.noimg').forEach(im=>im.closest('.tile').remove());if(!box.querySelector('.collage .tile')){SW.i++;swShow()}});}$('#swCount').innerHTML=`<bdi dir="ltr">${SW.i+1} / ${SW.deck.length}</bdi>`;
   const c=box.querySelector('.swcard');let x0=null,dx=0;
   c.addEventListener('pointerdown',e=>{x0=e.clientX;dx=0;c.setPointerCapture(e.pointerId);c.style.transition='none'});
   c.addEventListener('pointermove',e=>{if(x0==null)return;dx=e.clientX-x0;c.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;c.classList.toggle('golove',dx>40);c.classList.toggle('gonope',dx<-40)});
