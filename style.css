@@ -526,7 +526,7 @@ html[dir="ltr"] .fold>summary::after{margin-inline:6px}
 .swtag.nope{inset-inline-start:14px;background:#1F2421;color:#fff}
 .swcard.golove .swtag.love,.swcard.gonope .swtag.nope{opacity:1}
 .newtile{display:grid;align-content:center;justify-items:center;gap:6px;padding:8px;text-align:center;border:2px dashed var(--acc);background:#fff}
-.newtile i{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+.newtile svg{width:64%;max-width:90px;height:auto}
 .newtile b{font-size:13px;line-height:1.3}
 .newtile small{font-size:11px;color:var(--muted)}
 .swbtns{justify-content:center;gap:28px;margin-top:8px}

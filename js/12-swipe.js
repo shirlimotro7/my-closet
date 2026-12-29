@@ -49,14 +49,20 @@ summary: 2 warm sentences in Hebrew about her taste.
 taste: 1-2 sentences in English for a stylist (what she loves, what to avoid).
 buy: the 5 purchases that best fit her taste AND unlock the most outfits with what she already owns; prefer new pieces she liked.${S.items.length<3?' Her own closet is still (almost) empty and the swipes used a sample closet, so suggest versatile starter pieces for a capsule wardrobe in her taste, not tied to the sample items.':''} For each: name (Hebrew, specific), description (Hebrew), category (Hebrew), query (English shopping search starting with women/men), why (Hebrew: which of her items it pairs with and why it suits her).
 Reply with only JSON: {"dna":[{"style":"","pct":0}],"summary":"","taste":"","buy":[{"name":"","description":"","category":"","query":"","why":""}]}`}
-const newTile=n=>`<span class="tile newtile"><i style="background:${hex(n.color)}"></i><b>${esc(n.name)}</b><small>✨ חדש, לא בארון</small></span>`;
+// a new piece has no photo yet: a drawing of its kind of garment, in its color
+const SHAPES=[[/שמל|dress/i,'M38 8h24l-3 16 16 64H25l16-64z'],[/חצאי|skirt/i,'M34 22h32l14 62H20z'],[/מכנס|ג.?ינס|אוברול|pants|jeans|trouser/i,'M30 10h40l6 80H56l-6-52-6 52H24z'],
+  [/מעיל|ז.?קט|קרדיגן|coat|jacket|blazer/i,'M36 10l14 8 14-8 22 12-6 22-10-4v50H30V40l-10 4-6-22z'],[/נעל|מגף|סנדל|shoe|boot|sandal|sneaker/i,'M18 52c10 0 16-14 18-22h14c2 10 8 16 22 20 10 3 12 8 12 14v6H16z'],
+  [/תיק|bag/i,'M22 36h56l-4 50H26zM38 36v-8a12 12 0 0124 0v8'],[/כובע|hat/i,'M30 56c0-24 8-34 20-34s20 10 20 34zM12 62c20-10 56-10 76 0-20 6-56 6-76 0z'],
+  [/.*/,'M36 12l14 8 14-8 22 14-8 18-10-4v48H32V40l-10 4-8-18z']];
+const garment=(cat,name,color)=>{const d=SHAPES.find(([r])=>r.test(cat+' '+name))[1];return`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="${d}" fill="${hex(color)}" stroke="rgba(0,0,0,.25)" stroke-width="1.5" stroke-linejoin="round"/></svg>`};
+const newTile=n=>`<span class="tile newtile">${garment(n.category,n.name,n.color)}<b>${esc(n.name)}</b><small>✨ חדש, לא בארון</small></span>`;
 function swCard(L){return`<div class="swcard" tabindex="0" aria-label="${esc(L.title)}"><span class="swtag love">אהבתי ♥</span><span class="swtag nope">לא בשבילי</span>
   <div class="collage">${L.items.map(swTile).join('')}${L.new?newTile(L.new):''}</div>
   <h3>${esc(L.title)}</h3><p class="small">${esc(L.why)}</p></div>`}
 function swShow(){
   const box=$('#swDeck');if(!box)return;
   if(SW.i>=SW.deck.length){swEnd();return}
-  box.innerHTML=swCard(SW.deck[SW.i]);hydrate(box);$('#swCount').innerHTML=`<bdi dir="ltr">${SW.i+1} / ${SW.deck.length}</bdi>`;
+  box.innerHTML=swCard(SW.deck[SW.i]);{const card=box.firstElementChild;hydrate(box).then(()=>{if(box.firstElementChild!==card)return;box.querySelectorAll('.collage img.noimg').forEach(im=>im.closest('.tile').remove());if(!box.querySelector('.collage .tile')){SW.i++;swShow()}});}$('#swCount').innerHTML=`<bdi dir="ltr">${SW.i+1} / ${SW.deck.length}</bdi>`;
   const c=box.querySelector('.swcard');let x0=null,dx=0;
   c.addEventListener('pointerdown',e=>{x0=e.clientX;dx=0;c.setPointerCapture(e.pointerId);c.style.transition='none'});
   c.addEventListener('pointermove',e=>{if(x0==null)return;dx=e.clientX-x0;c.style.transform=`translateX(${dx}px) rotate(${dx/18}deg)`;c.classList.toggle('golove',dx>40);c.classList.toggle('gonope',dx<-40)});
